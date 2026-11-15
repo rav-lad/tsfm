@@ -56,6 +56,9 @@ class PatchV0Config:
     rope_base: float = 10_000.0
     quantiles: tuple[float, ...] = ()  # () = point forecast (V0)
     future_tokens: bool = False  # V2: one token per future patch instead of a last-token head
+    # "asinh": the network reads asinh(x) and predicts asinh(y) (x, y = normalized values), as in
+    # Timestral / Chronos-2. The loss is taken in that space; outputs are mapped back with sinh.
+    input_transform: str = "none"
 
 
 class ResidualMLP(nn.Module):
@@ -140,6 +143,9 @@ class PatchTransformerV0(nn.Module):
         self.quantile_levels = q
         self.n_outputs = len(q) or 1
         self.median_index = q.index(0.5) if q else 0
+        if cfg.input_transform not in ("none", "asinh"):
+            raise ValueError(f"input_transform must be 'none' or 'asinh', got {cfg.input_transform!r}")
+        self.asinh = cfg.input_transform == "asinh"
         self.embed = ResidualMLP(2 * cfg.patch_size, cfg.embed_hidden, cfg.d_model)
         self.blocks = nn.ModuleList(Block(cfg) for _ in range(cfg.n_layers))
         self.norm = nn.RMSNorm(cfg.d_model)
@@ -151,6 +157,14 @@ class PatchTransformerV0(nn.Module):
 
     def num_parameters(self) -> int:
         return sum(p.numel() for p in self.parameters())
+
+    def to_loss_space(self, y: Tensor) -> Tensor:
+        """Normalized values -> the space the network predicts in (identity or asinh)."""
+        return torch.asinh(y) if self.asinh else y
+
+    def from_loss_space(self, z: Tensor) -> Tensor:
+        """Inverse of ``to_loss_space``. float32: sinh overflows fp16 above ~11.8."""
+        return torch.sinh(z.float()) if self.asinh else z
 
     # ------------------------------------------------------------------ core
     def forecast_series(self, x: Tensor, observed: Tensor, real: Tensor, horizon: int | None = None) -> Tensor:
@@ -165,7 +179,7 @@ class PatchTransformerV0(nn.Module):
         N, T = x.shape
         P = T // p
         obs = observed & real
-        x = torch.where(obs, x, torch.zeros_like(x))
+        x = self.to_loss_space(torch.where(obs, x, torch.zeros_like(x)))  # output is in the same space
         tokens = torch.cat([x.view(N, P, p), obs.view(N, P, p).to(x.dtype)], dim=-1)
         key_mask = real.view(N, P, p).any(-1)
         # positions counted back from the origin: left padding never shifts real patches
@@ -220,11 +234,12 @@ class PatchTransformerV0(nn.Module):
             steps.append(y)
             done += y.shape[1]
             if done < horizon:  # rollout: the point / median becomes observed history
-                y_point = y[..., self.median_index]
+                y_point = self.from_loss_space(y[..., self.median_index]).to(x.dtype)
                 ones = torch.ones_like(y_point, dtype=torch.bool)
                 x = torch.cat([x, y_point], -1)
                 observed, real = torch.cat([observed, ones], -1), torch.cat([real, ones], -1)
-        pred = torch.cat(steps, 1)[:, :horizon]  # [N, horizon, Q]
+        latent = torch.cat(steps, 1)[:, :horizon]  # [N, horizon, Q], in the loss space
+        pred = self.from_loss_space(latent)  # normalized space (monotone map: quantiles stay quantiles)
 
         B, C = channel_roles.shape
         full = pred.new_zeros(B, C, horizon, self.n_outputs)
@@ -232,4 +247,10 @@ class PatchTransformerV0(nn.Module):
         out = {"prediction": full[..., self.median_index], "target_channels": targets}
         if self.quantile_levels:
             out["quantiles"] = full
+        if self.asinh:  # to compare with ``to_loss_space(target_future)`` in the training loss
+            full_latent = latent.new_zeros(B, C, horizon, self.n_outputs)
+            full_latent[targets] = latent
+            out["loss_prediction"] = full_latent[..., self.median_index]
+            if self.quantile_levels:
+                out["loss_quantiles"] = full_latent
         return out

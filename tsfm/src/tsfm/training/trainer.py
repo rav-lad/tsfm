@@ -68,6 +68,9 @@ class TrainConfig:
     val_suites: list[str] = field(default_factory=lambda: ["val_id"])
     best_metric_suite: str = "val_id"
     loss_weighting: list[str] = field(default_factory=list)  # subset of LOSS_WEIGHTINGS
+    # probability of negating a whole episode (inputs and labels) at each step. The median/MAD
+    # normalization is sign-equivariant, so this is exactly training on the series -x.
+    sign_flip_prob: float = 0.0
 
 
 def resolve_device(device: str) -> torch.device:
@@ -188,6 +191,7 @@ class Trainer:
     def loss(self, out: dict[str, torch.Tensor], labels: dict[str, torch.Tensor],
              inputs: dict[str, torch.Tensor] | None = None) -> torch.Tensor:
         y, mask = labels["target_future"], labels["loss_mask"]
+        y = self.model.to_loss_space(y)  # identity unless the model predicts in asinh space
         if self.model.quantile_levels:
             w = None
             if "harmonic" in self.cfg.loss_weighting:
@@ -196,10 +200,21 @@ class Trainer:
                 origin = forecast_origin(inputs["padding_mask"], inputs["lengths"])
                 ws = naive_scale_weights(inputs["input_values"], inputs["input_mask"], inputs["padding_mask"], origin)
                 w = ws if w is None else w * ws
-            return masked_pinball(out["quantiles"].float(), y, mask, self.model.quantile_levels, w)
+            q = out.get("loss_quantiles", out["quantiles"])
+            return masked_pinball(q.float(), y, mask, self.model.quantile_levels, w)
         if self.cfg.loss_weighting:
             raise ValueError("loss_weighting needs a quantile model")
-        return masked_mae(out["prediction"].float(), y, mask)
+        return masked_mae(out.get("loss_prediction", out["prediction"]).float(), y, mask)
+
+    def _sign_flip(self, inputs: dict[str, torch.Tensor], labels: dict[str, torch.Tensor]) -> None:
+        """Negate whole episodes in place with probability ``sign_flip_prob``. The draw
+        depends on (seed, step) only, so a resumed run flips the same episodes."""
+        g = torch.Generator().manual_seed(1_000_003 * self.cfg.seed + self.step)
+        n = inputs["input_values"].shape[0]
+        sign = torch.where(torch.rand(n, generator=g) < self.cfg.sign_flip_prob, -1.0, 1.0)
+        sign = sign.to(inputs["input_values"].device)[:, None, None]
+        inputs["input_values"] = inputs["input_values"] * sign
+        labels["target_future"] = labels["target_future"] * sign
 
     def evaluate(self, suites: list[str], max_batches: int | None) -> dict[str, dict[str, Any]]:
         out = {}
@@ -251,6 +266,8 @@ class Trainer:
             win_wait += time.perf_counter() - t_wait
 
             inputs, labels = split_batch(to_torch(batch, self.device))
+            if cfg.sign_flip_prob > 0:
+                self._sign_flip(inputs, labels)
             with torch.autocast(self.device.type, dtype=self.amp_dtype or torch.bfloat16,
                                 enabled=self.amp_dtype is not None):
                 out = self.model(**inputs)

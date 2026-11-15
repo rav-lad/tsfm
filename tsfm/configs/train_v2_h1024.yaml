@@ -1,0 +1,9 @@
+# train_v1 contexts (up to 1024) with the long horizons of train_v2.
+# Isolates the effect of one-pass long horizons (V2 future tokens) from the
+# effect of 2048-step contexts, which train_v2 changes at the same time.
+# Only for models with max_horizon 1024 (v2): a v1 model would roll out during training.
+extends: train_v1.yaml
+overrides:
+  stage: model_v2_long_horizon_ctx1024
+  sequence:
+    horizons: {24: 0.10, 48: 0.12, 96: 0.18, 192: 0.18, 336: 0.14, 720: 0.16, 1024: 0.12}

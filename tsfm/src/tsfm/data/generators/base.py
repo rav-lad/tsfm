@@ -41,7 +41,8 @@ class Generator(ABC):
         self.params = params
         band = params.get("period_ratio_band")
         self.period_kw: dict[str, Any] = (
-            {"band": tuple(band), "band_mode": params.get("period_band_mode", "exclude")} if band else {}
+            {"band": tuple(band), "band_mode": params.get("period_band_mode", "exclude"),
+             "band_scope": params.get("period_band_scope", "all")} if band else {}
         )
         self.noise_regimes: dict[str, float] | None = params.get("noise_regimes")
 
@@ -100,6 +101,7 @@ def sample_period(
     ratio_range: tuple[float, float] = (0.02, 0.6),
     band: tuple[float, float] | None = None,
     band_mode: str = "exclude",
+    band_scope: str = "all",
 ) -> tuple[float, dict]:
     """Sample a seasonal period in steps.
 
@@ -109,6 +111,12 @@ def sample_period(
 
     ``band`` (on P/L) supports holdouts: ``exclude`` rejects periods inside it
     (training), ``only`` samples log-uniformly inside it (OOD suite).
+
+    With ``band_scope="all"`` the exclusion also removes calendar periods that
+    fall in the band for some context lengths (band [0.10, 0.14]: period 7 at
+    L = 64, period 52 at L = 512). ``band_scope="ratio"`` keeps those: only
+    ratio-sampled periods are rejected, so the OOD suite (continuous periods
+    inside the band) stays out of the training support.
     """
     if band is not None:
         lo, hi = band
@@ -117,9 +125,11 @@ def sample_period(
             return max(P, min_period), {"period_source": "holdout_band", "ambiguous": False}
         if band_mode != "exclude":
             raise ValueError(f"band_mode must be 'exclude' or 'only', got {band_mode!r}")
+        if band_scope not in ("all", "ratio"):
+            raise ValueError(f"band_scope must be 'all' or 'ratio', got {band_scope!r}")
         for _ in range(50):
             P, info = sample_period(rng, context_length, min_period, min_cycles, p_discrete, p_ambiguous, ratio_range)
-            if not lo <= P / context_length <= hi:
+            if (band_scope == "ratio" and info["period_source"] == "discrete") or not lo <= P / context_length <= hi:
                 return P, info
         # pathological config: push the period just below the band
         return max(min_period, 0.95 * lo * context_length), {"period_source": "band_fallback", "ambiguous": False}

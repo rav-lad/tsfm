@@ -1,0 +1,10 @@
+# train_v1 with the period holdout band applied to ratio-sampled periods only.
+# In train_v1 the band P/L in [0.10, 0.14] also rejects calendar periods that fall
+# in it for some context lengths: period 7 is never generated for 64-step
+# histories, period 52 never for 512. Here integer calendar periods are always
+# allowed; continuous periods inside the band (val_ood_period) stay held out.
+extends: train_v1.yaml
+overrides:
+  stage: model_v1_period_fix
+  prior:
+    period_band_scope: ratio

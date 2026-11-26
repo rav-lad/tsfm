@@ -55,9 +55,20 @@ def curriculum_probability(milestones: list[dict[str, float]], progress: float) 
 
 
 def _dist(d: dict) -> tuple[np.ndarray, np.ndarray]:
-    keys = np.array([int(k) for k in d])
+    """Lengths distribution: keys are fixed lengths (``96``) or inclusive ranges (``"17-32"``)
+    -> ([n, 2] (lo, hi) bounds, probabilities)."""
+    keys = np.array([[int(x) for x in str(k).split("-")] * (1 if "-" in str(k) else 2) for k in d])
+    if (keys[:, 0] < 1).any() or (keys[:, 0] > keys[:, 1]).any():
+        raise ValueError(f"invalid length distribution {d}")
     p = np.array([float(v) for v in d.values()])
     return keys, p / p.sum()
+
+
+def _draw(rng: np.random.Generator, keys: np.ndarray, p: np.ndarray) -> int:
+    """Pick a bucket, then a length uniformly inside it (no extra draw for a fixed length,
+    so fixed-length configs keep their random streams)."""
+    lo, hi = keys[int(rng.choice(len(keys), p=p))]
+    return int(lo) if lo == hi else int(rng.integers(lo, hi + 1))
 
 
 class SyntheticEpisodeSource:
@@ -143,8 +154,8 @@ class SyntheticEpisodeSource:
                 family = MULTIVARIATE
             else:
                 family = self._families[int(r_fam.choice(len(self._families), p=self._family_p))]
-        L = int(r_ep.choice(self._L, p=self._pL))
-        H = int(r_ep.choice(self._H, p=self._pH))
+        L = _draw(r_ep, self._L, self._pL)
+        H = _draw(r_ep, self._H, self._pH)
         slack = int(r_ep.integers(0, int(self.slack_fraction * (L + H)) + 1))
         length = self.sampler.required_length(L, H, slack)
 

@@ -1,0 +1,12 @@
+# Training distribution H1 (roadmap §8.1): train_v6 with a short-horizon task distribution.
+# train_v6 draws 7 fixed horizons from 24 up, ~60 % of them >= 192, while short GIFT-Eval
+# terms carry ~63 % of the gap to Timestral-5M and start at 6 steps. Here horizons are
+# drawn uniformly inside ranges from 1 step; 55 % are <= 64. Only the task distribution
+# changes (the loss weighting is untouched: 1/h and 1/sqrt(h) weightings were tested
+# before). The longest bucket still reaches 1024, so batches keep ~64 future queries.
+extends: train_v6.yaml
+overrides:
+  stage: model_h1_short_horizons
+  sequence:
+    horizons: {"1-16": 0.15, "17-32": 0.20, "33-64": 0.20, "65-128": 0.15, "129-256": 0.10,
+               "257-512": 0.08, "513-1024": 0.12}

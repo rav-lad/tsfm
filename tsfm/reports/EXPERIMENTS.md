@@ -457,6 +457,62 @@ l'éval périodique corrigée) :
 - **Nouvelle référence : jepa_e0_n3 (0.796).** Les phases suivantes (données, échantillonnage
   des horizons, etc.) partent de ce preset.
 
+### Phase 2/3 — H1 (horizons courts) et G9 (SARIMA-2) : implémentés, smoke-testés, pas encore entraînés
+Les deux expériences partent de la référence `jepa_e0_n3` et ne changent qu'une variable chacune.
+
+- **H1** (`configs/train_h1.yaml`, roadmap §8.1) : train_v6 avec des horizons tirés
+  uniformément dans des plages `{1-16: .15, 17-32: .20, 33-64: .20, 65-128: .15, 129-256: .10,
+  257-512: .08, 513-1024: .12}`. 55 % des horizons sont ≤ 64, contre 0 % ≤ 16 et 22 % ≤ 48 dans
+  v6.
+  - Le support des plages `"lo-hi"` a été ajouté à `dataset._draw`. Avec des clés fixes, le
+    flux aléatoire est conservé : les épisodes de train_v6 sont identiques bit à bit (vérifié
+    par hash).
+  - Seule la distribution des tâches change, pas la pondération de la perte.
+- **G9** (`src/tsfm/data/generators/sarima.py`, `configs/train_g9.yaml`, roadmap §7.2) :
+  - **Base :** partie ARIMA(p,d,q) normalisée + g × saisonnalité stochastique de période s
+    (g ~ log-U(0.3, 5)).
+    - D = 1 : marche aléatoire saisonnière à innovations lissées le long du cycle, à partir
+      d'un profil lisse. Le motif dérive.
+    - D = 0 : AR/MA saisonnier autour du profil.
+  - **Compositions SARIMA-2 :** additive ou multiplicative, avec une seconde période.
+    Innovations gaussiennes, Student-t, Laplace ou asymétriques.
+  - C'est une paramétrisation à nous, inspirée de SarSim : le papier n'a pas été reproduit.
+  - **Première version rejetée avant tout entraînement :** un SARIMA pur avec D = 1 fait de
+    chaque phase une marche aléatoire indépendante. On obtient du bruit qui grandit, sans
+    saison visible (vu sur les tracés).
+  - **Audit §7.7 :** 1 300 enregistrements/s, 100 % de valeurs finies, max |z| futur normalisé
+    médiane 3.1 / p95 7.8 / p99 10.9 (le plus bas des familles ; regime_sde a un p99 de 71).
+  - **Mix :** 10 % de SARIMA, pris proportionnellement aux familles non protégées
+    (trend_seasonal, complex_periodic, GP, events, composite : 0.47 → 0.37). AR, SDE et
+    calendar sont inchangés.
+- Smoke tests de 300 pas avec N3 : loss finie, environ 800 ep/s en local.
+
+**Résultats** (jepa_e0_n3, 4M épisodes, Nebius L40S, GIFT `_fh` + sym) :
+
+| run | seed 0 | seed 1 | short | med | long | WQL | RW (128/512/1024, seed 0) | verdict |
+|---|---:|---:|---:|---:|---:|---:|---|---|
+| N3 (référence, train_v6) | 0.796 | 0.796 | 0.768 | 0.815 | 0.854 | 0.556 | 1.03 / 1.03 / 1.05 | — |
+| N3 + H1 (horizons courts) | 0.809 | 0.809 | 0.771 | 0.841 | 0.885 | 0.563 | 1.01 / 1.01 / 1.01 | **rejeté** |
+| N3 + G9 (SARIMA 10 %) | 0.797 | 0.796 | 0.762 | 0.826 | 0.865 | 0.560 | 1.03 / 1.04 / 1.06 | **neutre** |
+
+- **H1 est rejeté** (+0.013 sur les 2 seeds, alors que le bruit de N3 est de 0.001).
+  - Même les horizons courts ne gagnent presque rien (0.771 contre 0.768). Medium et long se
+    dégradent nettement.
+  - Le probe RW passe à 1.01 : la prédiction à 1 pas est mieux apprise, mais ça ne se traduit
+    pas sur GIFT.
+  - Hypothèse : avec la perte moyennée par série, des tâches courtes fournissent moins de
+    supervision par épisode, et le modèle apprend moins de structure de long terme.
+  - C'est le troisième échec d'une approche « mettre l'accent sur les horizons courts »
+    (1/h, 1/√h, puis H1). Le retard sur les horizons courts ne vient pas d'un manque de
+    supervision courte.
+- **G9 est neutre** (0.797 / 0.796).
+  - Il gagne un peu sur les horizons courts (0.762 contre 0.768) et perd sur medium/long
+    (0.826 / 0.865 contre 0.815 / 0.854). Les deux effets se compensent.
+  - La perte sur medium/long vient probablement des 10 % retirés aux autres familles
+    (trend_seasonal, complex_periodic, GP).
+  - Le générateur est conservé dans le code (testé, désactivé par défaut). Un mix à 5 %, ou
+    pris sur d'autres familles, reste à tester s'il y a une hypothèse précise.
+
 ---
 
 ## 4. Leçons et questions ouvertes

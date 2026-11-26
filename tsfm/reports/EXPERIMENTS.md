@@ -553,6 +553,37 @@ Les deux expériences partent de la référence `jepa_e0_n3` et ne changent qu'u
 
 ---
 
+## Couverture de la roadmap (état au 2026-11-27)
+
+| § | expérience | statut | résultat |
+|---|---|---|---|
+| 5.1 | seeds de la référence | **fait** | v6 : 0.855 ± 0.014 ; modèles normalisés : écart ≤ 0.004 entre seeds |
+| 5.2 | audit d'implémentation | **partiel** | bug du nombre de queries trouvé et corrigé (inférence + sélection de `best.pt`) ; normalisation sans fuite, padding, alignement des patches, symmetric averaging et agrégation vérifiés. Non vérifiés en détail : séries quasi constantes, précision basse |
+| 5.3 | cohérence des horizons | **fait** | forte incohérence → `--full-horizon` (0.865 → 0.843 sans réentraînement) |
+| 5.4 | analyse des échecs | **fait** | `scripts/analyze_gift.py` ; gap dominé par short (63 %), fréquences H et 5T |
+| 6 | normalisations N1 à N4 | **fait** | N3 mean/std + asinh = 0.796 (retenu) ; N4 rejeté |
+| 6 | log de la distribution des entrées normalisées | partiel | fait pour les générateurs (audit G9), pas en continu pendant l'entraînement |
+| 7.2 | G9 SARIMA-2 | **fait** | neutre (0.797 / 0.796), pas dans le mix par défaut |
+| 7.3 | G10 générateurs causaux | **pas fait** | |
+| 7.4 | G11 SDE non stationnaires | **pas fait** | |
+| 7.5 | G12 rythmes stochastiques | **pas fait** | |
+| 7.6 | G13 priors statistiques (ETS, Holt…) | **pas fait** | |
+| 7.7 | audit qualité des générateurs | fait pour G9 | |
+| 8.1 | échantillonnage d'horizons courts H1 | **fait** | rejeté (0.809) |
+| 8.2 | ratio contexte / horizon | **pas fait** | |
+| 8.3 | patches partiels | **pas fait** (audit) | |
+| 9 | supervision dense / DHF | **pas fait** | |
+| 10 | post-entraînement en contexte long | **fait** (jusqu'à 8192) | 0.790, retenu ; témoin sans gain |
+| 11.1 | patch size 8 / 32 | **pas fait** | |
+| 11.2 | multi-résolution | **pas fait** | |
+| 11.3 | gated attention | **pas fait** | |
+| 11.4 | ancrage amélioré | **pas fait** | |
+| 11.5 | 19 ou 21 quantiles | **pas fait** | |
+| 13 | suite de validation synthétique élargie | **pas fait** | nécessaire, entre autres pour valider le contexte adaptatif |
+| 14 | E0_Combined / E0_Final | **pas fait** | combinaison actuelle : N3 + post-entraînement long |
+
+---
+
 ## 4. Leçons et questions ouvertes
 
 1. **Ancrage du niveau = facteur n°1 sur les horizons courts.** Ce qui le casse : le bf16, les

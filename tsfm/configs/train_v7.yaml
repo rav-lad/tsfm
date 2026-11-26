@@ -1,0 +1,16 @@
+# Training distribution v7: train_v6 with a larger random-walk-like share (regime_sde
+# 0.24, autoregressive 0.15). v4/v5 -> v6 showed that this share drives level anchoring
+# and short horizons (RW probe 1.98 -> 1.19, short 0.884 -> 0.846); short horizons are
+# still ~63 % of the gap to Timestral-5M.
+extends: train_v6.yaml
+overrides:
+  stage: model_v7_more_random_walk
+  generator_mix:
+    trend_seasonal: 0.08
+    complex_periodic: 0.10
+    gaussian_process: 0.06
+    autoregressive: 0.15
+    regime_sde: 0.24
+    events_counts: 0.07
+    composite: 0.10
+    calendar_seasonal: 0.20

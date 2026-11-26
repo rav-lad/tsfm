@@ -39,9 +39,13 @@ def _predictor(args):
 
     device = resolve_device(args.device)
     model = load_model(args.model, device)
-    name = args.name or "_".join(Path(args.model).with_suffix("").parts[-2:]) + ("_sym" if args.symmetric else "")
-    print(f"{args.model}: {model.num_parameters():,} params on {device} | symmetric averaging {args.symmetric}")
-    return model_predictor(model, device, args.batch_size, args.max_context, symmetric=args.symmetric), name
+    name = args.name or ("_".join(Path(args.model).with_suffix("").parts[-2:]) + ("_sym" if args.symmetric else "")
+                         + ("_ctx" + "-".join(map(str, args.context_ensemble)) if args.context_ensemble else "")
+                         + ("_fh" if args.full_horizon else ""))
+    print(f"{args.model}: {model.num_parameters():,} params on {device} | symmetric averaging {args.symmetric}"
+          f" | context ensemble {args.context_ensemble or '-'} | full horizon {args.full_horizon}")
+    return model_predictor(model, device, args.batch_size, args.max_context, symmetric=args.symmetric,
+                           context_ensemble=tuple(args.context_ensemble or ()), full_horizon=args.full_horizon), name
 
 
 def _report(name: str, rows: list[dict], partial: bool) -> str:
@@ -84,8 +88,13 @@ def main() -> None:
     ap.add_argument("--device", default="auto")
     ap.add_argument("--batch-size", type=int, default=256)
     ap.add_argument("--max-context", type=int, default=1024)
+    ap.add_argument("--context-ensemble", type=int, nargs="*",
+                    help="average the forecasts made with these context lengths (replaces --max-context)")
     ap.add_argument("--symmetric", action=argparse.BooleanOptionalAction, default=True,
                     help="also forecast -x and average the reflected forecast (2x inference cost)")
+    ap.add_argument("--full-horizon", action="store_true",
+                    help="always ask the model for max_horizon steps and keep the first prediction_length "
+                         "(the number of future queries seen in training; report suffixed _fh)")
     args = ap.parse_args()
 
     if args.download:

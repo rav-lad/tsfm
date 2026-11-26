@@ -1,0 +1,16 @@
+# Training distribution v6: train_v5 with regime_sde and autoregressive back to their
+# train_v3 shares (0.20 / 0.13). train_v4 and train_v5 cut them to 0.17 / 0.11 and the
+# random-walk anchoring probe broke (1-step MAE / naive 1.13 -> 1.65-1.98 at L=128),
+# while train_v5 fixed 10S and improved medium / long horizons.
+extends: train_v5.yaml
+overrides:
+  stage: model_v6_calendar_anchoring
+  generator_mix:
+    trend_seasonal: 0.10
+    complex_periodic: 0.10
+    gaussian_process: 0.08
+    autoregressive: 0.13
+    regime_sde: 0.20
+    events_counts: 0.09
+    composite: 0.10
+    calendar_seasonal: 0.20

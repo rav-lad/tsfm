@@ -128,15 +128,80 @@ def forecast_origin(padding_mask: Tensor, lengths: Tensor) -> int:
     return int(first_real + lengths[0, 0])
 
 
-class PatchTransformerV0(nn.Module):
+def check_quantiles(quantiles: tuple[float, ...]) -> tuple[float, ...]:
+    q = tuple(float(x) for x in quantiles)
+    if q and (list(q) != sorted(set(q)) or 0.5 not in q or not all(0 < x < 1 for x in q)):
+        raise ValueError(f"quantiles must be sorted, unique, in (0, 1) and contain 0.5: {q}")
+    return q
+
+
+class SeriesForecaster(nn.Module):
+    """Batch-level forward shared by the univariate models: picks the TARGET
+    channels, calls ``forecast_series`` on their history and rolls out past one
+    pass. Subclasses set ``quantile_levels``, ``n_outputs`` and ``median_index``."""
+
+    quantile_levels: tuple[float, ...]
+    n_outputs: int
+    median_index: int
+
+    def forecast_series(self, x: Tensor, observed: Tensor, real: Tensor, horizon: int | None = None) -> Tensor:
+        raise NotImplementedError
+
+    def forward(
+        self,
+        input_values: Tensor,
+        input_mask: Tensor,
+        padding_mask: Tensor,
+        channel_roles: Tensor,
+        lengths: Tensor,
+        horizon: int | None = None,
+        **_unused: Tensor,
+    ) -> dict[str, Tensor]:
+        """Batch from ``split_batch`` -> ``prediction`` [B, C, horizon] (normalized
+        space, zero on non-target channels; the median for a quantile model),
+        ``target_channels`` [B, C] and, for a quantile model, ``quantiles``
+        [B, C, horizon, Q]."""
+        leaked = [k for k in FORBIDDEN_INPUTS if k in _unused]
+        if leaked:
+            raise ValueError(f"labels passed to model.forward: {leaked} (use split_batch)")
+        origin = forecast_origin(padding_mask, lengths)
+        if horizon is None:
+            horizon = input_values.shape[-1] - origin
+
+        targets = channel_roles == Role.TARGET
+        x = input_values[..., :origin][targets]
+        observed = input_mask[..., :origin][targets]
+        real = padding_mask[..., :origin][targets]
+
+        steps: list[Tensor] = []
+        done = 0
+        while done < horizon:
+            y = self.forecast_series(x, observed, real, horizon - done)
+            steps.append(y)
+            done += y.shape[1]
+            if done < horizon:  # rollout: the point / median becomes observed history
+                y_point = y[..., self.median_index]
+                ones = torch.ones_like(y_point, dtype=torch.bool)
+                x = torch.cat([x, y_point], -1)
+                observed, real = torch.cat([observed, ones], -1), torch.cat([real, ones], -1)
+        pred = torch.cat(steps, 1)[:, :horizon]  # [N, horizon, Q]
+
+        B, C = channel_roles.shape
+        full = pred.new_zeros(B, C, horizon, self.n_outputs)
+        full[targets] = pred
+        out = {"prediction": full[..., self.median_index], "target_channels": targets}
+        if self.quantile_levels:
+            out["quantiles"] = full
+        return out
+
+
+class PatchTransformerV0(SeriesForecaster):
     def __init__(self, cfg: PatchV0Config | None = None) -> None:
         super().__init__()
         self.cfg = cfg = cfg or PatchV0Config()
         if cfg.max_horizon % cfg.patch_size:
             raise ValueError("max_horizon must be a multiple of patch_size (rollout appends whole patches)")
-        q = tuple(float(x) for x in cfg.quantiles)
-        if q and (list(q) != sorted(set(q)) or 0.5 not in q or not all(0 < x < 1 for x in q)):
-            raise ValueError(f"quantiles must be sorted, unique, in (0, 1) and contain 0.5: {q}")
+        q = check_quantiles(cfg.quantiles)
         self.quantile_levels = q
         self.n_outputs = len(q) or 1
         self.median_index = q.index(0.5) if q else 0
@@ -185,51 +250,4 @@ class PatchTransformerV0(nn.Module):
             out = self.head(self.norm(h[:, -1])).view(N, self.cfg.max_horizon, self.n_outputs)
         if self.quantile_levels and not self.training:
             out = out.sort(dim=-1).values  # no quantile crossing at inference
-        return out
-
-    def forward(
-        self,
-        input_values: Tensor,
-        input_mask: Tensor,
-        padding_mask: Tensor,
-        channel_roles: Tensor,
-        lengths: Tensor,
-        horizon: int | None = None,
-        **_unused: Tensor,
-    ) -> dict[str, Tensor]:
-        """Batch from ``split_batch`` -> ``prediction`` [B, C, horizon] (normalized
-        space, zero on non-target channels; the median for a quantile model),
-        ``target_channels`` [B, C] and, for a quantile model, ``quantiles``
-        [B, C, horizon, Q]."""
-        leaked = [k for k in FORBIDDEN_INPUTS if k in _unused]
-        if leaked:
-            raise ValueError(f"labels passed to model.forward: {leaked} (use split_batch)")
-        origin = forecast_origin(padding_mask, lengths)
-        if horizon is None:
-            horizon = input_values.shape[-1] - origin
-
-        targets = channel_roles == Role.TARGET
-        x = input_values[..., :origin][targets]
-        observed = input_mask[..., :origin][targets]
-        real = padding_mask[..., :origin][targets]
-
-        steps: list[Tensor] = []
-        done = 0
-        while done < horizon:
-            y = self.forecast_series(x, observed, real, horizon - done)
-            steps.append(y)
-            done += y.shape[1]
-            if done < horizon:  # rollout: the point / median becomes observed history
-                y_point = y[..., self.median_index]
-                ones = torch.ones_like(y_point, dtype=torch.bool)
-                x = torch.cat([x, y_point], -1)
-                observed, real = torch.cat([observed, ones], -1), torch.cat([real, ones], -1)
-        pred = torch.cat(steps, 1)[:, :horizon]  # [N, horizon, Q]
-
-        B, C = channel_roles.shape
-        full = pred.new_zeros(B, C, horizon, self.n_outputs)
-        full[targets] = pred
-        out = {"prediction": full[..., self.median_index], "target_channels": targets}
-        if self.quantile_levels:
-            out["quantiles"] = full
         return out

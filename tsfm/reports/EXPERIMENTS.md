@@ -1,0 +1,476 @@
+# TSFM — journal de toutes les expériences
+
+État au 2026-11-26. Toutes les expériences suivent l'approche 1 : données synthétiques générées
+à la volée, aucune donnée réelle à l'entraînement. Les runs sont dans `runs/approach1/` et les
+rapports dans `reports/gift_eval/approach1/`.
+
+**Métrique principale :** GIFT-Eval, rel. MASE = moyenne géométrique sur les 97 configs de
+MASE / MASE de Seasonal Naive (plus bas = meilleur, < 1 bat Seasonal Naive). On donne aussi
+short / medium / long et la rel. WQL (CRPS, recalculée par `scripts/analyze_gift.py --summary`).
+Les scores `_sym` utilisent le *symmetric averaging* à l'inférence (on prévoit x et −x, puis
+on moyenne). C'est le défaut depuis le 2026-11-13.
+
+**Références officielles :** Seasonal Naive 1.000 · Naive 1.270 · chronos_bolt_small 0.822 ·
+Timestral-5M 0.705 · Timestral-28M 0.678.
+
+**Probe d'ancrage du niveau** (`scripts/probe_anchoring.py`) : sur des random walks
+synthétiques, MAE à 1 pas / MAE naive (1.0 = parfait, car le naive est optimal). On le donne
+aux contextes 128 / 512 / 1024.
+
+---
+
+## 0. Tableau récapitulatif
+
+| run | modèle | params | données | épisodes | GIFT all | short | med | long | WQL | RW probe (128/512/1024) |
+|---|---|---:|---|---:|---:|---:|---:|---:|---:|---|
+| v0 | V0 (point) | 5.17M | train_v0 | 0.5M | 1.103 | 0.987 | 1.237 | 1.312 | 0.894 | — |
+| v1 | V1 (quantiles) | 6.64M | train_v0 | 0.5M | 1.096 | 0.977 | 1.252 | 1.295 | 0.746 | — |
+| v1_long | V1 | 6.64M | train_v1 | 4M | 1.011 (sym 0.963) | 0.874 | 1.068 | 1.117 | 0.682 (sym 0.677) | 1.09 / 1.13 / 1.18 |
+| v1_gpu_8h | V1, bf16 | 6.64M | train_v1 | 30M | 0.966 (sym 0.927) | 0.836 | 1.032 | 1.092 | 0.660 (sym 0.651) | ~1.29 (L=1024) |
+| abl_harmonic | V1 + loss 1/h | 6.64M | train_v1 | 4M | 0.971 | 0.852 | 1.125 | 1.182 | 0.688 | 1.06 |
+| abl_naive_scale | V1 + poids naive-scale | 6.64M | train_v1 | 4M | 1.029 | 0.933 | 1.146 | 1.193 | 0.732 | — |
+| abl_aug | V1 + augmentations TiRex | 6.64M | train_v1_aug | 4M | 1.023 | 0.912 | 1.176 | 1.203 | 0.736 | — |
+| v2_3h | V2 (future tokens) | 5.26M | train_v2 | 10M | 1.009 | 0.999 | 1.014 | 1.031 | 0.698 | 2.42 |
+| jepa_e0 | E0 (pas de JEPA) | 4.25M | train_v2 | 4M | 0.895 | 0.863 | 0.925 | 0.955 | 0.632 | 1.14 / 1.06 / 1.06 |
+| jepa_e1 | E1 (+JEPA) | 4.28M | train_v2 | 4M | 0.911 | 0.866 | 0.953 | 0.994 | 0.640 | 1.09 / 1.08 / 1.10 |
+| jepa_e0_30m | E0 | 4.25M | train_v2 | 30M | 0.891 | 0.861 | 0.909 | 0.953 | 0.619 | 1.17 / 1.04 / 1.05 |
+| jepa_e0_v3b | E0 | 4.25M | train_v3 | 4M | 0.892 | 0.856 | 0.931 | 0.954 | 0.615 | 1.13 / 1.05 / 1.07 |
+| jepa_e0_v4 | E0 | 4.25M | train_v4 (supprimée) | 4M | 0.914 | 0.897 | 0.919 | 0.952 | 0.640 | 2.17 / 1.67 / 1.65 |
+| jepa_e0_v5 | E0 | 4.25M | train_v5 | 4M | 0.891 | 0.884 | 0.878 | 0.923 | 0.624 | 1.98 / 1.41 / 1.32 |
+| **jepa_e0_v6** | **E0** | **4.25M** | **train_v6** | **4M** | **0.865** | **0.846** | **0.874** | **0.908** | **0.603** | 1.19 / 1.07 / 1.08 |
+| jepa_e0_v7 | E0 | 4.25M | train_v7 | 4M | 0.894 | 0.875 | 0.903 | 0.938 | 0.627 | 1.25 / 1.07 / 1.12 |
+| jepa_e0_v7b | E0 + loss 1/√h | 4.25M | train_v6 | 4M | 0.879 | 0.859 | 0.889 | 0.922 | 0.613 | 1.61 / 1.45 / 1.33 |
+| jepa_e0_v6 `_fh` (3 seeds) | E0, inférence full-horizon | 4.25M | train_v6 | 4M | 0.855 ± 0.014 | 0.822 | 0.885 | 0.918 | 0.598 | 1.02 / 1.01 / 1.04 |
+| jepa_e0_n1 `_fh` (2 seeds) | E0 + MAD/asinh | 4.25M | train_v6 | 4M | 0.820 | 0.782 | 0.860 | 0.885 | 0.565 | 1.02 / 1.02 / 1.04 |
+| jepa_e0_n2 `_fh` (2 seeds) | E0 + mean/std | 4.25M | train_v6 | 4M | 0.819 | 0.789 | 0.838 | 0.883 | 0.574 | 1.02 / 1.03 / 1.05 |
+| **jepa_e0_n3 `_fh` (2 seeds)** | **E0 + mean/std + asinh** | **4.25M** | **train_v6** | **4M** | **0.796** | **0.768** | **0.815** | **0.854** | **0.556** | 1.03 / 1.03 / 1.05 |
+| jepa_e0_n4 `_fh` | E0 + dernière valeur/\|Δx\| | 4.25M | train_v6 | 4M | 0.936 | 0.899 | 0.978 | 0.995 | 0.640 | 1.03 / 1.02 / 1.03 |
+
+v0 et v1 sont en non-sym. Pour v1_long et v1_gpu_8h, la colonne « all » donne les deux, et les
+colonnes short/med/long sont en sym. À partir des ablations, tous les scores sont en sym.
+Le meilleur résultat actuel est **jepa_e0_n3 (mean/std + asinh) : 0.796 sur 2 seeds**, sous l'objectif < 0.800 (voir Phase 1). Ancienne référence : v6 à 0.855 ± 0.014 sur 3 seeds (voir
+Phase 0).
+
+---
+
+## 1. Socle commun
+
+### 1.1 Données synthétiques (communes à toutes les versions)
+
+Générées à la volée par les workers du DataLoader, avec des espaces de seeds disjoints pour
+train / val_id / val_ood / test_syn.
+
+**Familles de générateurs :**
+
+| id | famille | contenu |
+|---|---|---|
+| G1 | `trend_seasonal` | tendance + saisonnalités classiques (style ForecastPFN), 0 à 3 harmoniques, damping |
+| G2 | `complex_periodic` | formes d'onde : sine, square, sawtooth, triangle, asymmetric_cycle, pulse_train, multi_period (chirp en holdout), modulation de fréquence |
+| G3 | `gaussian_process` | GP à noyaux composés (KernelSynth) : RBF, Matérn, Periodic, RQ, Linear, White, au plus 4 noyaux ; Cholesky exacte jusqu'à 512 points, Random Fourier Features (384) au-delà |
+| G4 | `autoregressive` | AR/ARMA stables (PACF + Levinson-Durbin), random walks, mean reversion, bruit blanc ; φ(AR1) ∈ [−0.95, 0.95] |
+| G5 | `regime_sde` | SDE à changements de régime (OU, drift, stochastic vol type Heston, jump diffusion, GBM) |
+| G6 | `events_counts` | intermittent demand, count process, spikes, level shifts, promotions (bursts en holdout) |
+| G7 | `composite` | compositions non linéaires : additive, modulée, hétéroscédastique, trend_noise, time_warp |
+| G8 | `calendar_seasonal` | (à partir de v3) cycles calendaires imbriqués (5T : jour 288 / semaine 2016, H : 24 / 168, D : 7 / 365.25, 10S : P = 360) avec profils non sinusoïdaux (solar, business, two_peaks, pulse, trapezoid) |
+
+**Autres éléments du pipeline :**
+- Augmentations : avec probabilité 0.45, au plus 3 opérations parmi sign_flip, noise,
+  outliers, scale et offset. Scale et offset sont en fait sans effet, car la normalisation les
+  annule.
+- Données manquantes : 70 % de séries complètes, 20 % avec trous épars, 10 % avec trous en
+  blocs.
+- Normalisation : médiane/MAD calculée sur l'historique visible uniquement.
+
+**Holdouts** (`configs/holdout_v1.yaml`, suites de validation figées) :
+- val_id : 5000 séries.
+- val_ood_noise : bruit extrême.
+- val_ood_period : bande P/L ∈ [0.10, 0.14], exclue de l'entraînement jusqu'à v2.
+- val_ood_horizon : horizon 384.
+- val_short_context : contextes de 32 à 64 points.
+- val_ood_kinds : chirp et bursts.
+- val_ood_relation : cointégration en multivarié.
+- Suites test_syn_* : réservées au rapport final.
+
+Le checkpoint `best.pt` est choisi sur la MASE de val_id.
+
+### 1.2 Évolution des distributions d'entraînement
+
+| config | hérite de | contextes | horizons | mix (G1/G2/G3/G4/G5/G6/G7/G8) | autre |
+|---|---|---|---|---|---|
+| data_v0 | — | 128/256/512/1024 (.15/.25/.40/.20) | 24/48/96/192 (.20/.25/.35/.20) | .15/.10/.15/.15/.20/.10/.15/— | patch 32, min 32 points observés |
+| data_v1 | — | idem | idem | idem | holdouts exclus (bande P/L, chirp, bursts, cointégration) + multivarié 2 à 4 canaux (curriculum 10→40 %) |
+| train_v0 | data_v1 | idem | idem | idem | multivarié désactivé (univarié pur) |
+| train_v1 | train_v0 | **32/64**/128/256/512/1024 (.10/.10/.15/.20/.30/.15) | idem | idem | min 16 points observés |
+| train_v1_aug | train_v1 | idem | idem | idem | sans scale/offset ; TiRex : amplitude modulation 0.5, censoring 0.5, spike injection 0.05 |
+| train_v2 | train_v1 | 32→**2048** (.06/.08/.10/.14/.20/.22/.20) | 24/48/96/192/**336/720/1024** (.10/.12/.18/.18/.14/.16/.12) | idem | — |
+| train_v3 | train_v2 | idem | idem | .12/**.05**/.10/.13/.20/.10/.10/**.20** | ajoute G8 ; supprime l'exclusion de la bande P/L |
+| train_v4 | train_v3 | idem | idem | train_v3 + générateur `web_cloud` (10 %) | config et générateur supprimés depuis |
+| train_v5 | train_v3 | idem | idem | .12/**.10**/.10/**.11**/**.17**/.10/.10/.20 | calendar_seasonal 0.2.0 (10S, P = 360, trapèze) |
+| train_v6 | train_v5 | idem | idem | .10/.10/.08/**.13**/**.20**/.09/.10/.20 | sde/AR remis aux parts de v3 |
+| train_v7 | train_v6 | idem | idem | .08/.10/.06/**.15**/**.24**/.07/.10/.20 | encore plus de « random walk like » |
+
+### 1.3 Entraînement (commun sauf mention contraire)
+
+- AdamW, lr 1e-3, warmup linéaire de 500 pas puis cosine jusqu'à 0.1 × lr.
+- Weight decay 0.1 (sauf sur les normes et les biais), grad clip 1.0, batch 64, seed 0.
+- Évaluation sur val_id tous les 1000 pas (20 batches).
+- 4M épisodes = 62 500 pas.
+- Perte :
+  - V0 : MAE.
+  - V1 et suivants : pinball sur 9 quantiles (0.1 à 0.9, ceux de la CRPS de GIFT-Eval),
+    moyennée sur les positions.
+  - JEPA : moyennée d'abord par série (`loss_reduction: series`).
+- Matériel :
+  - v0, v1 : CPU.
+  - v1_long : environ 5 h, environ 225 ep/s.
+  - v1_gpu_8h, ablations, v2_3h, jepa_e0/e1 : RX 6800 XT en local (ROCm, 12 workers).
+  - À partir de jepa_e0_30m : Nebius L40S preemptible (44 workers, environ 2400 à 2700 ep/s,
+    environ 25 min pour 4M épisodes).
+- fp32 partout, sauf v0/v1 (amp sur CPU) et v1_gpu_8h (bf16). Le bf16 s'est révélé être la
+  cause de l'ancrage cassé : à partir de là, tous les runs utilisent `--no-amp`.
+
+---
+
+## 2. Architectures
+
+### 2.1 V0 / V1 — Patch Transformer encoder-only (`src/tsfm/models/patch_v0.py`)
+
+```
+canaux TARGET, historique seul          [N, L]
+-> patches de 32 (valeurs ++ masque)    [N, P, 64]
+-> embedding MLP résiduel (hidden 384)  [N, P, 192]
+-> 8 x (RMSNorm, attention 3 têtes + RoPE, RMSNorm, SwiGLU 768), bidirectionnel
+-> dernier patch d'historique -> RMSNorm -> tête MLP résiduelle (hidden 768) -> 192 x Q
+```
+
+- d_model 192, 8 couches, 3 têtes, FFN 768, max_horizon 192.
+- Au-delà de 192 pas, la prévision se fait par **rollout** : la médiane est réinjectée comme
+  historique.
+- V0 : point forecast (Q = 1), perte MAE. 5.17M paramètres.
+- V1 : 9 quantiles, perte pinball, quantiles triés à l'inférence. 6.64M paramètres.
+
+### 2.2 V2 — future tokens (Chronos-2 / Timestral DHF-like)
+
+- V1 + un token appris par patch futur, ajouté après l'historique.
+- Attention complète entre tous les tokens. Chaque token futur est décodé en un bloc de
+  32 × Q.
+- max_horizon 1024 en une seule passe, sans rollout. 5.26M paramètres.
+
+### 2.3 JEPA E0 / E1 (`src/tsfm/models/jepa.py`)
+
+```
+canaux TARGET, historique seul           [N, L]
+-> patches de 16 (valeurs ++ masque)     [N, P, 32]
+-> embedding MLP résiduel + encodeur     6 x Block, bidirectionnel -> h [N, P, 192]
+-> prédicteur sur [RMSNorm(h) ; K queries futures]   3 x Block      -> z_hat [N, K, 192]
+-> tête par patch : 16 pas x 9 quantiles, direct jusqu'à 1024 (pas de rollout)
+```
+
+- d_model 192, 3 têtes, FFN 512, embed hidden 384, head hidden 384.
+- **Ancrage explicite :** médiane = dernière valeur observée + offset appris (un random walk
+  n'a besoin que d'un offset nul).
+- Les autres quantiles sont obtenus à partir de la médiane avec des largeurs softplus
+  cumulées, donc ils ne se croisent jamais.
+- **E0** (`use_jepa: false`) : perte de prévision seule. 4.25M paramètres.
+- **E1** (`use_jepa: true`) : ajoute un encodeur cible, copie EMA de l'embedding et de
+  l'encodeur (momentum de 0.996 à 1.0, schedule cosine), sans gradient.
+  - Il lit historique + vrai futur. Ses sorties aux positions futures, après layer norm,
+    servent de cibles à `jepa_proj(z_hat)` (smooth L1, poids 0.1).
+  - Il n'est pas utilisé à l'inférence. 4.28M paramètres, sans compter l'encodeur cible.
+
+---
+
+## 3. Expériences dans l'ordre
+
+### V0 — baseline (`v0`, 2026-11-11)
+- **Archi** V0 · **Données** train_v0 · **Train** 500k épisodes, CPU, MAE.
+- **Résultat** 1.103 (short 0.987 / med 1.237 / long 1.312). Bat Seasonal Naive sur 51 des
+  97 configs.
+- Points faibles :
+  - m4_yearly : contexte d'environ 29 points, sous le minimum d'entraînement de 128.
+  - bizitobs 10S.
+  - Horizons longs, à cause du rollout.
+- La val_id baissait encore à la fin : le modèle est sous-entraîné.
+
+### V1 — quantiles (`v1`, 2026-11-12)
+- **Archi** V1 (9 quantiles) · **Données** train_v0. Note : pas train_v1 ·
+  **Train** 500k épisodes, CPU, pinball.
+- **Résultat** 1.096 / WQL 0.746.
+- Couverture [q0.1, q0.9] de 78 % sur val_id, mais seulement 66 % sur val_ood_horizon (effet
+  du rollout).
+- Conclusion : le goulot d'étranglement est la précision du point (contextes courts, horizons
+  longs), pas la tête quantile.
+
+### V1 long — contextes courts (`v1_long`, 2026-11-12)
+- **Archi** V1 · **Données** train_v1 (ajout des contextes 32 et 64) ·
+  **Train** 4M épisodes, environ 5 h.
+- **Résultat** 1.011 / WQL 0.682. En sym : 0.963 / 0.677.
+- Bat Seasonal Naive sur 61 des 97 configs ; 80 configs s'améliorent par rapport à V1.
+- m4_yearly passe de 1.832 à 0.957 : les contextes courts règlent ce cas.
+- Régressions : bitbrains 5T, electricity/H/long, ett2/W/short.
+
+### V1 GPU 8h — plus de volume (`v1_gpu_8h`, 2026-11-13)
+- **Archi** V1 · **Données** train_v1 ·
+  **Train** 30M épisodes (468 750 pas), RX 6800 XT, bf16, environ 1280 ep/s, 6.6 h.
+- **Résultat** 0.966. **Premier score sous 1.0.** En sym : 0.927 / WQL 0.651.
+- Diagnostic :
+  - Ancrage cassé : RW 1-step à 1.29× le naive. Cause identifiée ensuite : le bf16.
+  - Un contexte long pénalise les séries non stationnaires (m4_weekly 3.70 à L = 1024
+    contre 2.27 à L = 128).
+  - L'écart avec Timestral-5M grandit avec l'horizon (rollout au-delà de 192).
+  - Les pires configs sont les hautes fréquences (10S, 5T, 10T, 15T, H).
+- Le symmetric averaging fait passer de 0.966 à 0.927 sans réentraînement. Il est adopté par
+  défaut.
+
+### Ablations phase 1 (2026-11-13, recette v1_long, 4M épisodes, fp32, scores sym ; référence v1_long sym 0.963)
+
+| run | changement | résultat | verdict |
+|---|---|---|---|
+| abl_harmonic | poids d'horizon 1/h | 0.971 (short 0.852, mieux ; med/long pires) ; RW 1.06 | non retenu |
+| abl_naive_scale | poids par série 1/(MAE naive) | 1.029 | non retenu |
+| abl_aug | sans scale/offset + augmentations TiRex | 1.023 | non retenu |
+
+Leçon annexe : en fp32, le probe RW vaut 1.13, contre 1.29 en bf16. Tous les runs GPU
+suivants sont en `--no-amp`.
+
+### V2 — future tokens (`v2_3h`, 2026-11-13)
+- **Archi** V2 (future tokens, max_horizon 1024) · **Données** train_v2 (horizons jusqu'à
+  1024, contextes jusqu'à 2048) · **Train** 10M épisodes, GPU fp32, environ 2.5 h.
+- **Résultat** 1.009 (short 0.999 / med 1.014 / long 1.031).
+- Medium et long sont meilleurs qu'en V1 (plus de dérive due au rollout), mais **l'ancrage
+  s'effondre** : RW à 2.42×.
+- Bug rencontré : des poids passaient à inf, à cause des copies H2D non bloquantes sous ROCm.
+  Corrigé.
+- Abandonné au profit de JEPA, avec ancrage explicite.
+
+### JEPA E0 vs E1 (2026-11-24, 4M épisodes chacun, train_v2, GPU local)
+- **jepa_e0** : 0.895 / WQL 0.632. Nouveau meilleur score, et il bat V1 entraîné sur 30M
+  épisodes (0.927).
+  - RW 1.14 / 1.06 / 1.06 : ancrage réparé.
+  - m4 n'est plus pénalisé par les contextes longs.
+- **jepa_e1** : 0.911 / WQL 0.640. Moins bon sur GIFT (il ne fait mieux que sur 40 des 97
+  configs).
+  - Pourtant meilleur sur toutes les suites synthétiques (val_id 1.381 contre 1.443).
+  - **JEPA aide in-distribution mais nuit au transfert.**
+  - Pas de collapse : std des cibles de 0.59 à 0.48.
+  - Débit environ 620 ep/s, contre environ 2060 pour E0.
+- Décision : on garde E0.
+
+### Volume de données (`jepa_e0_30m`, 2026-11-25, Nebius L40S)
+- E0, train_v2, **30M épisodes**.
+- **Résultat** 0.891 / WQL 0.619, contre 0.895 à 4M : **le volume n'est pas le goulot**. On
+  itère ensuite à 4M (environ 25 min par run).
+- Tests à l'inférence, sans réentraînement :
+  - last.pt : 0.895.
+  - Ensemble de contextes 256 / 1024 / 2048 : 0.910, pire.
+  - Contexte 2048 : 0.891, identique.
+  - C'est une impasse.
+
+### Saisonnalité calendaire (`jepa_e0_v3b`, train_v3)
+- Ajout de G8 `calendar_seasonal` (20 %), complex_periodic réduit à 5 %, suppression de
+  l'exclusion de la bande P/L.
+- Première version abandonnée : les cibles normalisées étaient extrêmes. Elle a été corrigée
+  (daylight 0.62 à 0.75, bases pulse/business ≥ 0.15 à 0.2).
+- **Résultat** 0.892 / WQL 0.615.
+- Gains sur les cibles visées :
+  - us_births D : 0.95 → 0.66.
+  - solar H : 1.30 → 1.06.
+  - fréquence H : 0.877 → 0.849.
+  - fréquence D : 0.794 → 0.758.
+- En revanche, **10S s'effondre** (1.263 → 1.665), et W et A empirent.
+
+### Générateur web/cloud (`jepa_e0_v4`, train_v4)
+- train_v3 + générateur `web_cloud` (dérive bruitée non saisonnière, bursts), 10 %. Les parts
+  sde et AR baissent à 0.17 / 0.11.
+- **Résultat** 0.914. RW 2.17 : l'ancrage est cassé, et 10S monte à 1.84.
+- Générateur et config supprimés.
+- Leçon : les vraies séries bizitobs 10S sont des fenêtres horaires en trapèze à plateau sur
+  base peu bruitée. **Il faut regarder les vraies séries cibles avant de concevoir un
+  générateur.**
+
+### Trapèze 10S (`jepa_e0_v5`, train_v5)
+- complex_periodic remis à 10 % + calendar_seasonal 0.2.0 (10S, P = 360, trapèze). sde et AR
+  restent à 0.17 / 0.11.
+- **Résultat** 0.891 (short 0.884 / med **0.878** / long **0.923**, les meilleurs medium et
+  long jusque-là).
+- 10S passe de 1.665 à 1.176.
+- Mais RW 1.98 : l'ancrage est cassé et short se dégrade.
+
+### Ancrage via la part random-walk (`jepa_e0_v6`, train_v6) — **MEILLEUR**
+- v5 avec regime_sde 0.20 et autoregressive 0.13.
+- **Résultat 0.865** (short 0.846 / med 0.874 / long 0.908), WQL 0.603, RW 1.19 / 1.07 / 1.08.
+- Hypothèse confirmée : l'ancrage est très sensible à la part de données de type random walk
+  (sde + AR). Il ne faut jamais la réduire.
+
+### Plus de random walk (`jepa_e0_v7`, train_v7)
+- sde 0.24 / AR 0.15, au détriment de trend_seasonal, du GP et des events.
+- **Résultat** 0.894 (short 0.875 / med 0.903 / long 0.938), RW 1.25. Pire que v6 sur tous
+  les horizons.
+
+### Pondération d'horizon 1/√h (`jepa_e0_v7b`, train_v6)
+- v6 + `--loss-weighting inv_sqrt` (w_h = 1/√h : à H = 1024, les 24 premiers pas portent
+  environ 15 % du poids).
+- **Résultat** 0.879 (short 0.859 / med 0.889 / long 0.922), RW 1.61. Pire que v6.
+
+### Phase 0 — audit : décalage du nombre de queries futures (2026-11-26, pas de réentraînement)
+- **Bug :** à l'entraînement, `horizon` = H_max du batch, donc K = ceil(H_max / 16) queries
+  futures pour toutes les séries. Avec 12 % d'horizons à 1024 et un batch de 64, K = 64 dans
+  99.97 % des batches.
+- À l'inférence, on demandait `prediction_length` : K = 1 à 4 pour les configs short.
+- Le prédicteur est bidirectionnel sur [historique ; queries] : l'historique dépend donc de K,
+  et le modèle était évalué hors de son régime d'entraînement.
+- **Sonde** `scripts/probe_horizon.py` (single pass ; MASE des premiers pas, H exact →
+  H = 1024 tronqué) :
+  - val_id : 2.26 → 2.08 ;
+  - m4_hourly : 2.47 → 1.83 ;
+  - m4_weekly : 5.15 → 2.47 ;
+  - us_births/M : 1.76 → 1.29.
+- **Correctif à l'inférence :** `model_predictor(full_horizon=True)` / `eval_gift.py
+  --full-horizon` (suffixe `_fh`) demande toujours `max_horizon` puis tronque.
+- **jepa_e0_v6, même checkpoint :** **0.843** (short **0.811** / med 0.868 / long 0.907),
+  WQL **0.591**, au lieu de 0.865 / 0.603. 23 configs sur 97 restent pires que Seasonal Naive.
+- **Probe RW en full-horizon :** **1.02 / 1.01 / 1.04**, au lieu de 1.19 / 1.07 / 1.08.
+  - Une grande partie de « l'ancrage cassé » mesuré jusqu'ici venait de ce décalage (le probe
+    demande H = 1, donc K = 1).
+  - Les probes RW des runs précédents sont donc à réinterpréter.
+  - Les écarts entre runs (1.19 à 1.61) reflètent peut-être surtout la sensibilité de chaque
+    modèle à K, plutôt que l'ancrage lui-même.
+- Les scores GIFT des runs précédents (tous sans `_fh`) restent comparables entre eux, mais
+  pas avec les nouveaux. `run_jepa.sh` utilise maintenant `--full-horizon` pour GIFT et pour
+  le probe.
+
+**Réévaluation `_fh` des checkpoints existants** (mêmes poids, aucun réentraînement) :
+
+| run | avant (all) | `_fh` all | short | med | long | WQL | RW `_fh` (128/512/1024) | RW avant (L=128) |
+|---|---:|---:|---:|---:|---:|---:|---|---:|
+| v4 | 0.914 | 0.865 | 0.817 | 0.917 | 0.949 | 0.604 | 1.04 / 1.03 / 1.06 | 2.17 |
+| v5 | 0.891 | 0.852 | 0.818 | 0.876 | 0.923 | 0.597 | 1.03 / 1.03 / 1.04 | 1.98 |
+| v6 | 0.865 | 0.843 | 0.811 | 0.868 | 0.907 | 0.591 | 1.02 / 1.01 / 1.04 | 1.19 |
+| v7 | 0.894 | 0.871 | 0.837 | 0.901 | 0.937 | 0.611 | 1.04 / 1.09 / 1.17 | 1.25 |
+| v7b (1/√h) | 0.879 | **0.841** | **0.796** | 0.887 | 0.922 | **0.590** | 1.02 / 1.04 / 1.06 | 1.61 |
+
+Conclusions révisées :
+- **L'ancrage n'était cassé dans aucun run JEPA** : en `_fh`, le RW reste entre 1.02 et 1.06
+  partout, sauf v7 à L = 1024. Les écarts de 1.2 à 2.2 venaient de la sensibilité de chaque
+  checkpoint au faible nombre de queries.
+- L'hypothèse « baisser sde/AR casse l'ancrage » (v4/v5 → v6) est donc **fausse**. v6 reste
+  meilleur que v5 (0.843 contre 0.852), mais l'écart est petit et reste à comparer au bruit
+  entre seeds.
+- v4 (générateur web_cloud) n'est plus catastrophique : 0.865, contre 0.852 pour v5. Il est
+  moins bon, mais pas de façon spectaculaire.
+- v7 (plus de sde/AR) reste le moins bon de la série.
+- **v7b (perte 1/√h) devient ex-aequo avec v6** (0.841 contre 0.843). Il est meilleur sur
+  short (0.796) et moins bon sur med/long. Le rejet de la pondération 1/√h est à revoir.
+
+### Phase 0 — variance entre seeds de v6 (§5.1, Nebius L40S preemptible, 2026-11-26)
+- Même recette que v6 (train_v6, 4M épisodes). `--seed` ne change que l'initialisation : le
+  flux de données est identique.
+- **jepa_e0_v6_s1** : la loss d'entraînement est quasi identique à celle de seed 0 (médianes
+  +0.5 à 0.8 %), mais :
+  - `best.pt` donne **1.019** en GIFT `_fh` (RW 1.15 / 1.66 / 2.13) ;
+  - `last.pt` donne **0.853** (short 0.823 / med 0.880 / long 0.908), RW 1.03 / 1.02 / 1.05.
+- **Cause : sélection de `best.pt` hors régime.** L'éval périodique demandait l'horizon de la
+  val_id, qui plafonne à 192 (≤ 12 queries au lieu de 64). Cette mesure est bruitée et décorrélée
+  de GIFT, et elle a retenu un mauvais checkpoint intermédiaire.
+  - Ce n'est pas lié au padding (vérifié : prédictions identiques avec ou sans left-padding).
+  - Ce n'est pas lié aux reprises après préemption (seed 1 est mauvais en val_id dès les
+    premières évals).
+- **Correctif :** `evaluate_suite(full_horizon=True)` est le nouveau défaut, et les évals
+  périodiques passent `horizon = max(H, max_horizon)`.
+- Pour seed 0, `last.pt` = `best.pt` = 0.843.
+- **Variance due à l'init, `last.pt` contre `last.pt` :**
+
+| seed | GIFT `_fh` | short | med | long | WQL | RW (128/512/1024) |
+|---:|---:|---:|---:|---:|---:|---|
+| 0 | 0.843 | 0.811 | 0.868 | 0.907 | 0.591 | 1.02 / 1.01 / 1.04 |
+| 1 | 0.853 | 0.823 | 0.880 | 0.908 | 0.600 | 1.03 / 1.02 / 1.05 |
+| 2 | 0.870 | 0.831 | 0.908 | 0.940 | 0.602 | 1.03 / 1.02 / 1.02 |
+| **moyenne ± écart-type** | **0.855 ± 0.014** | 0.822 | 0.885 | 0.918 | 0.598 | |
+
+- **Seed 0 était un tirage favorable.** La référence honnête pour v6 est 0.855 ± 0.014, avec
+  seulement 3 seeds et l'init seule. Un écart mesuré sur un seul seed doit donc dépasser environ 0.03
+  (2σ) pour être crédible. Sinon, il faut plusieurs seeds par variante, ou des comparaisons
+  appariées par config.
+- Avec cette grille de lecture, v4 / v5 / v6 / v7 / v7b (0.841 à 0.871, un seul seed chacun)
+  sont **tous dans le bruit**. Aucune conclusion des runs v4 à v7b n'est solide.
+- Le palier 1 (< 0.85) n'est pas atteint de façon robuste : seule la moyenne compte.
+- **Le test apparié par config ne remplace pas les seeds.** `scripts/analyze_gift.py --compare`
+  (bootstrap sur les 97 configs), calibré sur les trois seeds de la même recette :
+  - seed 1 contre seed 0 : 1.011 [1.002, 1.023] ;
+  - seed 2 contre seed 0 : 1.032 [1.019, 1.047] ;
+  - seed 2 contre seed 1 : 1.020 [1.010, 1.031].
+
+  Les intervalles excluent 1 alors que la recette est identique. Le bruit d'init est un
+  décalage global du modèle, et le bootstrap par config ne le voit pas.
+- **Protocole retenu :** au moins 2 seeds par variante, et on compare les moyennes. Avec
+  σ ≈ 0.014 par run, l'erreur-type d'une différence entre deux moyennes de 2 seeds est
+  d'environ 0.014 : il faut un écart d'au moins 0.03 pour conclure.
+
+### Phase 1 — normalisations N1 à N4 (implémentées, smoke-testées, pas encore entraînées)
+- Les normalisations sont faites **côté modèle** (`JepaConfig.normalization`, presets
+  `jepa_e0_n1` à `jepa_e0_n4`). Le batch arrive normalisé en median/MAD, puis le modèle
+  re-normalise chaque série à partir de son historique visible : `u = T((z − m) / s)`.
+  - Une re-normalisation affine d'une normalisation affine équivaut exactement à cette
+    normalisation appliquée à la série brute.
+  - La perte pinball est calculée dans l'espace du modèle (`quantiles_model`), puis
+    `sinh` et l'inverse affine ramènent les quantiles vers l'espace d'éval. T est
+    monotone, donc les quantiles commutent avec T.
+  - N1 = median/MAD + asinh · N2 = mean/std · N3 = mean/std + asinh · N4 = dernière valeur /
+    mean |Δx|.
+  - Ancrage conservé : la médiane vaut la dernière valeur observée dans l'espace du modèle.
+- Tests (`tests/models/test_jepa.py`) :
+  - monotonie, sorties finies, aucune fuite du futur ;
+  - équivariance affine (N2, N4) ;
+  - ancrage, aller-retour entre espaces ;
+  - les presets ne diffèrent de E0 que par la normalisation (même nombre de paramètres).
+- Smoke test local de 300 pas : loss finie pour les quatre variantes. Pour N4, la loss et la
+  norme du gradient sont plus élevées (cibles longues en unités de pas) : à surveiller.
+
+**Résultats** (train_v6, 4M épisodes, Nebius L40S, GIFT `_fh` + sym, `best.pt` choisi avec
+l'éval périodique corrigée) :
+
+| variante | seed 0 | seed 1 | moyenne | short | med | long | WQL | RW (128/512/1024, seed 0) |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| v6 (median/MAD), 3 seeds | 0.843 | 0.853 | 0.855 ± 0.014 | 0.822 | 0.885 | 0.918 | 0.598 | 1.02 / 1.01 / 1.04 |
+| N1 MAD + asinh | 0.820 | 0.820 | 0.820 | 0.782 | 0.860 | 0.885 | 0.565 | 1.02 / 1.02 / 1.04 |
+| N2 mean/std | 0.820 | 0.817 | 0.819 | 0.789 | 0.838 | 0.883 | 0.574 | 1.02 / 1.03 / 1.05 |
+| **N3 mean/std + asinh** | **0.796** | **0.796** | **0.796** | **0.768** | **0.815** | **0.854** | **0.556** | 1.03 / 1.03 / 1.05 |
+| N4 dernière valeur / mean \|Δx\| | 0.936 | — | 0.936 | 0.899 | 0.978 | 0.995 | 0.640 | 1.03 / 1.02 / 1.03 |
+
+(La colonne seed 1 de v6 donne seed 1 ; seed 2 = 0.870.)
+
+- **N3 = 0.796 sur les 2 seeds** : c'est **sous l'objectif principal de la roadmap (< 0.800)**,
+  avec 4.25M paramètres et 4M épisodes.
+  - Gain de 0.059 sur la moyenne de v6, sur les trois horizons à la fois. Le gain est
+    nettement plus grand que le bruit entre seeds.
+  - 15 configs sur 97 restent pires que Seasonal Naive (24 pour v6).
+- **asinh et mean/std s'additionnent :** chacun apporte environ 0.035, et N3 environ 0.06.
+  asinh aide surtout les horizons courts et la WQL, mean/std surtout les horizons moyens.
+- **Les modèles normalisés sont beaucoup plus stables d'un seed à l'autre :** l'écart entre
+  seeds est de 0.000 à 0.003, contre 0.027 pour v6. La compression des cibles extrêmes rend
+  l'optimisation plus reproductible.
+- **N4 est rejeté** (0.936, environ 6σ moins bon). En unités de |Δx|, les cibles à horizon long
+  explosent et dominent la perte. Le seed 1 n'a pas été lancé pour économiser le run.
+- Pires configs restantes pour N3, par part du gap avec Timestral-5M : bizitobs_l2c/5T/long,
+  solar/10T/short, ett2/W/short, m4_hourly/H/short, bizitobs_l2c/5T/medium et
+  jena_weather/H/long.
+- **Nouvelle référence : jepa_e0_n3 (0.796).** Les phases suivantes (données, échantillonnage
+  des horizons, etc.) partent de ce preset.
+
+---
+
+## 4. Leçons et questions ouvertes
+
+1. **Ancrage du niveau = facteur n°1 sur les horizons courts.** Ce qui le casse : le bf16, les
+   future tokens sans ancrage explicite, et toute baisse de la part sde/AR. La médiane
+   ancrée sur la dernière valeur (JEPA) le répare.
+2. **La distribution des données compte plus que le volume** : 4M → 30M épisodes ne fait
+   gagner que 0.004. Les gains viennent des générateurs ciblés (calendar, trapèze 10S).
+3. **JEPA (E1) aide les suites synthétiques mais nuit au transfert vers GIFT.**
+4. **Les pondérations de perte (1/h, 1/√h, naive-scale) et les augmentations TiRex n'ont jamais
+   aidé.**
+5. **Bruit entre runs non mesuré.** Le probe RW varie de 1.19 à 1.61 entre des runs voisins.
+   La répétition de v6 avec la seed 1, qui devait le mesurer, n'a jamais été rapatriée. La VM
+   Nebius était arrêtée, et elle a été supprimée avec son disque le 2026-11-26.
+6. Il reste à combler l'écart avec Timestral-5M (0.705). Environ 63 % de cet écart vient des
+   horizons courts, et les pires fréquences sont 10S, 5T, 10T, 15T et H.

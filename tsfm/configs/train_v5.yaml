@@ -1,0 +1,16 @@
+# Training distribution v5: train_v3 with complex_periodic back to 10 % (its square /
+# pulse-train waveforms matter for GIFT-Eval's 10S bizitobs configs, which train_v3
+# made worse when it cut them to 5 %) and calendar_seasonal 0.2.0 (10S frequency with
+# hourly flat-top trapezoid windows, as in bizitobs).
+extends: train_v3.yaml
+overrides:
+  stage: model_v5_calendar_trapezoid
+  generator_mix:
+    trend_seasonal: 0.12
+    complex_periodic: 0.10
+    gaussian_process: 0.10
+    autoregressive: 0.11
+    regime_sde: 0.17
+    events_counts: 0.10
+    composite: 0.10
+    calendar_seasonal: 0.20

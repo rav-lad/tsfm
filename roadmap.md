@@ -1,482 +1,1133 @@
-# Roadmap 
+# TSFM Research Roadmap — Towards Sub-0.800 GIFT-Eval
 
-Avec **Timestral (Mistral AI), Timer-M1 (Tsinghua University) et t0-gamma (The Forecasting Company)**, je modifierais légèrement notre stratégie initiale.
+## 1. Research objective
 
-Ces modèles montrent trois directions particulièrement intéressantes : apprendre à partir de données synthétiques diversifiées, modéliser explicitement les relations entre séries et prédire plusieurs horizons avec une sortie probabiliste.
+Develop a small, computationally efficient Time Series Foundation Model (TSFM) capable of competitive zero-shot forecasting using exclusively synthetic training data.
 
-## 1. Ce que nous devons retenir des trois modèles
+### Primary objectives
 
-| Modèle | Taille | Architecture | Données d'entraînement | Innovation à retenir |
-|---|---:|---|---|---|
-| **Timestral** (octobre 2026) | 5M, 28M, 123M, 209M | Transformer causal à patches | Préentraînement synthétique, puis post-training réel + synthétique | Decoupled Horizon Forecasting (DHF) |
-| **Timer-M1** (octobre 2026) | 121M | Transformer 2D avec attention intervariables contrôlée par des gates | Réel + synthétique | Temporal & Relational Primitives |
-| **t0-gamma** (octobre 2026) | ~256M | Patch Transformer avec attention temporelle et intervariables | Détails complets du training de gamma non publiés dans le rapport initial de t0 | Forecasting avec covariables passées et futures |
+- Achieve a GIFT-Eval relative MASE strictly below **0.800**.
+- Target approximately 5 million trainable parameters.
+- Preserve the synthetic-only training approach.
+- Support probabilistic forecasting.
+- Support long-horizon forecasting without autoregressive rollout.
+- Maintain strong generalization across frequencies, domains, context lengths and forecast horizons.
+- Eventually submit the model to the official GIFT-Eval leaderboard.
 
-Sources : articles scientifiques de Timestral, Timer-M1 et t0, ainsi que la documentation de t0-gamma. [arXiv](https://arxiv.org/html/2610.37585?utm_source=chatgpt.com)
+### Competitive references
 
-### Pourquoi Timestral est particulièrement intéressant
-
-Mistral a publié un modèle de **27,8 millions de paramètres**, exactement dans notre budget.
-
-Sa configuration :
-
-| Hyperparamètre | Timestral-28M |
-|---|---:|
-| Transformer blocks | 12 |
-| Hidden dimension | 384 |
-| Attention heads | 6 |
-| Head dimension | 64 |
-| SwiGLU hidden width | 1024 |
-| Patch size | 32 |
-| Quantiles prédits | 21 |
-| Paramètres | 27,8M |
-
-Les auteurs rapportent que cette version dépasse Chronos-2 sur GIFT-Eval et TIME, malgré une taille sensiblement inférieure. [arXiv](https://arxiv.org/html/2610.37585?utm_source=chatgpt.com)
-
-Cela change notre objectif : plutôt que de chercher une architecture totalement nouvelle, nous pouvons construire **notre propre petit modèle inspiré de Timestral, tout en expérimentant avec les méthodes de génération de Timer-M1 et de t0**.
-
-La distinction importante est que notre modèle restera entraîné exclusivement sur des données synthétiques. Les résultats des modèles publiés, qui utilisent aussi des données réelles, ne seront donc pas directement reproductibles avec notre protocole.
-
----
-
-## 2. Les trois idées que je reprendrais
-
-### A. Timestral : Decoupled Horizon Forecasting
-
-C'est l'innovation architecturale que je trouve la plus intéressante pour notre projet.
-
-Traditionnellement, un Transformer causal prédit le prochain patch, puis réutilise ses prédictions pour anticiper les patches suivants.
-
-Le problème est que les erreurs peuvent s'accumuler au fil du forecasting.
-
-Timestral propose une autre approche, le **Decoupled Horizon Forecasting (DHF)**.
-
-Le principe :
-
-1. Les observations historiques sont encodées causalement.
-2. Des *prediction tokens* distincts représentent les patches futurs.
-3. Ces tokens peuvent accéder au contexte autorisé.
-4. Le modèle prédit directement plusieurs patches futurs sans réinjecter ses prédictions intermédiaires.
-
-L'avantage supplémentaire du DHF concerne l'entraînement : les observations utilisées comme cibles à un instant peuvent rester disponibles comme contexte pour les prédictions démarrant plus tard. On évite ainsi de sacrifier systématiquement du contexte pour entraîner les horizons longs.
-
-Timestral peut produire jusqu'à 1 024 pas de forecasting dans un même bloc de prédiction. [arXiv](https://arxiv.org/html/2610.37585?utm_source=chatgpt.com)
-
-**Pour notre modèle :** nous implémenterons d'abord un direct multi-horizon forecasting simple, puis une version DHF pour mesurer si elle améliore les prédictions.
-
-### B. Timer-M1 : Temporal & Relational Primitives
-
-Timer-M1 propose une manière particulièrement intéressante d'organiser la génération des données.
-
-Il distingue deux types de mécanismes :
-
-**Temporal primitives :** les dynamiques propres à chaque série.
-
-Par exemple, tendances, périodicités, bruit autocorrélé et processus stochastiques.
-
-**Relational primitives :** les relations entre plusieurs séries.
-
-Par exemple :
-
-\[
-x_1(t)=\sin(t)+\epsilon_1(t)
-\]
-
-\[
-x_2(t)=0.7x_1(t-5)+\epsilon_2(t)
-\]
-
-Ici, \(x_2\) dépend de \(x_1\), avec un décalage temporel.
-
-Timer-M1 utilise des générateurs de relations linéaires, non linéaires, retardées et de facteurs communs, avec une architecture qui distingue l'attention temporelle de l'attention intervariables.
-
-Son étude d'ablation indique qu'un modèle entraîné uniquement sur ses données synthétiques obtient un skill score FEV de 0,4710, contre 0,4887 pour la recette complète combinant données réelles et synthétiques. [arXiv](https://arxiv.org/html/2610.11734?utm_source=chatgpt.com)
-
-C'est encourageant pour notre projet, même si le modèle uniquement synthétique reste moins performant dans cette comparaison.
-
-**Pour notre modèle :** je reprendrais surtout le principe de génération par primitives et de composition entre séries.
-
-### C. t0-gamma : apprendre à utiliser des covariables
-
-La famille t0 est particulièrement intéressante pour apprendre à prévoir une variable à partir d'informations extérieures.
-
-Prenons un exemple :
-
-Nous souhaitons prédire une consommation électrique \(y_t\).
-
-Nous possédons également :
-
-- La consommation historique.
-- La température.
-- Le jour de la semaine.
-- Les jours fériés.
-- Une prévision de température pour les prochains jours.
-
-Le modèle doit apprendre que certaines informations futures sont autorisées, mais que la consommation future reste inconnue.
-
-Dans le rapport scientifique de t0, les auteurs utilisent notamment des **structural causal models**, des processus gaussiens et des générateurs d'effets entre covariables et cibles.
-
-Ils introduisent aussi des *decoy covariates*, c'est-à-dire des variables qui ne contiennent aucune information utile pour la cible.
-
-L'objectif est d'entraîner un modèle capable d'exploiter les relations prédictives sans dépendre de variables non pertinentes. [arXiv](https://arxiv.org/pdf/2609.24559?utm_source=chatgpt.com)
-
-Les résultats publiés pour t0-gamma en octobre 2026 sont notamment :
-
-| Benchmark | Résultat annoncé |
-|---|---:|
-| GIFT-Eval CRPS | 0,4520 |
-| TIME CRPS | 0,5340 |
-| fev-bench Skill | 49,42 % |
-
-Il s'agissait des résultats annoncés lors de sa sortie, le 13 octobre 2026. Timestral a ensuite publié de nouveaux résultats compétitifs, donc ces classements ne doivent pas être considérés comme permanents. [The Forecasting Company](https://www.theforecastingcompany.com/blog/t0-gamma/?utm_source=chatgpt.com)
-
----
-
-# 3. Nouvelle Phase 1 — Synthetic Data Generation
-
-Je conserverais les sept familles de générateurs proposées dans la roadmap initiale.
-
-Mais j'ajouterais un second niveau inspiré de Timer-M1 et t0 : **la génération synthétique multivariée**.
-
-Nous aurons donc deux composants.
-
-### Composant 1 : Univariate Generator
-
-Il produira des processus indépendants :
-
-\[
-x_t=G_{\theta}(t,\epsilon)
-\]
-
-Avec nos familles :
-
-- Trends et saisonnalités.
-- Gaussian Processes.
-- Autoregressive processes.
-- Regime-switching SDEs.
-- Complex periodicity.
-- Intermittent events.
-- Composite nonlinear processes.
-
-Pour cette partie, Chronos KernelSynth et TempoPFN restent nos deux principales références, car ils proposent des mécanismes synthétiques directement utiles à notre objectif. [GitHub](https://github.com/amazon-science/chronos-forecasting/blob/main/scripts/README.md?utm_source=chatgpt.com)
-
-### Composant 2 : Multivariate Relational Generator
-
-Nous combinons ensuite les séries pour créer des dépendances :
-
-\[
-X_t=
-\begin{bmatrix}
-x_1(t)\\
-x_2(t)\\
-\vdots\\
-x_C(t)
-\end{bmatrix}
-\]
-
-Avec des relations comme :
-
-\[
-x_3(t)=
-a\,x_1(t-\tau_1)
-+b\,x_2(t-\tau_2)
-+\epsilon_3(t)
-\]
-
-Et éventuellement :
-
-\[
-x_4(t)=
-\tanh\left(
-w_1x_1(t)+w_2x_2(t)
-\right)+\epsilon_4(t)
-\]
-
-J'ajouterais cinq types de relations :
-
-| Relation | Inspiration |
-|---|---|
-| Linear dependencies | Timer-M1 |
-| Nonlinear dependencies | Timer-M1 |
-| Lagged effects | Timer-M1 / t0 |
-| Shared latent drivers | t0 / Timer-M1 |
-| Causal graphs avec variables inutiles | t0 |
-
-Nous pourrons aussi générer des covariables futures connues, comme des calendriers, des événements planifiés ou des signaux exogènes simulés.
-
-**C'est probablement là que notre projet deviendra le plus intéressant.**
-
-Au lieu de produire uniquement des séries isolées, nous pourrons créer des problèmes de forecasting où le modèle doit découvrir les relations pertinentes entre variables.
-
-### Livrable
-
-Un générateur qui produit des *forecasting episodes* :
-
-```python
-{
-    "target_history": ...,
-    "past_covariates": ...,
-    "future_covariates": ...,
-    "target_future": ...,
-    "observation_mask": ...,
-    "metadata": ...
-}
-```
-
-Les `metadata` décriront les mécanismes synthétiques pour nos tests, mais ne seront pas données au modèle pendant le forecasting.
-
----
-
-# 4. Nouvelle Phase 2 — Architecture du modèle
-
-Je propose deux versions successives.
-
-| | Prototype | Modèle final |
-|---|---|---|
-| Paramètres cibles | ~5M | 25–28M |
-| Hidden dimension | 192 | 384 |
-| Transformer layers | 8 | 12 |
-| Attention heads | 3 | 6 |
-| Patch size | 32 | 32 |
-| Forecasting | Direct multi-horizon | Direct, puis DHF |
-| Multivariate | Non | Oui |
-| Quantile head | 5 quantiles | Jusqu'à 21 quantiles |
-
-Ces configurations sont inspirées de Timestral-5M et Timestral-28M. Le nombre exact de paramètres de notre modèle dépendra des modules que nous implémenterons.
-
-### Architecture proposée
-
-```text
-                    INPUT
-                      |
-             Context Normalization
-                      |
-                Patch Embedding
-                  P = 32
-                      |
-              Temporal Attention
-                      |
-                   SwiGLU
-                      |
-              Temporal Attention
-                      |
-                   SwiGLU
-                      |
-               Variate Attention
-                (avec gating)
-                      |
-                    ...
-                      |
-             Prediction Tokens
-                      |
-               Quantile Head
-                      |
-              Denormalization
-                      |
-                   OUTPUT
-```
-
-Ce schéma représente l'architecture cible, pas nécessairement l'ordre exact de tous les blocs.
-
-Je retiendrais :
-
-**De Timestral :** les prediction tokens, le DHF, RMSNorm, SwiGLU, les quantiles et les patches de 32 observations.
-
-**De Timer-M1 :** l'attention intervariables avec des gates apprises, pour contrôler la contribution des autres séries.
-
-**De t0 :** une distinction explicite entre séries cibles, covariables historiques et covariables futures connues.
-
-La gestion des masques d'attention sera critique. Nous devrons notamment garantir qu'aucune information future sur les cibles ne peut revenir indirectement à travers une covariable.
-
-### Pourquoi ne pas tout implémenter immédiatement ?
-
-Parce que nous devons pouvoir comprendre d'où viennent les gains.
-
-Nous procéderons par étapes :
-
-| Version | Fonctionnalités |
-|---|---|
-| V0 | Univariate Patch Transformer, prédiction ponctuelle |
-| V1 | Quantile forecasting |
-| V2 | Direct multi-horizon + DHF |
-| V3 | Multivariate forecasting |
-| V4 | Covariate-aware forecasting |
-
-Cette progression permettra de comparer chaque innovation avec la version précédente.
-
----
-
-# 5. Nouvelle Phase 3 — Training
-
-Pour l'entraînement, je combinerais les idées de Timestral et du curriculum de t0.
-
-## Étape A — Sanity checks
-
-Avant le préentraînement, nous vérifierons que le modèle peut apprendre quelques problèmes simples.
-
-Par exemple :
-
-- Prédire une sinusoïde avec une période fixe.
-- Extrapoler une tendance linéaire.
-- Prédire un processus AR(1).
-- Exploiter une covariable décalée.
-
-Le modèle devra aussi être capable de surapprendre un petit batch fixe.
-
-C'est indispensable pour détecter les erreurs dans les masks, la normalisation ou la fonction de loss.
-
-## Étape B — Univariate pretraining
-
-Nous entraînerons le modèle sur les sept familles de générateurs.
-
-Je commencerais avec :
-
-- Context lengths : 128, 256, 512, 1024.
-- Horizons : 32, 64, 96, 192.
-- Une loss de prédiction ponctuelle pour le prototype.
-- Puis une pinball loss sur plusieurs quantiles.
-
-La pinball loss est également utilisée par Timestral et Timer-M1 :
-
-\[
-\mathcal{L}_{\tau}(y,\hat{q}_{\tau})
-=
-\max\left(
-\tau(y-\hat{q}_{\tau}),
-(\tau-1)(y-\hat{q}_{\tau})
-\right)
-\]
-
-Elle permet d'apprendre les quantiles de la distribution prédictive plutôt qu'une seule estimation centrale. [arXiv](https://arxiv.org/html/2610.37585?utm_source=chatgpt.com)
-
-Les longueurs proposées sont des choix de départ adaptés au prototypage, et non la recette exacte d'un de ces modèles.
-
-## Étape C — Multivariate curriculum
-
-Une fois le forecasting univarié fonctionnel, nous introduirons progressivement les relations entre variables.
-
-C'est inspiré de la stratégie utilisée pour t0-alpha, où la proportion d'exemples multivariés augmente au cours du préentraînement. [arXiv](https://arxiv.org/pdf/2609.24559?utm_source=chatgpt.com)
-
-Je propose le curriculum suivant :
-
-| Étape | Univariate | Multivariate |
+| Model | Parameters | GIFT-Eval MASE |
 |---|---:|---:|
-| Début | 90 % | 10 % |
-| Milieu | 70 % | 30 % |
-| Fin | 50 % | 50 % |
+| TimeH2O-v1-tiny | 5.8M | 0.687 |
+| Timestral-5M | ~5M | 0.705 |
+| Target | ~5M | < 0.800 |
+| Chronos-Bolt-Small | 48M | 0.822 |
+| Current E0 V6 | 4.25M | 0.865 |
+| YingLong-6M | 6M | 0.880 |
+| Seasonal Naive | — | 1.000 |
 
-Ces proportions seront expérimentales.
-
-Nous pourrons ensuite évaluer si ce curriculum fonctionne mieux qu'un entraînement utilisant dès le début une proportion fixe de données multivariées.
-
-## Étape D — Long-context training
-
-Quand les modèles plus petits convergeront correctement, nous augmenterons les context lengths.
-
-Nous commencerons par 512–1024 observations avant d'essayer 2048, puis éventuellement 4096.
-
-**Je ne chercherais pas immédiatement à reproduire les 8192 observations du préentraînement Timestral.**
-
-Le coût de l'attention, le nombre de variables et la taille des batchs risquent de devenir les principaux facteurs limitants.
-
-Il faudra mesurer les performances avant d'augmenter le contexte.
-
-### Concernant le matériel
-
-Avec une GTX 1660 de 6 Go, je limiterais le GPU local aux tests, au débogage et aux premiers entraînements d'un petit modèle.
-
-Un modèle de 28M paramètres peut sembler léger, mais l'entraînement nécessite de stocker les gradients, les états de l'optimiseur et les activations, souvent bien plus coûteuses en mémoire que les paramètres eux-mêmes.
-
-Pour le préentraînement complet, je privilégierais un GPU cloud disposant idéalement de 24 Go de VRAM ou davantage.
-
-Le coût exact dépendra surtout du nombre d'exemples, de la longueur des séquences, du nombre de variables et de l'efficacité de notre implémentation.
+External scores are reference values and should be verified against the official benchmark before publication. Some competing models use real-world training data, making direct comparisons of training efficiency imperfect.
 
 ---
 
-# 6. Phase 4 — Evaluation et expériences scientifiques
+## 2. Current state of the project
 
-C'est une partie importante si tu veux produire autre chose qu'une simple reproduction technique.
+The best-performing model is currently `jepa_e0_v6`.
 
-Je testerais le modèle sur trois benchmarks reconnus :
+### Architecture
 
-| Benchmark | Ce qu'il permet d'évaluer |
+- Architecture: E0, without JEPA latent prediction loss.
+- Parameters: 4.25M.
+- Hidden dimension: 192.
+- Encoder: 6 bidirectional Transformer blocks.
+- Predictor: 3 Transformer blocks.
+- Attention heads: 3.
+- FFN dimension: 512.
+- Patch size: 16.
+- Input embedding: residual MLP.
+- Output head: residual MLP.
+- Maximum training context: 2048.
+- Maximum forecast horizon: 1024.
+- Nine quantiles: 0.1 to 0.9.
+- Non-crossing quantiles by construction.
+- Explicit last-observation anchoring.
+- Direct multi-horizon forecasting.
+- Median/MAD normalization.
+- Symmetric averaging at inference.
+
+The median forecast is parameterized as:
+
+`median_forecast = last_observed_value + learned_offset`
+
+The remaining quantiles are constructed using cumulative positive widths.
+
+### Current performance
+
+| Metric | E0 V6 |
+|---|---:|
+| Relative MASE | 0.865 |
+| Short horizon | 0.846 |
+| Medium horizon | 0.874 |
+| Long horizon | 0.908 |
+| Relative WQL | 0.603 |
+| RW probe L=128 | 1.19 |
+| RW probe L=512 | 1.07 |
+| RW probe L=1024 | 1.08 |
+
+The primary objective requires approximately a 7.5% relative reduction in global forecasting error.
+
+### Current training configuration
+
+- Dataset: `train_v6`.
+- Training episodes: 4M.
+- Batch size: 64.
+- Optimization steps: 62,500.
+- Optimizer: AdamW.
+- Learning rate: 1e-3.
+- Warmup: 500 steps.
+- Scheduler: cosine decay to 0.1 × initial LR.
+- Weight decay: 0.1.
+- Gradient clipping: 1.0.
+- Precision: FP32.
+- Loss: pinball loss with per-series reduction.
+- Checkpoint selection: synthetic validation MASE.
+
+On a Nebius L40S, a 4M-episode experiment currently takes approximately 25 minutes, excluding evaluation and infrastructure overhead.
+
+---
+
+## 3. Lessons from previous experiments
+
+Read the existing experiment journal before implementing anything.
+
+| Experiment | Result | Interpretation |
+|---|---:|---|
+| V0 | 1.103 | Initial baseline |
+| V1 long, symmetric | 0.963 | Shorter training contexts helped |
+| V1 GPU, 30M episodes | 0.927 | Additional data helped V1 |
+| V2 future tokens | 1.009 | Anchoring failure |
+| E0 | 0.895 | Explicit anchoring and new predictor helped |
+| E1 with JEPA | 0.911 | Worse real-world transfer |
+| E0, 30M episodes | 0.891 | Limited benefit from additional volume |
+| E0 V3 | 0.892 | Calendar generators improved specific frequencies |
+| E0 V4 | 0.914 | Web/cloud generator failed |
+| E0 V5 | 0.891 | Improved medium and long horizons |
+| E0 V6 | 0.865 | Best overall data mixture |
+| E0 V7 | 0.894 | Excessive AR/SDE weighting hurt |
+| E0 V7b | 0.879 | Inverse square-root horizon weighting hurt |
+
+### Established observations
+
+1. Explicit level anchoring is essential.
+2. Synthetic data distribution appears more important than raw data volume.
+3. Direct forecasting is preferable to recursive rollout for long horizons.
+4. JEPA improved synthetic validation but degraded GIFT-Eval performance in the tested configuration.
+5. Symmetric averaging significantly improved V1.
+6. Random-walk-like processes are important, but excessive representation hurts generalization.
+7. Previously tested horizon-weighted losses did not improve global performance.
+8. Previous context-length ensembles did not improve performance.
+9. High-frequency datasets remain a major weakness.
+10. Short horizons account for a substantial fraction of the gap with Timestral-5M.
+11. Run-to-run variance has not yet been properly measured.
+
+Do not repeat failed experiments without a new, explicit hypothesis explaining why the outcome should differ.
+
+These observations are not all isolated causal conclusions: some historical experiments changed multiple variables simultaneously.
+
+---
+
+## 4. Relevant state-of-the-art research
+
+Study the following publications and their actual implementations before reproducing their methods.
+
+### Timestral — Mistral AI
+
+Paper: https://arxiv.org/abs/2610.37585
+
+Repository: https://github.com/mistralai/timestral
+
+Relevant techniques:
+
+- Decoupled Horizon Forecasting (DHF).
+- Multiple forecast origins per training sequence.
+- Dense forecasting supervision.
+- Causal temporal attention.
+- Gated attention.
+- Long-context post-training.
+- Non-crossing quantile prediction.
+- Synthetic pretraining followed by mixed-data post-training.
+- Input normalization and nonlinear transformations.
+
+Main research question:
+
+Can the model extract significantly more forecasting supervision from each generated sequence without increasing parameter count?
+
+### TimeH2O — H2O.ai
+
+Reference: https://h2o.ai/blog/2026/timeh2o-foundation-models
+
+Relevant techniques:
+
+- Flip equivariance.
+- Multiple patch resolutions.
+- Temporal causal synthetic generators.
+- Dense forecasting supervision.
+- Auxiliary next-patch prediction.
+- Efficient sequence packing.
+
+Main research question:
+
+Can useful inductive biases and more efficient supervision improve small-model forecasting performance?
+
+### TempoPFN
+
+Paper: https://arxiv.org/html/2510.25502
+
+Repository: https://github.com/automl/TempoPFN
+
+Relevant techniques:
+
+- Synthetic-only pretraining.
+- Diverse synthetic generator families.
+- Stochastic rhythm generators.
+- Causal generative processes.
+- Multi-scale signal generation.
+- Ornstein–Uhlenbeck and SDE processes.
+- Generator-level ablation studies.
+
+Main research question:
+
+Which missing synthetic processes would provide the largest improvements in real-world generalization?
+
+### Zero-shot Forecasting by Simulation Alone — SarSim
+
+Paper: https://arxiv.org/html/2601.00970v1
+
+Relevant techniques:
+
+- SARIMA-based synthetic generation.
+- SARIMA-2.
+- Additive and multiplicative stochastic seasonality.
+- Non-Gaussian noise distributions.
+- Multi-scale seasonal dynamics.
+
+Main research question:
+
+Can stochastic seasonal processes outperform or complement deterministic periodic generators?
+
+### Chronos-2
+
+Paper: https://arxiv.org/html/2510.15821v1
+
+Repository: https://github.com/amazon-science/chronos-forecasting
+
+Relevant techniques:
+
+- Nonlinear input normalization.
+- Long-context post-training.
+- Synthetic data generation.
+- Group attention.
+- Future prediction tokens.
+- Multivariate forecasting.
+
+### Simons — Abel AI Lab
+
+Repository: https://github.com/Abel-ai-lab/Simons
+
+Research: https://abel.ai/research/introducing-simons/
+
+Relevant techniques:
+
+- Systematic experiments using small proxy models.
+- Synthetic data generation.
+- Input transformations.
+- Optimizer and scheduler experimentation.
+- Large-scale controlled ablations.
+
+The reported importance of data and input transformations motivates prioritizing these components over increasing model size.
+
+### Official benchmark
+
+Repository: https://github.com/SalesforceAIResearch/gift-eval
+
+Leaderboard: https://huggingface.co/spaces/Salesforce/GIFT-Eval
+
+Use the official evaluation and aggregation implementations as the source of truth.
+
+---
+
+# 5. Phase 0 — Establish a reliable experimental foundation
+
+Priority: Critical.
+
+Before implementing new architectures, inspect the existing repository.
+
+Relevant locations include:
+
+- `src/tsfm/models/jepa.py`
+- `src/tsfm/models/patch_v0.py`
+- `scripts/probe_anchoring.py`
+- `configs/`
+- `runs/approach1/`
+- `reports/gift_eval/approach1/`
+
+Discover the actual training, generation and evaluation entry points rather than assuming filenames or CLI arguments.
+
+## 5.1 Baseline reproducibility
+
+Repeat E0 V6 with different seeds.
+
+| Run | Configuration | Seed |
+|---|---|---:|
+| baseline_v6_seed0 | Existing reference | 0 |
+| baseline_v6_seed1 | Identical | 1 |
+| baseline_v6_seed2 | Identical | 2 |
+
+Measure:
+
+- Mean MASE.
+- Standard deviation.
+- Relative WQL.
+- Performance by horizon.
+- Performance by frequency.
+- Random-walk probe.
+- Training stability.
+
+Do not assume improvements of 0.003–0.005 are meaningful until baseline variance is measured.
+
+## 5.2 Audit the existing implementation
+
+Check for:
+
+- Future information leaking through normalization.
+- Padding tokens participating in attention or loss.
+- Incorrect attention masks.
+- Incorrect patch alignment.
+- Off-by-one errors at forecast origins.
+- Incorrect handling of missing observations.
+- Incorrect last-observation anchoring.
+- Numerical instability on nearly constant series.
+- Incorrect loss denominators.
+- Unequal weighting caused by padding.
+- Incorrect quantile inversion during symmetric averaging.
+- Differences between local and official GIFT-Eval aggregation.
+- Training and inference preprocessing inconsistencies.
+- Low-precision issues in normalization and residual computations.
+
+Previous experiments identified numerical problems involving BF16 and ROCm. Preserve FP32 as the reference until mixed precision has been independently validated.
+
+## 5.3 Forecast horizon consistency
+
+For the same history, request horizons of:
+
+`16, 24, 48, 96, 192, 336, 720, 1024`
+
+Compare the overlapping predictions.
+
+For example:
+
+`forecast(x, H=24)` versus `forecast(x, H=1024)[:24]`
+
+A forecasting model should ideally produce similar marginal predictions for overlapping future timestamps.
+
+The current bidirectional future-token predictor may depend on the number of future queries.
+
+Measure:
+
+- Median forecast disagreement.
+- Quantile disagreement.
+- Changes in calibration.
+- Changes in short-horizon MASE on synthetic holdouts.
+
+If inconsistency is substantial, investigate fixed-size future query sets or alternative future-token attention masks.
+
+Do not assume that exact consistency is mandatory; determine whether the inconsistency harms forecasting performance.
+
+## 5.4 Baseline failure analysis
+
+Analyze the existing per-configuration evaluation results.
+
+Group errors by:
+
+- Dataset.
+- Frequency.
+- Forecast horizon.
+- Context length.
+- Relative performance against Seasonal Naive.
+- Relative performance against Timestral-5M, where comparable.
+
+Compute each configuration's contribution to the global log-MASE gap.
+
+Use existing GIFT-Eval results for retrospective diagnosis, not as an unlimited hyperparameter optimization objective.
+
+---
+
+# 6. Phase 1 — Normalization experiments
+
+Priority: Very high.
+
+The current median/MAD normalization may behave poorly on intermittent, nearly constant and highly nonstationary series.
+
+Before changing normalization, log the distribution of normalized inputs and targets.
+
+Measure:
+
+- Scale values.
+- Frequency of zero or near-zero scales.
+- Maximum normalized magnitudes.
+- Percentiles of absolute normalized values.
+- Gradient norms.
+- Loss contribution by generator family.
+
+## Experiment N1 — Median/MAD + asinh
+
+Retain the current robust normalization and apply:
+
+`z = asinh((x - median) / scale)`
+
+Inverse transformation:
+
+`x = median + scale * sinh(z)`
+
+Hypothesis:
+
+Compressing extreme normalized values improves numerical stability and forecasting on heavy-tailed processes.
+
+## Experiment N2 — Mean/Std
+
+Replace median/MAD with:
+
+`z = (x - mean) / std`
+
+Use observed historical values only.
+
+Handle constant and nearly constant series explicitly.
+
+## Experiment N3 — Mean/Std + asinh
+
+Apply:
+
+`z = asinh((x - mean) / std)`
+
+This is motivated by normalization techniques used in recent foundation models.
+
+## Experiment N4 — Last-value and difference-based normalization
+
+Use the last observed value as the center and a robust scale based on historical first differences.
+
+`z = (x - last_value) / scale_of_differences`
+
+Potential scale estimators:
+
+- RMS of differences.
+- Mean absolute difference.
+- Robust MAD of differences with a fallback scale.
+
+Hypothesis:
+
+Explicitly representing increments improves persistence forecasting and nonstationary level estimation.
+
+### Implementation requirements
+
+- Normalization statistics must depend exclusively on observed history.
+- Missing observations must be excluded from statistics.
+- All transformations must be reversible.
+- Quantile ordering must remain valid after inverse transformation.
+- Preserve last-observation anchoring.
+- Prevent overflow during inverse transformations.
+- Evaluate all forecasts in the original data space.
+
+Note that applying pinball loss in transformed space changes the effective weighting of forecast errors. Treat the transformation and loss space as explicit experimental choices.
+
+### Runs
+
+| Run | Modification |
 |---|---|
-| GIFT-Eval | Généralisation sur différents domaines et horizons |
-| TIME | Zero-shot forecasting sur de nombreuses tâches |
-| fev-bench | Prévision avec ou sans covariables, selon les tâches |
+| E0_N1 | MAD + asinh |
+| E0_N2 | Mean/Std |
+| E0_N3 | Mean/Std + asinh |
+| E0_N4 | Last-value/difference normalization |
 
-Nous comparerons nos résultats avec des modèles classiques et plusieurs TSFM.
+All other settings must initially remain identical to E0 V6.
 
-Les comparaisons devront rester équitables : même historique disponible, mêmes covariables autorisées, mêmes métriques et mêmes tâches.
+---
 
-Il faudra également comparer notre modèle à Timestral-5M et Timestral-28M. Ce sont des références plus pertinentes pour juger l'efficacité de notre architecture que t0-gamma, qui est beaucoup plus grand.
+# 7. Phase 2 — Improve synthetic data generation
 
-## Les ablations que je considère indispensables
+Priority: Very high.
 
-| Expérience | Question de recherche |
+The project must remain synthetic-only.
+
+Do not incorporate real-world series into training, including through distillation, resampling or reconstruction of benchmark observations.
+
+## 7.1 Preserve the current V6 mixture
+
+| Generator | Weight |
+|---|---:|
+| Trend and seasonal | 0.10 |
+| Complex periodic | 0.10 |
+| Gaussian process | 0.08 |
+| Autoregressive | 0.13 |
+| Regime SDE | 0.20 |
+| Events and counts | 0.09 |
+| Composite | 0.10 |
+| Calendar seasonal | 0.20 |
+
+Avoid reducing the AR/SDE proportions in the initial experiments because previous runs demonstrated sensitivity to their representation.
+
+When adding a generator, explicitly document which existing families lose probability mass.
+
+## 7.2 G9 — SARIMA-2 / SarSim
+
+Implement a generator inspired by the SarSim paper.
+
+Include:
+
+- ARIMA processes.
+- Seasonal ARIMA processes.
+- Seasonal differencing.
+- Stochastic seasonal patterns.
+- Multiple seasonal periods.
+- Additive composition.
+- Multiplicative composition.
+- Non-Gaussian innovations.
+
+Example additive process:
+
+`y = base_process + secondary_process`
+
+Example multiplicative process:
+
+`y = base_process * (1 + omega * normalized_secondary_process)`
+
+Generate series where seasonal structures evolve over time instead of repeating perfectly.
+
+Start with mixture weights of 5% and 10%, preserving AR/SDE proportions.
+
+Use the paper and reference implementation to determine valid parameter distributions.
+
+Ensure that sampled processes are numerically stable and computationally efficient.
+
+## 7.3 G10 — CauKer / Temporal causal generators
+
+Implement synthetic processes based on causal computational graphs.
+
+Potential operations:
+
+- Additive combinations.
+- Multiplicative interactions.
+- Lagged dependencies.
+- Nonlinear transformations.
+- Stochastic innovations.
+- Time-dependent coefficients.
+- Latent processes.
+- Multiple interacting temporal scales.
+
+Even in the univariate setting, generate hidden interacting processes and expose their combined observations as the target series.
+
+Consult TempoPFN, Chronos-2 and TimeH2O for relevant implementations.
+
+## 7.4 G11 — Nonstationary SDE processes
+
+Extend the existing SDE family rather than simply increasing its probability.
+
+Introduce time-varying:
+
+- Drift.
+- Mean-reversion strength.
+- Long-term equilibrium.
+- Volatility.
+- Jump intensity.
+- Regime duration.
+
+Include transitions that are gradual, abrupt and recurrent.
+
+Preserve a dedicated subset of pure random walks to maintain persistence forecasting capabilities.
+
+## 7.5 G12 — Stochastic rhythms and multi-scale signals
+
+Investigate TempoPFN-inspired generators.
+
+Potential components:
+
+- Amplitude modulation.
+- Frequency modulation.
+- Phase drift.
+- Bursty periodic activity.
+- Irregular rhythms.
+- Hierarchical cycles.
+- Correlated multi-scale noise.
+- Long-memory processes.
+- Stochastic event clusters.
+
+The objective is to generate complex but learnable temporal structure rather than simply increase randomness.
+
+## 7.6 G13 — Statistical forecasting priors
+
+Investigate generators based on classical statistical forecasting models:
+
+- ETS.
+- Holt's linear trend.
+- Damped trend.
+- Seasonal exponential smoothing.
+- Local level models.
+- Local linear trend models.
+- Structural state-space models.
+- Seasonal random walks.
+- Intermittent demand processes.
+
+These provide useful inductive biases for a foundation model expected to approximate a broad range of forecasting algorithms.
+
+## 7.7 Generator quality assessment
+
+Every new generator must be evaluated independently.
+
+Record:
+
+- Generation throughput.
+- Numerical stability.
+- Autocorrelation.
+- Spectral characteristics.
+- Stationarity.
+- Distribution of first differences.
+- Forecastability.
+- Seasonal strength.
+- Trend strength.
+- Frequency of constant or degenerate samples.
+
+Produce visual samples before training.
+
+Do not assume that more complex generators are automatically more useful.
+
+---
+
+# 8. Phase 3 — Improve forecast task sampling
+
+Priority: High.
+
+## 8.1 Short-horizon sampling
+
+The current horizon distribution is:
+
+| Horizon | Probability |
+|---:|---:|
+| 24 | 0.10 |
+| 48 | 0.12 |
+| 96 | 0.18 |
+| 192 | 0.18 |
+| 336 | 0.14 |
+| 720 | 0.16 |
+| 1024 | 0.12 |
+
+Approximately 60% of training tasks have horizons of at least 192.
+
+The minimum sampled horizon is 24.
+
+Test a broader distribution emphasizing short forecasting tasks.
+
+| Horizon range | Proposed probability |
+|---|---:|
+| 1–16 | 0.15 |
+| 17–32 | 0.20 |
+| 33–64 | 0.20 |
+| 65–128 | 0.15 |
+| 129–256 | 0.10 |
+| 257–512 | 0.08 |
+| 513–1024 | 0.12 |
+
+Sample individual horizons within each interval instead of using only fixed lengths.
+
+Correctly mask incomplete output patches.
+
+Hypothesis:
+
+Explicit short-horizon training may improve short-term dynamics and level anchoring without changing the loss weighting function.
+
+Previous inverse-horizon loss weighting failed. This experiment modifies the task distribution, not the per-timestep weighting.
+
+## 8.2 Context-to-horizon ratio
+
+Investigate sampling forecasting tasks according to both absolute context lengths and context-to-horizon ratios.
+
+Ensure training covers:
+
+- Short context / short horizon.
+- Long context / short horizon.
+- Short context / long horizon.
+- Long context / long horizon.
+
+Also consider the number of historical seasonal cycles visible in the context.
+
+## 8.3 Partial patch handling
+
+Audit forecasting performance when:
+
+- Context length is not divisible by patch size.
+- Horizon is shorter than patch size.
+- Horizon is not divisible by patch size.
+- Observations are missing near the forecast origin.
+
+Pay particular attention to whether the final observed values always receive the same representation regardless of context length.
+
+---
+
+# 9. Phase 4 — Dense forecasting supervision
+
+Priority: High research potential.
+
+This phase is motivated primarily by Timestral's Decoupled Horizon Forecasting and TimeH2O's training strategy.
+
+Currently, a generated sequence appears to provide one primary forecast origin.
+
+Investigate extracting more training supervision from each sequence.
+
+## 9.1 E0-Dense
+
+Implement a causal encoder with an auxiliary next-patch prediction head.
+
+Retain the main multi-horizon forecasting objective.
+
+Conceptually:
+
+`loss = forecast_loss + lambda_dense * next_patch_loss`
+
+Test small auxiliary loss weights, such as:
+
+`0.05, 0.10, 0.25`
+
+The auxiliary task must predict actual future observations, unlike the previously unsuccessful JEPA latent representation objective.
+
+Introduce separate ablations for causal attention and auxiliary supervision so their effects can be distinguished.
+
+## 9.2 E0-DHF
+
+Implement a more complete Decoupled Horizon Forecasting strategy.
+
+Requirements:
+
+1. Encode the historical sequence causally.
+2. Sample multiple forecast origins.
+3. Create independent forecast query blocks for each origin.
+4. Allow each forecast block to access only its valid historical prefix.
+5. Prevent access to true future values.
+6. Prevent indirect leakage between forecast blocks.
+7. Compute the forecasting loss across multiple origins.
+8. Preserve direct multi-horizon prediction.
+
+Conceptual architecture:
+
+- Shared causal context encoder.
+- Multiple independent horizon-query blocks.
+- Origin-specific attention masks.
+- Shared probabilistic forecast head.
+
+Normalization requires special attention: statistics computed over a complete sequence can leak future information into earlier forecasting origins.
+
+Use causal, prefix-specific or otherwise provably leakage-free normalization.
+
+## 9.3 Evaluation
+
+Compare:
+
+- Original E0.
+- Causal E0 without auxiliary supervision.
+- E0-Dense.
+- E0-DHF.
+
+Report:
+
+- Forecast targets processed.
+- Training episodes.
+- Optimizer steps.
+- Wall-clock training time.
+- GPU memory.
+- Forecasting accuracy.
+- Training throughput.
+
+A model trained on more forecast origins should not be declared more computationally efficient based solely on episode count.
+
+---
+
+# 10. Phase 5 — Long-context post-training
+
+Priority: High.
+
+The current maximum training context is 2048.
+
+This is insufficient to observe multiple long seasonal cycles for several high-frequency datasets.
+
+| Frequency | Daily period | Weekly period |
+|---|---:|---:|
+| 5 minutes | 288 | 2016 |
+| 10 minutes | 144 | 1008 |
+| 15 minutes | 96 | 672 |
+| 1 hour | 24 | 168 |
+
+At 5-minute frequency, a 2048-point context represents approximately one week.
+
+## Proposed curriculum
+
+Stage 1:
+
+- Train using the current context distribution.
+
+Stage 2:
+
+- Continue training from the best checkpoint.
+- Introduce 4096-point contexts.
+
+Stage 3:
+
+- Introduce 8192-point contexts.
+- Retain a substantial proportion of shorter contexts.
+
+Example experimental post-training distribution:
+
+| Context range | Probability |
+|---|---:|
+| 32–512 | 0.30 |
+| 513–2048 | 0.40 |
+| 2049–4096 | 0.20 |
+| 4097–8192 | 0.10 |
+
+This distribution is a starting hypothesis, not an established optimum.
+
+Use length bucketing or token-budget-based batching to manage memory consumption.
+
+Measure:
+
+- High-frequency forecasting.
+- Long seasonal extrapolation.
+- Short-context regression.
+- Nonstationary forecasting.
+- GPU memory.
+- Training and inference costs.
+
+Ensure that synthetic generators can efficiently produce sufficiently long histories and seasonal periods.
+
+---
+
+# 11. Phase 6 — Architectural improvements
+
+Only begin this phase after the higher-priority normalization and data experiments.
+
+## 11.1 Patch-size ablation
+
+Test:
+
+- Patch size 8.
+- Patch size 16.
+- Patch size 32.
+
+Smaller patches may better preserve local dynamics.
+
+Larger patches may allow longer histories at lower attention cost.
+
+Keep parameter counts and computational budgets comparable where possible.
+
+## 11.2 Multi-resolution patching
+
+If fixed patch-size ablations reveal complementary strengths, investigate shared-backbone multi-resolution patching.
+
+Potential approach:
+
+- Patch-specific input embeddings.
+- Shared Transformer.
+- Patch-specific output heads.
+- Resolution conditioning.
+- Optional inference aggregation across resolutions.
+
+Report inference costs separately.
+
+## 11.3 Gated attention
+
+Test input-dependent gating of attention outputs.
+
+Conceptually:
+
+`output = attention(Q, K, V) * sigmoid(W_gate * x)`
+
+Hypothesis:
+
+Gating may help suppress outdated or irrelevant historical information, particularly after regime changes.
+
+Inspect the exact Timestral implementation before claiming to reproduce its gated attention mechanism.
+
+## 11.4 Improved level anchoring
+
+The current last-value residual is effective but imperfect.
+
+Investigate richer anchoring mechanisms using:
+
+- Last observed value.
+- Local historical mean.
+- Estimated local trend.
+- Candidate seasonal anchors.
+- Learned combinations of these components.
+
+A possible model:
+
+`forecast = learned_baseline + learned_residual`
+
+The learned baseline could interpolate between persistence, seasonal persistence and local trend extrapolation.
+
+This is an experimental proposal, not a verified SOTA method.
+
+Preserve probabilistic calibration and avoid introducing hard-coded behavior specific to benchmark datasets.
+
+## 11.5 Quantile resolution
+
+Current model: nine quantiles.
+
+Investigate 19 or 21 quantiles only after improving point forecasting.
+
+Possible advantages:
+
+- Better distribution modeling.
+- More detailed uncertainty estimates.
+- Improved tail calibration.
+
+Maintain non-crossing quantiles.
+
+The official GIFT-Eval quantile grid must still be evaluated correctly.
+
+---
+
+# 12. Experimental protocol
+
+## 12.1 Standard experiment budget
+
+Unless justified otherwise:
+
+- Architecture: E0.
+- Parameters: approximately 4–6M.
+- Training episodes: 4M.
+- Precision: FP32.
+- Reference generator mixture: V6.
+- Reference optimizer and scheduler: unchanged.
+- Initial seed: 0.
+
+Promising experiments must subsequently be repeated using additional seeds.
+
+## 12.2 Change one variable at a time
+
+Do not simultaneously modify:
+
+- Normalization.
+- Generator mixture.
+- Architecture.
+- Loss.
+- Optimizer.
+- Training duration.
+
+Otherwise, it becomes impossible to identify the source of improvements.
+
+After confirming independent improvements, combine them incrementally.
+
+## 12.3 Metrics to record
+
+Every experiment must report:
+
+- Global relative MASE.
+- Relative WQL.
+- Short, medium and long horizon MASE.
+- MASE by frequency.
+- Per-configuration results.
+- Synthetic ID validation.
+- Synthetic OOD validation.
+- Random-walk probe at L=128, 512 and 1024.
+- Quantile coverage.
+- Forecast horizon consistency.
+- Trainable parameters.
+- Training episodes.
+- Forecast targets processed.
+- Training time.
+- Peak GPU memory.
+- Generation throughput.
+- Training and inference throughput.
+
+## 12.4 Experiment documentation
+
+Every run must have:
+
+- Unique experiment name.
+- Complete configuration.
+- Random seed.
+- Git commit identifier.
+- Training logs.
+- Checkpoint.
+- Evaluation results.
+- Comparison against baseline.
+- Research hypothesis.
+- Observed outcome.
+- Interpretation.
+- Decision: retain, reject or investigate.
+
+Never delete previous experimental results merely because an experiment failed.
+
+Ensure checkpoints and logs are copied to persistent storage before terminating cloud instances.
+
+---
+
+# 13. Validation and benchmark integrity
+
+The current synthetic validation does not reliably predict real-world transfer, as demonstrated by the JEPA experiment.
+
+Construct a broader validation suite.
+
+| Suite | Capability |
 |---|---|
-| Sans Gaussian Processes | KernelSynth améliore-t-il la généralisation ? |
-| Sans SDE | Les processus à changements de régime sont-ils essentiels ? |
-| Sans causal graphs | Les dépendances structurées améliorent-elles les résultats multivariés ? |
-| Sans relational primitives | Le modèle exploite-t-il réellement les autres séries ? |
-| Direct forecasting vs DHF | Le DHF améliore-t-il les horizons longs ? |
-| Avec / sans variate attention | L'attention multivariée apporte-t-elle un gain ? |
-| 5M vs 28M | Dans quelle mesure les performances évoluent-elles avec la taille ? |
+| Random walk | Level anchoring |
+| AR / ETS | Local dynamics |
+| Seasonal | Period identification |
+| Multi-seasonal | Multiple interacting cycles |
+| Stochastic seasonal | Evolving seasonal patterns |
+| Regime shift | Nonstationary adaptation |
+| Intermittent | Sparse and count observations |
+| Short context | Limited historical information |
+| Short horizon | Immediate forecasting |
+| Long context | Exploitation of extended history |
+| Long horizon | Stable extrapolation |
+| Heavy-tailed | Robustness to outliers |
+| External generators | Transfer to unseen simulator families |
+| Calibration | Probabilistic reliability |
 
-Une expérience que j'aimerais particulièrement ajouter est **une évaluation sur des générateurs synthétiques jamais rencontrés pendant l'entraînement**.
+Keep validation and test generator seeds strictly separated.
 
-Par exemple, nous pouvons entraîner sur les familles A à F, puis tester sur une famille G.
+Where possible, also hold out entire generator mechanisms rather than only parameter ranges.
 
-Cela permet d'évaluer si le modèle a appris des mécanismes transférables ou simplement mémorisé les distributions de nos générateurs.
+### Benchmark integrity
 
-Il faudra aussi garder les benchmarks réels hors du processus d'entraînement et éviter d'ajuster indéfiniment nos générateurs en fonction des scores de test.
+GIFT-Eval is publicly accessible, but its test observations must not be used to train the model.
 
----
+Repeatedly selecting architectures, data distributions and hyperparameters using GIFT-Eval test performance can introduce benchmark overfitting even if no real observations are used during training.
 
-# 7. Planning final du projet
+Therefore:
 
-| Semaine | Travail | Livrable |
-|---|---|---|
-| 1 | Implémenter les générateurs univariés | Synthetic Generator V1 |
-| 2 | Gaussian Processes, SDE et compositions | Synthetic Generator V2 |
-| 3 | Relations multivariées et causal graphs | Multivariate Generator |
-| 4 | Implémenter le Patch Transformer ~5M | Model V0 |
-| 5 | Quantile head et forecasting multi-horizon | Model V1 |
-| 6 | Premier préentraînement et corrections | Checkpoint 5M |
-| 7 | DHF et variate attention | Architecture finale |
-| 8 | Préentraînement du modèle 25–28M | Checkpoint final |
-| 9 | Benchmarking | Rapport de performances |
-| 10 | Ablations et documentation | GitHub + rapport technique |
+- Use synthetic development suites for routine experimentation.
+- Use GIFT-Eval at predefined research milestones.
+- Preserve an independent external evaluation.
+- Do not tailor generators to reproduce individual benchmark test series.
+- Document previous benchmark-driven research decisions transparently.
+- Verify potential overlap before describing an external benchmark as independent.
 
-Ce planning suppose que les entraînements restent relativement courts. Il faudra éventuellement ajouter du temps de calcul et d'expérimentation.
+Evaluate benchmark performance using the official 97-configuration protocol.
 
-## 8. Les papers prioritaires à lire
-
-Je réduirais notre bibliographie de départ à cinq papers principaux.
-
-| Priorité | Paper | Ce que tu dois étudier |
-|---|---|---|
-| **1** | [Timestral (2026)](https://arxiv.org/abs/2610.37585?utm_source=chatgpt.com) | Architecture, DHF, quantile head, synthetic pretraining |
-| **2** | [Timer-M1 (2026)](https://arxiv.org/abs/2610.11734?utm_source=chatgpt.com) | Temporal primitives, relational primitives, gated attention |
-| **3** | [t0: A Time-Series Foundation Model for Forecasting with Context (2026)](https://arxiv.org/abs/2609.24559?utm_source=chatgpt.com) | Causal graphs, covariables, curriculum |
-| **4** | [TempoPFN (2025/2026)](https://arxiv.org/abs/2510.25502?utm_source=chatgpt.com) | Entraînement exclusivement synthétique, SDE, ablations |
-| **5** | [Chronos (2024)](https://arxiv.org/abs/2403.07815?utm_source=chatgpt.com) | KernelSynth, Gaussian Processes |
-
-Les repositories de [Timestral](https://github.com/mistralai/timestral?utm_source=chatgpt.com), [t0](https://github.com/theforecastingcompany/tfc-t0?utm_source=chatgpt.com) et [TempoPFN](https://github.com/automl/TempoPFN?utm_source=chatgpt.com) seront particulièrement utiles pour vérifier les détails d'implémentation.
+The global score must follow the official aggregation implementation, not a simple arithmetic mean of per-configuration MASE.
 
 ---
 
-## 9. L'orientation scientifique que je choisirais
+# 14. Experiment priority queue
 
-Je formulerais le projet autour de cette question :
+Execute experiments in approximately this order.
 
-> **How far can a sub-30M parameter Time Series Foundation Model generalize to real-world forecasting tasks when trained exclusively on compositional synthetic data?**
+| Priority | Experiment | Description |
+|---:|---|---|
+| P0 | E0_V6_seed1 | Baseline reproduction |
+| P0 | E0_V6_seed2 | Baseline variance |
+| P0 | Audit | Numerical and evaluation checks |
+| P0 | HorizonProbe | Forecast consistency |
+| P1 | E0_N1 | MAD + asinh |
+| P1 | E0_N2 | Mean/Std |
+| P1 | E0_N3 | Mean/Std + asinh |
+| P1 | E0_N4 | Difference normalization |
+| P1 | E0_H1 | Short-horizon sampling |
+| P1 | E0_G9 | SARIMA-2 |
+| P1 | E0_G10 | Causal generators |
+| P2 | E0_G11 | Nonstationary SDE |
+| P2 | E0_G12 | Stochastic rhythms |
+| P2 | E0_G13 | Statistical forecasting priors |
+| P2 | E0_Combined1 | Confirmed data improvements |
+| P2 | E0_Long | Long-context post-training |
+| P2 | E0_P8 | Patch size 8 |
+| P2 | E0_P32 | Patch size 32 |
+| P2 | E0_Gate | Gated attention |
+| P3 | E0_Dense | Dense supervision |
+| P3 | E0_DHF | Decoupled Horizon Forecasting |
+| P3 | E0_MultiPatch | Adaptive resolution |
+| P3 | E0_Anchor | Improved anchoring |
+| P4 | E0_Final | Combined validated improvements |
+| P4 | E0_Final_Long | Extended final training |
 
-Avec trois axes expérimentaux :
+The queue is adaptive. Reorder experiments based on measured outcomes, scientific relevance and computational cost.
 
-**1. Data diversity.** Mesurer l'influence de la diversité des générateurs synthétiques sur les performances zero-shot.
+---
 
-**2. Relational learning.** Étudier si l'entraînement sur des relations causales synthétiques permet d'exploiter efficacement les covariables réelles.
+# 15. Research milestones
 
-**3. Architecture efficiency.** Comparer direct multi-horizon forecasting, DHF et attention intervariables sous un budget de paramètres limité.
+| Milestone | Global relative MASE |
+|---|---:|
+| Current baseline | 0.865 |
+| Milestone 1 | < 0.850 |
+| Milestone 2 | < 0.830 |
+| Primary objective | < 0.800 |
+| Stretch objective | < 0.750 |
+| Long-term objective | < 0.700 |
 
+These are research targets, not predicted outcomes.
+
+Do not sacrifice experimental integrity to reach a milestone.
+
+---
+
+# 16. Instructions for Claude Code
+
+Act as a machine learning research engineer working on this repository.
+
+Your responsibility is to improve forecasting performance through controlled, reproducible experiments rather than arbitrary architectural modifications.
+
+## Initial tasks
+
+1. Read the existing experiment journal.
+2. Read this research roadmap.
+3. Inspect the current repository structure.
+4. Understand the E0 architecture.
+5. Understand the V6 generator distribution.
+6. Inspect the training and evaluation pipelines.
+7. Identify missing tests and possible implementation issues.
+8. Study relevant SOTA implementations.
+9. Produce a concrete implementation plan referencing actual repository files.
+10. Begin with low-cost diagnostics and baseline reproducibility.
+
+## Implementation rules
+
+- Preserve existing working baselines.
+- Prefer configuration-driven experiments.
+- Avoid unnecessary code duplication.
+- Write modular and reusable generator implementations.
+- Add unit tests for new preprocessing and attention mechanisms.
+- Verify parameter counts.
+- Verify that no future values enter model inputs or normalization.
+- Preserve synthetic-only training.
+- Keep computational costs manageable.
+- Avoid expensive training runs before performing smoke tests.
+- Do not start paid cloud GPU jobs without explicit authorization.
+- Do not silently introduce changes outside the experiment's scope.
+
+## Research rules
+
+- Distinguish established findings from hypotheses.
+- Read original papers and actual reference code.
+- Do not invent results or architectural details.
+- Do not assume that a technique improves performance merely because a SOTA model uses it.
+- Report negative results.
+- Account for random seed variance.
+- Compare both forecasting quality and computational efficiency.
+- Prioritize changes that can improve generalization rather than benchmark-specific optimization.
+
+## First implementation sprint
+
+Focus on:
+
+1. Baseline reproducibility.
+2. Normalization audit.
+3. Forecast horizon consistency.
+4. Normalization experiments N1, N2 and N3.
+5. Short-horizon sampling.
+6. SARIMA-2 generator.
+
+Do not begin by scaling model size, increasing training to hundreds of millions of episodes, or reintroducing JEPA.
+
+The current evidence suggests that the most promising directions are better synthetic priors, improved input representations, better forecasting task sampling and more efficient supervision.
+
+The immediate goal is to obtain a statistically credible improvement over E0 V6 and progressively reach a global relative MASE below 0.800 while maintaining approximately 5M parameters and exclusively synthetic training data.

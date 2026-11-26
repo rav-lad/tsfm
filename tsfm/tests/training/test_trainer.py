@@ -91,7 +91,7 @@ def test_v1_trains_with_pinball_and_reloads(tmp_path):
 
 def test_v1_trains_with_loss_weighting_and_augmented_config(tmp_path):
     aug = str(Path(__file__).parents[2] / "configs" / "train_v1_aug.yaml")
-    t = Trainer(_cfg(tmp_path, model="v1", data_config=aug, loss_weighting=["harmonic", "naive_scale"]),
+    t = Trainer(_cfg(tmp_path, model="v1", data_config=aug, loss_weighting=["harmonic", "inv_sqrt", "naive_scale"]),
                 replace(TINY, quantiles=V1_QUANTILES))
     t.train()
     assert t.step == 6
@@ -152,3 +152,23 @@ def test_evaluate_suite_quantile_metrics(tmp_path):
     assert res["sql_model"] > 0
     assert 0.0 <= res["coverage"] <= 1.0
     assert res["coverage_nominal"] == pytest.approx(0.8)
+
+
+def test_jepa_tiny_run_logs_parts_and_resumes(tmp_path):
+    from tsfm.models import MODEL_PRESETS
+
+    kw = dict(model="jepa_tiny", data_config=str(CONFIG.with_name("train_v2.yaml")), loss_reduction="series")
+    straight = Trainer(_cfg(tmp_path / "a", **kw))
+    straight.train()
+    rec = [json.loads(x) for x in (tmp_path / "a" / "metrics.jsonl").read_text().splitlines()][-1]
+    assert {"pinball", "jepa", "jepa_target_std"} <= rec.keys() and rec["jepa_target_std"] > 0
+
+    first = Trainer(_cfg(tmp_path / "b", stop_after_steps=3, **kw))
+    first.train()
+    second = Trainer(_cfg(tmp_path / "b", **kw), resume=True)
+    second.train()
+    for (k, a), b in zip(straight.model.state_dict().items(), second.model.state_dict().values()):
+        assert torch.equal(a, b), k  # includes the EMA target encoder
+    m = load_model(tmp_path / "b" / "last.pt")
+    assert m.num_parameters() == straight.model.num_parameters() and not m.training
+    assert MODEL_PRESETS["jepa_tiny"].use_jepa

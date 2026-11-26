@@ -66,11 +66,15 @@ def evaluate_suite(
     batch_size: int = 64,
     max_batches: int | None = None,
     cache: dict[str, Any] | None = None,
+    full_horizon: bool = True,
 ) -> dict[str, Any]:
     """Median MASE of the model and of the baselines on one frozen suite.
 
     ``cache`` (any dict, reused across calls) keeps the suite and its baseline
     scores so periodic evaluation only pays for the model forward passes.
+    ``full_horizon`` asks for at least ``max_horizon`` steps, the number of future
+    queries the model sees in training (val_id horizons stop at 192, i.e. 12 queries
+    instead of 64; ``best.pt`` picked on that regime can be a much worse checkpoint).
     """
     key = f"{Path(suite_dir).resolve()}|{batch_size}|{max_batches}"
     cache = cache if cache is not None else {}
@@ -91,10 +95,11 @@ def evaluate_suite(
     was_training = model.training
     model.eval()
     levels = np.asarray(getattr(model, "quantile_levels", ()) or (), dtype=float)
+    min_horizon = getattr(getattr(model, "cfg", None), "max_horizon", 0) if full_horizon else 0
     mase_model, mae_model, sql_model, covered, n_points = [], [], [], 0, 0
     for batch, rows in zip(entry["batches"], entry["rows"]):
         inputs, _ = split_batch(to_torch(batch, device))
-        out = model(**inputs)
+        out = model(**inputs, horizon=max(batch["target_future"].shape[-1], min_horizon))
         pred = out["prediction"].float().cpu().numpy()
         quant = out["quantiles"].float().cpu().numpy() if "quantiles" in out else None
         for r in rows:

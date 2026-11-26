@@ -16,11 +16,18 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import json
+import os
 import sys
 import typing
 from pathlib import Path
 
-from tsfm.training.trainer import Trainer, TrainConfig
+# one BLAS / OpenMP thread per process, set before numpy / torch are imported: on Linux the
+# DataLoader forks its workers, which inherit the thread pools of this process (48 vCPUs x 44
+# workers oversubscribed a cloud VM). Explicit user settings win.
+for _var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ.setdefault(_var, "1")
+
+from tsfm.training.trainer import Trainer, TrainConfig  # noqa: E402
 
 
 def _add_flags(ap: argparse.ArgumentParser) -> None:

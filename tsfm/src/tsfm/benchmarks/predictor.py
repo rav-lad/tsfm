@@ -12,6 +12,16 @@ negated series in the same batch and averages the reflected forecast with the
 original one: ``q_tau = (q_tau(x) - q_{1-tau}(-x)) / 2``. Levels are symmetric
 around 0.5, so the median stays the middle quantile. On ``v1_gpu_8h`` it moves
 GIFT-Eval rel. MASE from 0.966 to 0.927 (WQL 0.660 -> 0.651).
+
+``context_ensemble=(256, 1024, 2048)`` forecasts with each context length (last
+``n`` points) and averages the forecasts, quantile by quantile; it replaces
+``max_context``.
+
+``full_horizon=True`` always asks the model for at least ``max_horizon`` steps and
+keeps the first ``prediction_length``. The JEPA / V2 predictors attend jointly over
+history and ceil(horizon / patch) future queries, and in training the batch's
+longest horizon (1024 in ~all batches) sets the number of queries: asking for 48
+steps puts the model off its training regime (``scripts/probe_horizon.py``).
 """
 
 from __future__ import annotations
@@ -39,14 +49,16 @@ def context_episode(context: np.ndarray, prediction_length: int, max_context: in
 
 
 def model_predictor(model: nn.Module, device: str | torch.device = "cpu", batch_size: int = 256,
-                    max_context: int = 1024, pad_to_multiple: int = 32, symmetric: bool = True) -> Predictor:
+                    max_context: int = 1024, pad_to_multiple: int = 32, symmetric: bool = True,
+                    context_ensemble: tuple[int, ...] = (), full_horizon: bool = False) -> Predictor:
     model = model.to(device).eval()
+    min_horizon = getattr(getattr(model, "cfg", None), "max_horizon", 0) if full_horizon else 0
     levels = tuple(getattr(model, "quantile_levels", ()) or ())
     if levels and (len(levels) != len(QUANTILES) or not np.allclose(levels, QUANTILES)):
         raise ValueError(f"model quantiles {levels} != GIFT-Eval levels {tuple(QUANTILES)}")
 
     @torch.no_grad()
-    def predict(contexts: list[np.ndarray], prediction_length: int, seasonality: int):
+    def predict_once(contexts: list[np.ndarray], prediction_length: int, max_context: int):
         out = np.zeros((len(contexts), prediction_length), np.float32)
         quant = np.zeros((len(contexts), prediction_length, len(levels)), np.float32) if levels else None
         # similar lengths together: less left padding per batch
@@ -58,9 +70,11 @@ def model_predictor(model: nn.Module, device: str | torch.device = "cpu", batch_
                 ctx += [-np.asarray(c, np.float32) for c in ctx]
             eps = [context_episode(c, prediction_length, max_context) for c in ctx]
             inputs, _ = split_batch(to_torch(collate_episodes(eps, pad_to_multiple=pad_to_multiple), device))
-            res = model(**inputs, horizon=prediction_length)
-            point = denormalize(res["prediction"].float(), inputs["scaling_stats"])[:, 0].cpu().numpy()
-            q = denormalize(res["quantiles"].float(), inputs["scaling_stats"])[:, 0].cpu().numpy() if levels else None
+            res = model(**inputs, horizon=max(prediction_length, min_horizon))
+            pl = prediction_length
+            point = denormalize(res["prediction"][..., :pl].float(), inputs["scaling_stats"])[:, 0].cpu().numpy()
+            q = (denormalize(res["quantiles"][..., :pl, :].float(), inputs["scaling_stats"])[:, 0].cpu().numpy()
+                 if levels else None)
             if symmetric:
                 n = len(idx)
                 point = 0.5 * (point[:n] - point[n:])
@@ -69,6 +83,11 @@ def model_predictor(model: nn.Module, device: str | torch.device = "cpu", batch_
             out[idx] = point
             if quant is not None:
                 quant[idx] = q
-        return out if quant is None else (out, quant)
+        return out, quant
+
+    def predict(contexts: list[np.ndarray], prediction_length: int, seasonality: int):
+        runs = [predict_once(contexts, prediction_length, n) for n in (context_ensemble or (max_context,))]
+        out = np.mean([r[0] for r in runs], axis=0)
+        return out if not levels else (out, np.mean([r[1] for r in runs], axis=0))
 
     return predict

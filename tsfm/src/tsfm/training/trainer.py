@@ -2,7 +2,8 @@
 
 - Loss: MAE for a point model (V0), pinball over the quantile levels for a
   quantile model (V1), both on the normalized scale. ``loss_weighting`` (quantile
-  models) multiplies per-position weights: ``harmonic`` (1/h, Timer-M1) and/or
+  models) multiplies per-position weights: ``harmonic`` (1/h, Timer-M1), ``inv_sqrt``
+  (1/sqrt(h), milder) and/or
   ``naive_scale`` (1 / one-step variability of the history, MASE-like).
 
 - Data: infinite on-the-fly stream; ``step`` = batch index, so resuming is
@@ -16,6 +17,9 @@
 - A step with a non-finite gradient is skipped (counted in ``skipped_steps``);
   ``MAX_CONSECUTIVE_SKIPS`` in a row abort the run with ``crash.pt``.
 - Periodic evaluation on frozen suites, ``last.pt`` / ``best.pt`` checkpoints.
+- JEPA models (``use_jepa``): ``jepa_weight`` x latent loss added to the pinball
+  loss, target encoder updated by EMA after each optimizer step (momentum
+  ``ema_start`` -> ``ema_end``, cosine over the schedule). Loss components are logged.
 """
 
 from __future__ import annotations
@@ -31,14 +35,15 @@ import torch
 
 from tsfm.data import load_config
 from tsfm.data.config import config_hash
-from tsfm.models import MODEL_PRESETS, PatchTransformerV0, PatchV0Config
+from tsfm.models import MODEL_PRESETS, ModelConfig, build_model, config_from_dict
 from tsfm.models.patch_v0 import forecast_origin
 
 from .evaluate import evaluate_suite
 from .loader import make_train_loader, split_batch, to_torch
-from .losses import harmonic_horizon_weights, masked_mae, masked_pinball, naive_scale_weights
+from .losses import (harmonic_horizon_weights, inv_sqrt_horizon_weights, masked_mae, masked_pinball,
+                     naive_scale_weights)
 
-LOSS_WEIGHTINGS = ("harmonic", "naive_scale")
+LOSS_WEIGHTINGS = ("harmonic", "inv_sqrt", "naive_scale")
 MAX_CONSECUTIVE_SKIPS = 20  # non-finite steps in a row before giving up
 
 
@@ -68,6 +73,10 @@ class TrainConfig:
     val_suites: list[str] = field(default_factory=lambda: ["val_id"])
     best_metric_suite: str = "val_id"
     loss_weighting: list[str] = field(default_factory=list)  # subset of LOSS_WEIGHTINGS
+    loss_reduction: str = "position"  # position | series (mean per series first, then over series)
+    jepa_weight: float = 0.1  # JEPA models only
+    ema_start: float = 0.996  # target encoder EMA momentum, cosine schedule start -> end
+    ema_end: float = 1.0
 
 
 def resolve_device(device: str) -> torch.device:
@@ -82,14 +91,17 @@ def resolve_amp_dtype(name: str) -> torch.dtype:
     return {"bf16": torch.bfloat16, "fp16": torch.float16}[name]
 
 
-def load_model(checkpoint: str | Path, device: str | torch.device = "cpu") -> PatchTransformerV0:
+def load_model(checkpoint: str | Path, device: str | torch.device = "cpu") -> torch.nn.Module:
     """Rebuild the model of a ``last.pt`` / ``best.pt`` checkpoint (eval mode)."""
     ckpt = torch.load(checkpoint, map_location=device)
-    mcfg = dict(ckpt["model_config"])
-    mcfg["quantiles"] = tuple(mcfg.get("quantiles", ()))
-    model = PatchTransformerV0(PatchV0Config(**mcfg)).to(device)
+    model = build_model(config_from_dict(ckpt["model_config"])).to(device)
     model.load_state_dict(ckpt["model"])
     return model.eval()
+
+
+def ema_momentum(step: int, total: int, start: float, end: float) -> float:
+    progress = min(1.0, step / max(1, total))
+    return end - (end - start) * 0.5 * (1 + math.cos(math.pi * progress))
 
 
 def lr_factor(step: int, warmup: int, total: int, min_ratio: float) -> float:
@@ -100,14 +112,15 @@ def lr_factor(step: int, warmup: int, total: int, min_ratio: float) -> float:
 
 
 def make_optimizer(model: torch.nn.Module, lr: float, weight_decay: float) -> torch.optim.AdamW:
-    decay = [p for p in model.parameters() if p.ndim >= 2]
-    no_decay = [p for p in model.parameters() if p.ndim < 2]
+    params = [p for p in model.parameters() if p.requires_grad]  # not the EMA target encoder
+    decay = [p for p in params if p.ndim >= 2]
+    no_decay = [p for p in params if p.ndim < 2]
     groups = [{"params": decay, "weight_decay": weight_decay}, {"params": no_decay, "weight_decay": 0.0}]
     return torch.optim.AdamW(groups, lr=lr, betas=(0.9, 0.95))
 
 
 class Trainer:
-    def __init__(self, cfg: TrainConfig, model_cfg: PatchV0Config | None = None, resume: bool = False) -> None:
+    def __init__(self, cfg: TrainConfig, model_cfg: ModelConfig | None = None, resume: bool = False) -> None:
         self.cfg = cfg
         self.run_dir = Path(cfg.run_dir)
         self.run_dir.mkdir(parents=True, exist_ok=True)
@@ -123,7 +136,11 @@ class Trainer:
         unknown = set(cfg.loss_weighting) - set(LOSS_WEIGHTINGS)
         if unknown:
             raise ValueError(f"unknown loss_weighting {sorted(unknown)}: {LOSS_WEIGHTINGS}")
-        self.model = PatchTransformerV0(self.model_cfg).to(self.device)
+        if cfg.loss_reduction not in ("position", "series"):
+            raise ValueError(f"unknown loss_reduction {cfg.loss_reduction!r}: position | series")
+        self.model = build_model(self.model_cfg).to(self.device)
+        self.use_jepa = bool(getattr(self.model_cfg, "use_jepa", False))
+        self.loss_parts: dict[str, torch.Tensor] = {}
         self.opt = make_optimizer(self.model, cfg.lr, cfg.weight_decay)
         self.sched = torch.optim.lr_scheduler.LambdaLR(
             self.opt, lambda s: lr_factor(s, cfg.warmup_steps, self.total_steps, cfg.min_lr_ratio)
@@ -192,11 +209,25 @@ class Trainer:
             w = None
             if "harmonic" in self.cfg.loss_weighting:
                 w = harmonic_horizon_weights(y.shape[-1], y.device)
+            if "inv_sqrt" in self.cfg.loss_weighting:
+                wi = inv_sqrt_horizon_weights(y.shape[-1], y.device)
+                w = wi if w is None else w * wi
             if "naive_scale" in self.cfg.loss_weighting:
                 origin = forecast_origin(inputs["padding_mask"], inputs["lengths"])
                 ws = naive_scale_weights(inputs["input_values"], inputs["input_mask"], inputs["padding_mask"], origin)
                 w = ws if w is None else w * ws
-            return masked_pinball(out["quantiles"].float(), y, mask, self.model.quantile_levels, w)
+            q = out["quantiles"]
+            if "quantiles_model" in out:  # the model re-normalizes: pinball loss in its own space
+                q, (B, C, H) = out["quantiles_model"], y.shape
+                y = self.model.to_model_space(y.reshape(B * C, H), out["space_loc"].reshape(-1),
+                                              out["space_scale"].reshape(-1)).reshape(B, C, H)
+            loss = masked_pinball(q.float(), y, mask, self.model.quantile_levels, w,
+                                  per_series=self.cfg.loss_reduction == "series")
+            if self.use_jepa and "pred_latents" in out:
+                jepa, stats = self.model.jepa_loss(out, inputs, labels)
+                self.loss_parts = {"pinball": loss.detach(), "jepa": jepa.detach(), **stats}
+                loss = loss + self.cfg.jepa_weight * jepa
+            return loss
         if self.cfg.loss_weighting:
             raise ValueError("loss_weighting needs a quantile model")
         return masked_mae(out["prediction"].float(), y, mask)
@@ -245,6 +276,7 @@ class Trainer:
         consecutive_skips = 0
         loss_sum = torch.zeros((), device=self.device)
         grad_sum = torch.zeros((), device=self.device)
+        parts_sum: dict[str, torch.Tensor] = {}
         while self.step < stop_at:
             t_wait = time.perf_counter()
             batch = next(it)
@@ -263,6 +295,8 @@ class Trainer:
             if finite:
                 self.scaler.step(self.opt)  # skipped on inf/nan gradients when fp16 loss scaling is on
                 self.scaler.update()
+                if self.use_jepa:
+                    self.model.ema_update(ema_momentum(self.step, self.total_steps, cfg.ema_start, cfg.ema_end))
                 consecutive_skips = 0
             else:  # rare non-finite step (seen once on ROCm with V2): drop it, keep the weights
                 self.skipped_steps += 1
@@ -279,6 +313,8 @@ class Trainer:
             if finite:
                 loss_sum += loss.detach()
                 grad_sum += grad_norm.detach()
+                for k, v in self.loss_parts.items():  # tensors: summed on device, read at log time
+                    parts_sum[k] = parts_sum.get(k, 0.0) + v
 
             if self.step % cfg.log_every == 0 or self.step == stop_at:
                 if self.device.type == "cuda":
@@ -297,15 +333,18 @@ class Trainer:
                     "lr": self.sched.get_last_lr()[0],
                     "episodes_per_s": win_steps * cfg.batch_size / dt,
                     "data_wait_frac": win_wait / dt,
+                    **{k: float(v) / kept for k, v in parts_sum.items()},
                 }
                 self._log(rec)
                 print(f"step {self.step:>6}/{self.total_steps} | loss {rec['loss']:.4f} | "
                       f"grad {rec['grad_norm']:.2f} | lr {rec['lr']:.2e} | "
                       f"{rec['episodes_per_s']:.0f} ep/s | data wait {rec['data_wait_frac']:.0%}"
+                      + "".join(f" | {k} {float(v) / kept:.4f}" for k, v in parts_sum.items())
                       + (f" | skipped {win_skips} non-finite" if win_skips else ""))
                 win_t0, win_wait, win_steps, win_skips = time.perf_counter(), 0.0, 0, 0
                 loss_sum.zero_()
                 grad_sum.zero_()
+                parts_sum.clear()
 
             if self.step % cfg.eval_every == 0 or self.step == stop_at:
                 t_eval = time.perf_counter()

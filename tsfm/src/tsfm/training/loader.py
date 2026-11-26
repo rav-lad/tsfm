@@ -24,6 +24,7 @@ import torch
 from torch.utils.data import DataLoader, Dataset, IterableDataset, get_worker_info
 
 from tsfm.data import SyntheticEpisodeSource, collate_episodes, load_config
+from tsfm.data.dataset import batch_context_bucket
 from tsfm.data.frozen import FrozenEpisodeSet
 
 # loss_mask is a label too: it reveals which future target points are missing.
@@ -73,7 +74,8 @@ class SyntheticBatchDataset(IterableDataset):
         return range(k * self.batch_size, (k + 1) * self.batch_size)
 
     def batch(self, k: int) -> NumpyBatch:
-        episodes = [self.source.episode(i) for i in self.sample_ids(k)]
+        bucket = batch_context_bucket(self.source, k)
+        episodes = [self.source.episode(i, context_bucket=bucket) for i in self.sample_ids(k)]
         return collate_episodes(episodes, pad_to_multiple=self.pad_to_multiple)
 
     def __iter__(self) -> Iterator[NumpyBatch]:

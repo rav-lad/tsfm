@@ -109,6 +109,8 @@ class SyntheticEpisodeSource:
         self._L, self._pL = _dist(seq["context_lengths"])
         self._H, self._pH = _dist(seq["horizons"])
         self.slack_fraction = float(seq.get("origin_slack_fraction", 0.25))
+        # one context bucket per training batch: less left padding with long-context mixes
+        self.bucket_contexts_per_batch = bool(seq.get("bucket_contexts_per_batch", False))
         self.sampler = EpisodeSampler(
             missingness=config.get("missingness", {"complete": 1.0}),
             min_history_observed=int(seq.get("min_history_observed", 32)),
@@ -136,16 +138,18 @@ class SyntheticEpisodeSource:
         # attempt > 0 only after an implementation anomaly; shifts every stream
         return sample_rng(self.seed, self.split, sample_id, int(stream) + 16 * attempt)
 
-    def episode(self, sample_id: int, family: str | None = None, progress: float | None = None) -> Episode:
+    def episode(self, sample_id: int, family: str | None = None, progress: float | None = None,
+                context_bucket: int | None = None) -> Episode:
         last_err: Exception | None = None
         for attempt in range(MAX_ATTEMPTS):
             try:
-                return self._episode(sample_id, attempt, family, progress)
+                return self._episode(sample_id, attempt, family, progress, context_bucket)
             except ContractError as err:
                 last_err = err
         raise RuntimeError(f"sample {sample_id}: {MAX_ATTEMPTS} invalid attempts") from last_err
 
-    def _episode(self, sample_id: int, attempt: int, family: str | None, progress: float | None) -> Episode:
+    def _episode(self, sample_id: int, attempt: int, family: str | None, progress: float | None,
+                 context_bucket: int | None = None) -> Episode:
         r_fam = self._rng(sample_id, Stream.FAMILY, attempt)
         r_ep = self._rng(sample_id, Stream.EPISODE, attempt)
         u_mv = r_fam.random()  # always drawn, so the stream layout never changes
@@ -154,7 +158,10 @@ class SyntheticEpisodeSource:
                 family = MULTIVARIATE
             else:
                 family = self._families[int(r_fam.choice(len(self._families), p=self._family_p))]
-        L = _draw(r_ep, self._L, self._pL)
+        if context_bucket is None:
+            L = _draw(r_ep, self._L, self._pL)
+        else:  # batch-level bucket (bucket_contexts_per_batch): length drawn inside it
+            L = _draw(r_ep, self._L[context_bucket : context_bucket + 1], np.ones(1))
         H = _draw(r_ep, self._H, self._pH)
         slack = int(r_ep.integers(0, int(self.slack_fraction * (L + H)) + 1))
         length = self.sampler.required_length(L, H, slack)
@@ -229,3 +236,16 @@ class ExposureTracker:
             "family_fraction": {k: v / n for k, v in sorted(self.family_counts.items())},
             "channels_fraction": {k: v / n for k, v in sorted(self.channel_counts.items())},
         }
+
+
+BUCKET_STREAM = 10_000  # random stream of the per-batch context bucket (far from the episode streams)
+
+
+def batch_context_bucket(source: SyntheticEpisodeSource, batch_index: int) -> int | None:
+    """Context bucket shared by the episodes of one batch, or None when bucketing is off.
+    Buckets are drawn with the configured probabilities, so the marginal distribution of
+    context lengths is unchanged."""
+    if not source.bucket_contexts_per_batch:
+        return None
+    rng = sample_rng(source.seed, source.split, batch_index, BUCKET_STREAM)
+    return int(rng.choice(len(source._L), p=source._pL))

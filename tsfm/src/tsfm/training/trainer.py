@@ -77,6 +77,7 @@ class TrainConfig:
     jepa_weight: float = 0.1  # JEPA models only
     ema_start: float = 0.996  # target encoder EMA momentum, cosine schedule start -> end
     ema_end: float = 1.0
+    init_from: str | None = None  # start from these weights (same model config), new optimizer / schedule
 
 
 def resolve_device(device: str) -> torch.device:
@@ -153,8 +154,15 @@ class Trainer:
         self.eval_cache: dict[str, Any] = {}
         if resume and (self.run_dir / "last.pt").exists():
             self._load(self.run_dir / "last.pt")
-        elif not resume:
-            (self.run_dir / "metrics.jsonl").unlink(missing_ok=True)
+        else:
+            if not resume:
+                (self.run_dir / "metrics.jsonl").unlink(missing_ok=True)
+            if cfg.init_from:  # post-training stage: weights only
+                ckpt = torch.load(cfg.init_from, map_location=self.device)
+                if config_from_dict(ckpt["model_config"]) != self.model_cfg:
+                    raise ValueError(f"{cfg.init_from}: model config differs from preset {cfg.model!r}")
+                self.model.load_state_dict(ckpt["model"])
+                print(f"initialized from {cfg.init_from} (step {ckpt.get('step')})")
         self._write_run_info()
 
     # ------------------------------------------------------------------ io

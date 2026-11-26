@@ -43,3 +43,18 @@ def test_train_h1_episodes_follow_the_short_horizon_distribution():
         ep = src.episode(i)
         assert ep.values.shape[1] == ep.context_length + ep.prediction_length
         assert ep.loss_mask.shape[1] == ep.prediction_length
+
+
+def test_per_batch_context_buckets_keep_the_marginal_distribution():
+    from tsfm.data.dataset import batch_context_bucket
+    from tsfm.training.loader import SyntheticBatchDataset
+
+    src = SyntheticEpisodeSource(load_config(CONFIGS / "train_long.yaml"), split="debug")
+    buckets = np.array([batch_context_bucket(src, k) for k in range(4000)])
+    np.testing.assert_allclose(np.bincount(buckets, minlength=4) / len(buckets), src._pL, atol=0.03)
+    ds = SyntheticBatchDataset(CONFIGS / "train_long.yaml", split="debug", batch_size=4)
+    for k in range(3):
+        lo, hi = src._L[batch_context_bucket(src, k)]
+        L = ds.batch(k)["lengths"][:, 0]
+        assert ((L >= lo) & (L <= hi)).all()
+    assert batch_context_bucket(SyntheticEpisodeSource(load_config(CONFIGS / "train_v6.yaml")), 0) is None

@@ -172,3 +172,14 @@ def test_jepa_tiny_run_logs_parts_and_resumes(tmp_path):
     m = load_model(tmp_path / "b" / "last.pt")
     assert m.num_parameters() == straight.model.num_parameters() and not m.training
     assert MODEL_PRESETS["jepa_tiny"].use_jepa
+
+
+def test_init_from_loads_weights_with_a_fresh_schedule(tmp_path):
+    first = Trainer(_cfg(tmp_path / "a"), TINY)
+    first.train()
+    t = Trainer(_cfg(tmp_path / "b", init_from=str(tmp_path / "a" / "last.pt")), TINY)
+    assert t.step == 0
+    for (n, p), q in zip(t.model.state_dict().items(), first.model.state_dict().values()):
+        assert torch.equal(p, q), n
+    with pytest.raises(ValueError, match="model config differs"):
+        Trainer(_cfg(tmp_path / "c", init_from=str(tmp_path / "a" / "last.pt")), replace(TINY, d_model=32))

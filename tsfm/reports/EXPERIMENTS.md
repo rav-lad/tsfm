@@ -513,6 +513,44 @@ Les deux expériences partent de la référence `jepa_e0_n3` et ne changent qu'u
   - Le générateur est conservé dans le code (testé, désactivé par défaut). Un mix à 5 %, ou
     pris sur d'autres familles, reste à tester s'il y a une hypothèse précise.
 
+### Phase 5 — post-entraînement en contexte long (roadmap §10)
+- **Code :**
+  - `TrainConfig.init_from` : repart des poids d'un checkpoint (la config de modèle doit être
+    identique), avec un optimiseur et un schedule neufs ;
+  - `configs/train_long.yaml` : train_v6 avec des contextes `{32-512: .30, 513-2048: .40,
+    2049-4096: .20, 4097-8192: .10}`, tirés uniformément dans chaque plage ;
+  - `sequence.bucket_contexts_per_batch` : chaque batch tire un seul bucket, avec la même loi
+    marginale. Le padding est réduit d'environ 3× et le débit doublé ;
+  - runner : variables `INIT`, `LR`, `WARMUP`, `MAXCTX`.
+- **Recette :** on part de `jepa_e0_n3` (best.pt de chaque seed), 1M épisodes (15 625 pas),
+  LR 3e-4, warmup 200. Environ 1 900 ep/s sur L40S, soit environ 9 min par run.
+- **N3 sans post-entraînement, évalué en contexte 4096 : 1.081.** Le modèle ne sait pas
+  exploiter un contexte qu'il n'a jamais vu.
+- **Témoin :** même post-entraînement sur train_v6 (contextes ≤ 2048), pour séparer l'effet
+  « plus de budget » de l'effet « contextes longs ».
+
+| GIFT `_fh` + sym | seed 0 | seed 1 | moyenne | short | med | long | WQL |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| N3 (ctx 2048) | 0.796 | 0.796 | 0.796 | 0.768 | 0.815 | 0.854 | 0.556 |
+| témoin : + 1M ép. ctx ≤ 2048 (éval ctx 2048) | 0.793 | 0.797 | 0.795 | 0.766 | 0.815 | 0.853 | 0.554 |
+| **+ 1M ép. contextes longs, éval ctx 2048** | 0.792 | 0.787 | **0.790** | 0.765 | 0.807 | 0.842 | — |
+| + 1M ép. contextes longs, éval ctx 4096 | 0.791 | 0.787 | 0.789 | 0.766 | 0.805 | 0.838 | — |
+| + 1M ép. contextes longs, éval ctx 8192 | 0.792 | 0.788 | 0.790 | 0.769 | 0.802 | 0.837 | 0.553 |
+| + contextes longs, ctx adapté (short 2048, med/long 8192) | 0.790 | 0.785 | 0.7875 | 0.765 | 0.802 | 0.837 | 0.551 |
+
+- **Le budget supplémentaire seul (témoin) n'apporte rien** : 0.795 contre 0.796.
+- **Entraîner sur des séries longues apporte environ 0.005**, sur les 2 seeds. Le gain se
+  concentre sur medium et long (environ −0.01 / −0.015), et il existe **même avec une éval en
+  contexte 2048**. Voir des séries longues améliore le modèle au-delà de l'accès à un long
+  contexte à l'inférence.
+- Évaluer en contexte 4096 ou 8192 apporte encore un peu sur medium et long, mais coûte un peu
+  sur short.
+  - Le contexte adapté à l'horizon donne 0.7875. Mais cette règle a été choisie en regardant
+    GIFT (risque de surapprentissage du benchmark) : elle est à valider sur des suites
+    synthétiques avant de la retenir.
+- **Nouvelle référence : `jepa_e0_n3` + post-entraînement long** (`runs/approach1/jepa_e0_n3_long*`),
+  0.790 en contexte 2048 ou 8192.
+
 ---
 
 ## 4. Leçons et questions ouvertes

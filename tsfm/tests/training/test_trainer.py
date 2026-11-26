@@ -183,3 +183,18 @@ def test_init_from_loads_weights_with_a_fresh_schedule(tmp_path):
         assert torch.equal(p, q), n
     with pytest.raises(ValueError, match="model config differs"):
         Trainer(_cfg(tmp_path / "c", init_from=str(tmp_path / "a" / "last.pt")), replace(TINY, d_model=32))
+
+
+def test_truncate_context_keeps_the_last_steps_and_the_origin():
+    from tsfm.training.evaluate import truncate_context
+
+    src = SyntheticEpisodeSource(load_config(CONFIG), split="debug")
+    from tsfm.data import collate_episodes
+
+    batch = collate_episodes([src.episode(i) for i in range(6)], pad_to_multiple=32)
+    out = truncate_context(batch, 64)
+    H = batch["target_future"].shape[-1]
+    assert out["input_values"].shape[-1] == 64 + H
+    assert (out["lengths"][:, 0] == batch["lengths"][:, 0].clip(max=64)).all()
+    assert (out["input_values"][..., -H - 64 :] == batch["input_values"][..., -H - 64 :]).all()
+    assert truncate_context(batch, 10_000) is batch

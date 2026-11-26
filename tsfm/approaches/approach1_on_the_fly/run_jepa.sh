@@ -32,5 +32,8 @@ $PY -u scripts/train.py --model "$MODEL" --data-config "$DATA" --run-dir "$DIR" 
     --resume 2>&1 | tee -a "$DIR/train.log"
 if [ -f "$DIR/eval.json" ]; then
     $PY -u scripts/eval_gift.py --model "$DIR/best.pt" --out-dir "$OUT" --max-context "$MAXCTX" --full-horizon 2>&1 | tee "$DIR/gift_eval.log"
+    if [ -d data/holdouts/holdout_v2 ]; then  # capability suites (roadmap §13)
+        $PY -u scripts/eval_suites.py --models "$DIR/best.pt" --name "$NAME" 2>&1 | tail -16 | tee "$DIR/suites.log"
+    fi
     $PY -u scripts/probe_anchoring.py --model "$DIR/best.pt" --full-horizon --out "$DIR/probe.json" 2>&1 | tee "$DIR/probe.log"
 fi

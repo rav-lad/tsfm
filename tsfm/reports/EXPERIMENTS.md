@@ -551,6 +551,54 @@ Les deux expériences partent de la référence `jepa_e0_n3` et ne changent qu'u
 - **Nouvelle référence : `jepa_e0_n3` + post-entraînement long** (`runs/approach1/jepa_e0_n3_long*`),
   0.790 en contexte 2048 ou 8192.
 
+### §13 — suite de validation par capacité (holdout_v2)
+- `configs/holdout_v2.yaml` définit 12 suites figées, chacune dans un namespace `val_ood/v2_*`
+  (graines disjointes de l'entraînement et de holdout_v1). Base : priors de train_v6,
+  augmentations coupées (sauf heavy_tailed). Les suites :
+  - `random_walk`, `ar`, `seasonal`, `multi_seasonal`, `regime_shift`, `intermittent` ;
+  - `heavy_tailed` (sauts, outliers) ;
+  - `short_context` (16-64), `short_horizon` (1-16) ;
+  - `long_context` (4096-8192), `long_horizon` (720-1024) ;
+  - `external` (SARIMA G9, une famille absente du mix d'entraînement).
+- `scripts/eval_suites.py` : MASE médiane par suite, comparée aux baselines, plus la couverture
+  [q0.1, q0.9]. Agrégat : moyenne géométrique sur les suites de MASE / MASE seasonal naive.
+  Single pass, full-horizon. Option `--max-context` (troncature de l'historique dans
+  `evaluate_suite`).
+- **Références :**
+
+| suite | snaive | meilleure baseline | v6 | N3 | témoin post | N3 + long (ctx 2048) | N3 + long (ctx 8192) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| ar | 1.009 | 0.735 | 0.747 | 0.739 | 0.741 | 0.742 | 0.742 |
+| external (SARIMA) | 1.496 | 1.202 | 1.109 | 0.993 | 0.981 | 0.974 | 0.974 |
+| heavy_tailed | 2.199 | 1.649 | 1.617 | 1.537 | 1.537 | 1.562 | 1.562 |
+| intermittent | 1.024 | 0.780 | 0.754 | 0.751 | 0.744 | 0.742 | 0.742 |
+| long_context | 2.455 | 2.034 | 2.835 | 3.221 | 2.796 | **1.000** | 1.045 |
+| long_horizon | 2.922 | 2.316 | 1.778 | 1.652 | 1.608 | 1.560 | 1.560 |
+| multi_seasonal | 1.723 | 1.353 | 0.869 | 0.829 | 0.813 | 0.805 | 0.805 |
+| random_walk | 5.583 | 4.509 | 5.406 | 5.347 | 5.386 | 5.447 | 5.447 |
+| regime_shift | 4.210 | 3.237 | 3.745 | 3.888 | 3.826 | 3.848 | 3.848 |
+| seasonal | 1.984 | 1.608 | 1.079 | 0.933 | 0.883 | 0.882 | 0.882 |
+| short_context | 1.663 | 1.328 | 1.379 | 1.330 | 1.297 | 1.312 | 1.312 |
+| short_horizon | 1.176 | 0.867 | 0.937 | 0.868 | 0.855 | 0.862 | 0.862 |
+| **agrégat** | 1.000 | | 0.752 | 0.727 | 0.708 | **0.650** | 0.653 |
+
+(Seed 0 pour chaque modèle. La troncature n'affecte que `long_context`, puisque les autres
+suites ont L ≤ 2048.)
+
+- **L'agrégat v2 classe les modèles comme GIFT** (v6 > N3 > témoin > N3 + long). La suite est
+  donc utilisable pour piloter les décisions sans toucher à GIFT.
+- **La règle de contexte adaptatif n'est pas validée.** Sur `long_context` (horizons
+  96-720), N3 + long fait 1.000 en contexte 2048 contre 1.045 en 8192, alors que GIFT
+  favorisait 8192 pour medium/long. Elle n'est pas retenue : le contexte 2048 reste le défaut.
+- N3 non post-entraîné s'effondre sur des historiques de 4096 à 8192 points (3.22). Le
+  post-entraînement long le ramène à 1.00, deux fois mieux que la meilleure baseline.
+- **Faiblesses révélées :**
+  - sur `random_walk` et `regime_shift`, tous les modèles font moins bien que la meilleure
+    baseline (naive) en multi-pas : 5.4 contre 4.5, et 3.8 contre 3.2 ;
+  - `short_context` est au niveau de la baseline ;
+  - la couverture reste proche de 80 % partout, sauf `long_context` pour les modèles non
+    post-entraînés (50 à 67 %).
+
 ---
 
 ## Couverture de la roadmap (état au 2026-11-27)

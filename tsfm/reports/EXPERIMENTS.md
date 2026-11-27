@@ -599,6 +599,42 @@ suites ont L ≤ 2048.)
   - la couverture reste proche de 80 % partout, sauf `long_context` pour les modèles non
     post-entraînés (50 à 67 %).
 
+### Phase 2 — générateurs G10 à G13 (roadmap §7.3 à 7.6, Nebius L40S preemptible, 2026-11-27)
+- **Générateurs** (`src/tsfm/data/generators/`) :
+  - G10 `causal.py` : graphes causaux ;
+  - G11 `nonstationary_sde.py` : SDE à paramètres variables dans le temps ;
+  - G12 `rhythms.py` : rythmes stochastiques ;
+  - G13 `statistical.py` : ETS, espace d'état, Croston.
+- **Mix** (`configs/train_g10..g13.yaml`) : même schéma que G9. Chaque générateur prend 10 %,
+  retirés proportionnellement aux familles non protégées (0.47 → 0.37).
+- **Recette :** jepa_e0_n3, 4M épisodes, 2 seeds par générateur, sans post-entraînement long.
+  On compare donc à N3 et pas à N3 + long.
+
+| run | seed 0 | seed 1 | moyenne | short | med | long | WQL | v2 (s0 / s1) | verdict |
+|---|---:|---:|---:|---:|---:|---:|---:|---|---|
+| N3 (référence) | 0.796 | 0.796 | 0.796 | 0.768 | 0.815 | 0.854 | 0.556 | 0.727 / — | — |
+| N3 + G10 (causal) | 0.808 | 0.807 | 0.808 | 0.777 | 0.827 | 0.872 | 0.563 | 0.715 / 0.701 | **rejeté** |
+| N3 + G11 (SDE non stationnaires) | 0.812 | 0.808 | 0.810 | 0.784 | 0.825 | 0.866 | 0.567 | 0.695 / 0.728 | **rejeté** |
+| N3 + G12 (rythmes) | 0.795 | 0.807 | 0.801 | 0.771 | 0.819 | 0.865 | 0.558 | 0.721 / 0.696 | neutre à négatif |
+| N3 + G13 (ETS / Croston) | 0.806 | 0.804 | 0.805 | 0.772 | 0.830 | 0.871 | 0.563 | 0.707 / 0.720 | **rejeté** |
+
+(short / med / long et WQL : moyenne des 2 seeds.)
+
+- **Sur GIFT, aucun des quatre générateurs n'aide.** G10, G11 et G13 perdent environ 0.01 sur
+  les 2 seeds, alors que N3 a un écart de 0.001 entre ses seeds. G12 égale N3 sur la seed 0,
+  mais pas sur la seed 1 (0.807).
+  - Comme pour G9, ce sont surtout medium et long qui perdent. Le coût vient probablement des
+    10 % retirés à trend_seasonal, complex_periodic et GP.
+  - G12 montre que l'écart entre seeds peut atteindre 0.012 dès qu'on change le mix : l'écart
+    de 0.001 mesuré sur N3 ne s'applique pas à toutes les recettes.
+- **Pas de gain ciblé non plus sur holdout_v2.** G11 ne fait pas mieux sur `regime_shift`
+  (3.96 / 3.82 contre 3.89), et il dégrade `seasonal` (1.00 contre 0.93). G10 ne fait pas
+  mieux sur `external` (1.00 contre 0.99).
+- **L'agrégat v2 est bruité sur les modèles non post-entraînés.** Selon la seed, `long_context`
+  va de 1.45 à 2.82 pour une même recette, et c'est lui qui fait bouger l'agrégat. Sur ces
+  modèles, il faut lire l'agrégat sans `long_context`, ou avec plusieurs seeds.
+- Les quatre générateurs restent dans le code, désactivés par défaut.
+
 ---
 
 ## Couverture de la roadmap (état au 2026-11-27)
@@ -612,10 +648,10 @@ suites ont L ≤ 2048.)
 | 6 | normalisations N1 à N4 | **fait** | N3 mean/std + asinh = 0.796 (retenu) ; N4 rejeté |
 | 6 | log de la distribution des entrées normalisées | partiel | fait pour les générateurs (audit G9), pas en continu pendant l'entraînement |
 | 7.2 | G9 SARIMA-2 | **fait** | neutre (0.797 / 0.796), pas dans le mix par défaut |
-| 7.3 | G10 générateurs causaux | **pas fait** | |
-| 7.4 | G11 SDE non stationnaires | **pas fait** | |
-| 7.5 | G12 rythmes stochastiques | **pas fait** | |
-| 7.6 | G13 priors statistiques (ETS, Holt…) | **pas fait** | |
+| 7.3 | G10 générateurs causaux | **fait** | rejeté (0.808 / 0.807) |
+| 7.4 | G11 SDE non stationnaires | **fait** | rejeté (0.812 / 0.808) |
+| 7.5 | G12 rythmes stochastiques | **fait** | neutre à négatif (0.795 / 0.807) |
+| 7.6 | G13 priors statistiques (ETS, Holt…) | **fait** | rejeté (0.806 / 0.804) |
 | 7.7 | audit qualité des générateurs | fait pour G9 | |
 | 8.1 | échantillonnage d'horizons courts H1 | **fait** | rejeté (0.809) |
 | 8.2 | ratio contexte / horizon | **pas fait** | |

@@ -17,6 +17,8 @@
 - A step with a non-finite gradient is skipped (counted in ``skipped_steps``);
   ``MAX_CONSECUTIVE_SKIPS`` in a row abort the run with ``crash.pt``.
 - Periodic evaluation on frozen suites, ``last.pt`` / ``best.pt`` checkpoints.
+- Dense models (``dense_weight`` > 0 in the model config): that weight x the auxiliary
+  next-patch MAE (``out["dense_loss"]``) added to the forecast loss.
 - JEPA models (``use_jepa``): ``jepa_weight`` x latent loss added to the pinball
   loss, target encoder updated by EMA after each optimizer step (momentum
   ``ema_start`` -> ``ema_end``, cosine over the schedule). Loss components are logged.
@@ -235,6 +237,10 @@ class Trainer:
                 jepa, stats = self.model.jepa_loss(out, inputs, labels)
                 self.loss_parts = {"pinball": loss.detach(), "jepa": jepa.detach(), **stats}
                 loss = loss + self.cfg.jepa_weight * jepa
+            if "dense_loss" in out:  # auxiliary next-patch supervision (model config dense_weight)
+                dense = out["dense_loss"]
+                self.loss_parts = {**self.loss_parts, "pinball": loss.detach(), "dense": dense.detach()}
+                loss = loss + self.model.cfg.dense_weight * dense
             return loss
         if self.cfg.loss_weighting:
             raise ValueError("loss_weighting needs a quantile model")

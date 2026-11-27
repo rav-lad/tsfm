@@ -67,6 +67,9 @@ class JepaConfig:
     use_jepa: bool = True  # E1; False = E0 (same forecaster, no target encoder)
     normalization: str = "median_mad"  # see module docstring
     gated_attn: bool = False  # sigmoid gate on every attention output (roadmap §11.3)
+    causal_encoder: bool = False  # history patches attend to themselves and earlier ones only (§9.1)
+    dense_weight: float = 0.0  # > 0: auxiliary next-patch MAE from every encoder position (§9.1, needs causal)
+    anchor_mix: bool = False  # median = learned mix of last / recent mean / damped trend + offset (§11.4)
 
 
 NORMALIZATIONS = ("median_mad", "median_mad_asinh", "mean_std", "mean_std_asinh", "last_diff", "last_diff_asinh")
@@ -86,7 +89,7 @@ class PatchEncoder(nn.Module):
     def __init__(self, cfg: JepaConfig) -> None:
         super().__init__()
         self.embed = ResidualMLP(2 * cfg.patch_size, cfg.embed_hidden, cfg.d_model)
-        self.blocks = nn.ModuleList(Block(cfg) for _ in range(cfg.n_layers))
+        self.blocks = nn.ModuleList(Block(cfg, cfg.causal_encoder) for _ in range(cfg.n_layers))
 
     def forward(self, tokens: Tensor, positions: Tensor, key_mask: Tensor) -> Tensor:
         h = self.embed(tokens)
@@ -101,6 +104,33 @@ def last_observed(x: Tensor, observed: Tensor) -> Tensor:
     idx = (T - 1 - observed.flip(-1).to(torch.int8).argmax(-1)).clamp_min(0)
     last = x.gather(1, idx[:, None])[:, 0]
     return torch.where(observed.any(-1), last, torch.zeros_like(last))
+
+
+ANCHOR_DAMPING = 0.98  # damped-trend anchor: the extrapolated slope saturates after ~50 steps
+N_ANCHORS = 3
+
+
+def anchor_candidates(x: Tensor, observed: Tensor, horizon: int, p: int) -> Tensor:
+    """[N, T] history -> [N, horizon, 3] candidate levels: last observed value, mean of the
+    last 2p observed points, and last value + damped slope (difference of the means of the
+    last two patches / p). Missing windows fall back to the last value / a zero slope."""
+    if x.shape[1] < 2 * p:
+        x, observed = F.pad(x, (2 * p - x.shape[1], 0)), F.pad(observed, (2 * p - x.shape[1], 0))
+    last = last_observed(x, observed)
+    xs, w = x[:, -2 * p:], observed[:, -2 * p:].to(x.dtype)
+
+    def mean(v: Tensor, wv: Tensor) -> tuple[Tensor, Tensor]:
+        n = wv.sum(-1)
+        return (v * wv).sum(-1) / n.clamp_min(1.0), n > 0
+
+    recent, has = mean(xs, w)
+    recent = torch.where(has, recent, last)
+    (m0, h0), (m1, h1) = mean(xs[:, :p], w[:, :p]), mean(xs[:, p:], w[:, p:])
+    slope = torch.where(h0 & h1, (m1 - m0) / p, torch.zeros_like(m1))
+    h = torch.arange(1, horizon + 1, device=x.device, dtype=x.dtype)
+    damp = ANCHOR_DAMPING * (1 - ANCHOR_DAMPING ** h) / (1 - ANCHOR_DAMPING)
+    trend = last[:, None] + slope[:, None] * damp
+    return torch.stack([last[:, None].expand_as(trend), recent[:, None].expand_as(trend), trend], -1)
 
 
 def series_stats(x: Tensor, observed: Tensor, kind: str, eps: float = 1e-6) -> tuple[Tensor, Tensor]:
@@ -149,6 +179,15 @@ class JepaForecaster(SeriesForecaster):
         self.predictor = nn.ModuleList(Block(cfg) for _ in range(cfg.n_pred_layers))
         self.pred_norm = nn.RMSNorm(cfg.d_model)
         self.head = ResidualMLP(cfg.d_model, cfg.head_hidden, cfg.patch_size * self.n_outputs)
+        if cfg.dense_weight > 0 and not cfg.causal_encoder:
+            raise ValueError("dense_weight needs causal_encoder: a bidirectional encoder sees the next patch")
+        self.dense_head = nn.Linear(cfg.d_model, cfg.patch_size) if cfg.dense_weight > 0 else None
+        self._dense: tuple[Tensor, Tensor, Tensor] | None = None
+        if cfg.anchor_mix:  # per future patch weights over N_ANCHORS; starts close to the last value
+            self.anchor_logits = nn.Linear(cfg.d_model, N_ANCHORS)
+            nn.init.zeros_(self.anchor_logits.weight)
+            with torch.no_grad():
+                self.anchor_logits.bias.copy_(torch.tensor([4.0, 0.0, 0.0]))
         if cfg.use_jepa:
             self.jepa_proj = nn.Linear(cfg.d_model, cfg.d_model)
             self.target_encoder = copy.deepcopy(self.encoder).requires_grad_(False)
@@ -179,6 +218,8 @@ class JepaForecaster(SeriesForecaster):
         # positions counted from the origin: history -(P-1)..0, future patches 1..K
         positions = torch.arange(P + K, device=x.device) - (P - 1)
         h = self.encoder(tokens, positions[:P], key_mask)
+        if self.training and self.dense_head is not None and self._dense is None:  # first pass only
+            self._dense = (h, tokens, key_mask)
 
         queries = (self.query + self.query_pos[:K]).to(h.dtype).expand(N, K, -1)
         z = torch.cat([self.enc_norm(h), queries], 1)
@@ -192,7 +233,11 @@ class JepaForecaster(SeriesForecaster):
         raw = self.head(z_hat).view(N, K * p, self.n_outputs)
         m = self.median_index
         median = raw[..., m]
-        if self.cfg.anchor_last:
+        if self.cfg.anchor_mix:
+            w = torch.softmax(self.anchor_logits(z_hat).float(), -1).repeat_interleave(p, 1)  # [N, K*p, 3]
+            anchors = anchor_candidates(x.float(), observed & real, K * p, p)
+            median = median + (w * anchors).sum(-1).to(raw.dtype)
+        elif self.cfg.anchor_last:
             median = median + last_observed(x, observed & real)[:, None].to(raw.dtype)
         lower = median[..., None] - F.softplus(raw[..., :m]).flip(-1).cumsum(-1)  # levels m-1 .. 0
         upper = median[..., None] + F.softplus(raw[..., m + 1 :]).cumsum(-1)  # levels m+1 .. Q-1
@@ -212,9 +257,13 @@ class JepaForecaster(SeriesForecaster):
     def forward(self, *args, **kwargs) -> dict[str, Tensor]:
         self._pred_latents = None
         self._model_space = None
+        self._dense = None
         out = super().forward(*args, **kwargs)
         if self._pred_latents is not None:
             out["pred_latents"] = self._pred_latents  # [N_target_series, K, d] (first pass)
+        if self._dense is not None:
+            out["dense_loss"] = self.dense_loss(*self._dense)
+            self._dense = None
         if self._model_space is not None:
             q, loc, scale = self._model_space
             targets = out["target_channels"]
@@ -225,6 +274,20 @@ class JepaForecaster(SeriesForecaster):
             out["space_loc"] = loc.new_zeros(B, C).index_put((targets.nonzero(as_tuple=True)), loc)
             out["space_scale"] = scale.new_ones(B, C).index_put((targets.nonzero(as_tuple=True)), scale)
         return out
+
+    def dense_loss(self, h: Tensor, tokens: Tensor, key_mask: Tensor) -> Tensor:
+        """Auxiliary next-patch MAE (model space): the causal encoder output at history patch i
+        predicts the observed values of patch i + 1. Mean over each series' observed values,
+        then over series. Caveat: the model-space normalization uses the whole history, so each
+        prefix sees two global statistics (loc, scale) of its own future; the forecast is unaffected."""
+        p = self.cfg.patch_size
+        pred = self.dense_head(h[:, :-1]).float()
+        target, obs = tokens[:, 1:, :p].float(), tokens[:, 1:, p:] > 0.5
+        w = (obs & key_mask[:, :-1, None] & key_mask[:, 1:, None]).float()
+        n = w.sum((1, 2))
+        per_series = ((pred - target).abs() * w).sum((1, 2)) / n.clamp_min(1.0)
+        has = (n > 0).float()
+        return (per_series * has).sum() / has.sum().clamp_min(1.0)
 
     # ------------------------------------------------------------------ JEPA
     def jepa_loss(self, out: dict[str, Tensor], inputs: dict[str, Tensor], labels: dict[str, Tensor]

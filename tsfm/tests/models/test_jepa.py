@@ -168,23 +168,33 @@ def test_median_anchored_in_model_space(source, norm):
                                rtol=1e-4, atol=1e-4)
 
 
-ARCH_PRESETS = ["jepa_e0_n3_p8", "jepa_e0_n3_p32", "jepa_e0_n3_gate"]
+ARCH_PRESETS = ["jepa_e0_n3_p8", "jepa_e0_n3_p32", "jepa_e0_n3_gate", "jepa_e0_n3_anchor", "jepa_e0_n3_causal",
+                "jepa_e0_n3_dense05", "jepa_e0_n3_dense10", "jepa_e0_n3_dense25"]
+ARCH_FIELDS = ("patch_size", "gated_attn", "anchor_mix", "causal_encoder", "dense_weight")
+
+
+def _n3_diff(preset):
+    return {f.name for f in dataclasses.fields(MODEL_PRESETS[preset])
+            if getattr(MODEL_PRESETS[preset], f.name) != getattr(MODEL_PRESETS["jepa_e0_n3"], f.name)}
 
 
 @pytest.mark.parametrize("preset", ARCH_PRESETS)
-def test_arch_presets_differ_from_n3_by_one_field(preset):
-    diff = {f.name for f in dataclasses.fields(MODEL_PRESETS[preset])
-            if getattr(MODEL_PRESETS[preset], f.name) != getattr(MODEL_PRESETS["jepa_e0_n3"], f.name)}
-    assert len(diff) == 1 and diff <= {"patch_size", "gated_attn"}
+def test_arch_presets_differ_from_n3_by_one_change(preset):
+    diff = _n3_diff(preset)
+    expected = {"causal_encoder", "dense_weight"} if "dense" in preset else None
+    assert diff == expected if expected else (len(diff) == 1 and diff <= set(ARCH_FIELDS))
+
+
+def _tiny_like(preset):
+    torch.manual_seed(0)
+    return dataclasses.replace(MODEL_PRESETS["jepa_tiny"], use_jepa=False, normalization="mean_std_asinh",
+                               **{k: getattr(MODEL_PRESETS[preset], k) for k in ARCH_FIELDS})
 
 
 @pytest.mark.parametrize("preset", ARCH_PRESETS)
 @pytest.mark.parametrize("horizon", [1, 100, 1024])
 def test_arch_presets_monotone_and_leak_free(source, preset, horizon):
-    torch.manual_seed(0)
-    cfg = dataclasses.replace(MODEL_PRESETS["jepa_tiny"], use_jepa=False, normalization="mean_std_asinh",
-                              patch_size=MODEL_PRESETS[preset].patch_size, gated_attn=MODEL_PRESETS[preset].gated_attn)
-    m = build_model(cfg).eval()
+    m = build_model(_tiny_like(preset)).eval()
     batch = _batch([source.episode(i) for i in range(4)])
     q = _run(m, batch, horizon=horizon)["quantiles"]
     assert q.shape[2:] == (horizon, Q) and torch.isfinite(q).all() and (q.diff(dim=-1) >= 0).all()
@@ -206,6 +216,84 @@ def test_gate_parameter_count_and_gradient(source):
     out = gate.train()(**inputs)
     out["quantiles"][out["target_channels"]].sum().backward()
     assert gate.encoder.blocks[0].attn.gate.weight.grad is not None
+
+
+def test_causal_encoder_ignores_later_patches():
+    m = build_model(_tiny_like("jepa_e0_n3_causal")).eval()
+    p = m.cfg.patch_size
+    tokens = torch.randn(2, 12, 2 * p)
+    keys = torch.ones(2, 12, dtype=torch.bool)
+    keys[1, :3] = False  # left padding: padded rows only see themselves, outputs stay finite
+    pos = torch.arange(12) - 11
+    changed = tokens.clone()
+    changed[:, 8:] += 5.0
+    with torch.no_grad():
+        h, h2 = m.encoder(tokens, pos, keys), m.encoder(changed, pos, keys)
+    assert torch.isfinite(h).all()
+    torch.testing.assert_close(h[:, :8], h2[:, :8])
+    assert not torch.allclose(h[:, 8:], h2[:, 8:])
+    bi = build_model(_tiny_like("jepa_e0_n3")).eval()
+    with torch.no_grad():
+        assert not torch.allclose(bi.encoder(tokens, pos, keys)[:, :8], bi.encoder(changed, pos, keys)[:, :8])
+
+
+def test_dense_loss_trains_only_in_training_mode(source):
+    m = build_model(_tiny_like("jepa_e0_n3_dense10"))
+    inputs, _ = split_batch(_batch([source.episode(i) for i in range(4)]))
+    out = m.train()(**inputs)
+    assert torch.isfinite(out["dense_loss"]) and out["dense_loss"] > 0
+    out["dense_loss"].backward()
+    assert m.dense_head.weight.grad is not None and m.encoder.embed.fc1.weight.grad is not None
+    assert "dense_loss" not in m.eval()(**inputs)
+    with pytest.raises(ValueError, match="causal"):
+        build_model(dataclasses.replace(MODEL_PRESETS["jepa_e0_n3"], dense_weight=0.1))
+
+
+def test_dense_loss_target_is_the_next_patch():
+    """A dense head that copies the true next patch gets zero loss; the first patch is never a target."""
+    m = build_model(_tiny_like("jepa_e0_n3_dense10"))
+    p = m.cfg.patch_size
+    tokens = torch.cat([torch.randn(1, 5, p), torch.ones(1, 5, p)], -1)
+    keys = torch.ones(1, 5, dtype=torch.bool)
+    h = torch.zeros(1, 5, m.cfg.d_model)
+    h[0, :4, :p] = tokens[0, 1:, :p]  # position i holds patch i + 1
+    with torch.no_grad():
+        m.dense_head.weight.zero_(), m.dense_head.bias.zero_()
+        m.dense_head.weight[:, :p] = torch.eye(p)
+    assert m.dense_loss(h, tokens, keys).item() == pytest.approx(0.0, abs=1e-6)
+    assert m.dense_loss(h + 1.0, tokens, keys).item() > 0
+
+
+def test_anchor_candidates_on_a_line():
+    from tsfm.models.jepa import ANCHOR_DAMPING, anchor_candidates
+
+    p = 16
+    x = torch.arange(100, dtype=torch.float32)[None]
+    obs = torch.ones_like(x, dtype=torch.bool)
+    a = anchor_candidates(x, obs, 10, p)
+    assert a.shape == (1, 10, 3)
+    torch.testing.assert_close(a[0, :, 0], torch.full((10,), 99.0))
+    torch.testing.assert_close(a[0, :, 1], torch.full((10,), x[0, -2 * p:].mean().item()))
+    h = torch.arange(1, 11, dtype=torch.float32)
+    torch.testing.assert_close(a[0, :, 2], 99.0 + ANCHOR_DAMPING * (1 - ANCHOR_DAMPING ** h) / (1 - ANCHOR_DAMPING))
+    short = anchor_candidates(x[:, :5], obs[:, :5], 4, p)  # shorter than 2p: no NaN, zero slope
+    assert torch.isfinite(short).all() and torch.equal(short[0, :, 2], short[0, :, 0])
+
+
+def test_anchor_mix_starts_near_last_value_and_can_pick_any_anchor(source):
+    m = build_model(_tiny_like("jepa_e0_n3_anchor")).eval()
+    torch.nn.init.zeros_(m.head.fc2.weight), torch.nn.init.zeros_(m.head.fc2.bias)
+    torch.nn.init.zeros_(m.head.skip.weight), torch.nn.init.zeros_(m.head.skip.bias)
+    x = torch.randn(3, 200).cumsum(-1)
+    obs = torch.ones_like(x, dtype=torch.bool)
+    with torch.no_grad():
+        m.anchor_logits.bias.copy_(torch.tensor([100.0, 0.0, 0.0]))
+        q = m.forecast_series(x, obs, obs, 32)
+        torch.testing.assert_close(q[..., m.median_index], x[:, -1:].expand(-1, 32), rtol=1e-4, atol=1e-4)
+        m.anchor_logits.bias.copy_(torch.tensor([0.0, 100.0, 0.0]))
+        q = m.forecast_series(x, obs, obs, 32)
+    assert not torch.allclose(q[..., m.median_index], x[:, -1:].expand(-1, 32))
+    assert m.num_parameters() == build_model(_tiny_like("jepa_e0_n3")).num_parameters() + 3 * (m.cfg.d_model + 1)
 
 
 def test_model_space_loss_outputs_round_trip(source):

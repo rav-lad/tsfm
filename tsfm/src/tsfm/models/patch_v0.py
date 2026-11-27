@@ -91,11 +91,12 @@ def rope(x: Tensor, positions: Tensor, base: float) -> Tensor:
 
 
 class Attention(nn.Module):
-    def __init__(self, cfg: PatchV0Config) -> None:
+    def __init__(self, cfg: PatchV0Config, causal: bool = False) -> None:
         super().__init__()
         if cfg.d_model % cfg.n_heads:
             raise ValueError("d_model must be divisible by n_heads")
         self.n_heads = cfg.n_heads
+        self.causal = causal
         self.rope_base = cfg.rope_base
         self.qkv = nn.Linear(cfg.d_model, 3 * cfg.d_model, bias=False)
         self.out = nn.Linear(cfg.d_model, cfg.d_model, bias=False)
@@ -108,7 +109,12 @@ class Attention(nn.Module):
         q, k, v = self.qkv(h).view(N, P, 3, self.n_heads, D // self.n_heads).permute(2, 0, 3, 1, 4)
         q, k = rope(q, positions, self.rope_base), rope(k, positions, self.rope_base)
         # key_mask [N, P]: True = real patch. Bidirectional: the whole history is known.
-        o = F.scaled_dot_product_attention(q, k, v, attn_mask=key_mask[:, None, None, :])
+        mask = key_mask[:, None, None, :]
+        if self.causal:  # each patch sees itself and earlier patches; always itself, so that
+            # left-padded rows never get an all-False row (NaN that 0-weights would still spread)
+            idx = torch.arange(P, device=h.device)
+            mask = (mask & (idx[None, :] <= idx[:, None])) | (idx[None, :] == idx[:, None])
+        o = F.scaled_dot_product_attention(q, k, v, attn_mask=mask)
         o = o.transpose(1, 2).reshape(N, P, D)
         if self.gate is not None:
             o = o * torch.sigmoid(self.gate(h))
@@ -116,10 +122,10 @@ class Attention(nn.Module):
 
 
 class Block(nn.Module):
-    def __init__(self, cfg: PatchV0Config) -> None:
+    def __init__(self, cfg: PatchV0Config, causal: bool = False) -> None:
         super().__init__()
         self.norm1 = nn.RMSNorm(cfg.d_model)
-        self.attn = Attention(cfg)
+        self.attn = Attention(cfg, causal)
         self.norm2 = nn.RMSNorm(cfg.d_model)
         self.ffn = SwiGLU(cfg.d_model, cfg.ffn_hidden)
 

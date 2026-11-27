@@ -19,6 +19,12 @@ MODEL_PRESETS: dict[str, ModelConfig] = {
     "jepa_e0_n3_p8": JepaConfig(use_jepa=False, normalization="mean_std_asinh", patch_size=8),
     "jepa_e0_n3_p32": JepaConfig(use_jepa=False, normalization="mean_std_asinh", patch_size=32),
     "jepa_e0_n3_gate": JepaConfig(use_jepa=False, normalization="mean_std_asinh", gated_attn=True),
+    "jepa_e0_n3_anchor": JepaConfig(use_jepa=False, normalization="mean_std_asinh", anchor_mix=True),
+    # roadmap phase 4: causal encoder alone, then + auxiliary next-patch supervision
+    "jepa_e0_n3_causal": JepaConfig(use_jepa=False, normalization="mean_std_asinh", causal_encoder=True),
+    **{f"jepa_e0_n3_dense{int(w * 100):02d}": JepaConfig(use_jepa=False, normalization="mean_std_asinh",
+                                                         causal_encoder=True, dense_weight=w)
+       for w in (0.05, 0.10, 0.25)},
     "jepa_tiny": JepaConfig(d_model=128, n_layers=4, n_pred_layers=2, n_heads=2, ffn_hidden=384,
                             embed_hidden=256, head_hidden=256),
 }

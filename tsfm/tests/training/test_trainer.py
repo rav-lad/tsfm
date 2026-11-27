@@ -174,6 +174,19 @@ def test_jepa_tiny_run_logs_parts_and_resumes(tmp_path):
     assert MODEL_PRESETS["jepa_tiny"].use_jepa
 
 
+def test_dense_tiny_run_logs_the_auxiliary_loss(tmp_path):
+    from tsfm.models import MODEL_PRESETS
+
+    cfg = replace(MODEL_PRESETS["jepa_tiny"], use_jepa=False, normalization="mean_std_asinh",
+                  causal_encoder=True, dense_weight=0.1)
+    t = Trainer(_cfg(tmp_path, model="jepa_tiny", data_config=str(CONFIG.with_name("train_v2.yaml")),
+                     loss_reduction="series"), cfg)
+    t.train()
+    rec = [json.loads(x) for x in (tmp_path / "metrics.jsonl").read_text().splitlines()][-1]
+    assert {"pinball", "dense"} <= rec.keys() and rec["dense"] > 0
+    assert rec["loss"] == pytest.approx(rec["pinball"] + 0.1 * rec["dense"], rel=1e-4)
+
+
 def test_init_from_loads_weights_with_a_fresh_schedule(tmp_path):
     first = Trainer(_cfg(tmp_path / "a"), TINY)
     first.train()

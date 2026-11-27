@@ -99,6 +99,9 @@ class Attention(nn.Module):
         self.rope_base = cfg.rope_base
         self.qkv = nn.Linear(cfg.d_model, 3 * cfg.d_model, bias=False)
         self.out = nn.Linear(cfg.d_model, cfg.d_model, bias=False)
+        # gated attention (roadmap §11.3): elementwise sigmoid gate on the SDPA output, computed
+        # from the block input, before the output projection (G1 of Qiu et al. 2025)
+        self.gate = nn.Linear(cfg.d_model, cfg.d_model) if getattr(cfg, "gated_attn", False) else None
 
     def forward(self, h: Tensor, positions: Tensor, key_mask: Tensor) -> Tensor:
         N, P, D = h.shape
@@ -106,7 +109,10 @@ class Attention(nn.Module):
         q, k = rope(q, positions, self.rope_base), rope(k, positions, self.rope_base)
         # key_mask [N, P]: True = real patch. Bidirectional: the whole history is known.
         o = F.scaled_dot_product_attention(q, k, v, attn_mask=key_mask[:, None, None, :])
-        return self.out(o.transpose(1, 2).reshape(N, P, D))
+        o = o.transpose(1, 2).reshape(N, P, D)
+        if self.gate is not None:
+            o = o * torch.sigmoid(self.gate(h))
+        return self.out(o)
 
 
 class Block(nn.Module):

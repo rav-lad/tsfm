@@ -168,6 +168,46 @@ def test_median_anchored_in_model_space(source, norm):
                                rtol=1e-4, atol=1e-4)
 
 
+ARCH_PRESETS = ["jepa_e0_n3_p8", "jepa_e0_n3_p32", "jepa_e0_n3_gate"]
+
+
+@pytest.mark.parametrize("preset", ARCH_PRESETS)
+def test_arch_presets_differ_from_n3_by_one_field(preset):
+    diff = {f.name for f in dataclasses.fields(MODEL_PRESETS[preset])
+            if getattr(MODEL_PRESETS[preset], f.name) != getattr(MODEL_PRESETS["jepa_e0_n3"], f.name)}
+    assert len(diff) == 1 and diff <= {"patch_size", "gated_attn"}
+
+
+@pytest.mark.parametrize("preset", ARCH_PRESETS)
+@pytest.mark.parametrize("horizon", [1, 100, 1024])
+def test_arch_presets_monotone_and_leak_free(source, preset, horizon):
+    torch.manual_seed(0)
+    cfg = dataclasses.replace(MODEL_PRESETS["jepa_tiny"], use_jepa=False, normalization="mean_std_asinh",
+                              patch_size=MODEL_PRESETS[preset].patch_size, gated_attn=MODEL_PRESETS[preset].gated_attn)
+    m = build_model(cfg).eval()
+    batch = _batch([source.episode(i) for i in range(4)])
+    q = _run(m, batch, horizon=horizon)["quantiles"]
+    assert q.shape[2:] == (horizon, Q) and torch.isfinite(q).all() and (q.diff(dim=-1) >= 0).all()
+    origin = batch["input_values"].shape[-1] - batch["target_future"].shape[-1]
+    noisy = dict(batch)
+    noisy["input_values"] = batch["input_values"].clone()
+    noisy["input_values"][..., origin:] = 1e3
+    assert torch.equal(_run(m, noisy, horizon=horizon)["quantiles"], q)
+
+
+def test_gate_parameter_count_and_gradient(source):
+    n3 = build_model(MODEL_PRESETS["jepa_e0_n3"]).num_parameters()
+    gate = build_model(MODEL_PRESETS["jepa_e0_n3_gate"])
+    cfg = gate.cfg
+    assert gate.num_parameters() - n3 == (cfg.n_layers + cfg.n_pred_layers) * (cfg.d_model ** 2 + cfg.d_model)
+    for preset in ("jepa_e0_n3_p8", "jepa_e0_n3_p32"):  # only the patch embedding and head sizes change
+        assert abs(build_model(MODEL_PRESETS[preset]).num_parameters() - n3) < 0.05 * n3
+    inputs, labels = split_batch(_batch([source.episode(i) for i in range(4)]))
+    out = gate.train()(**inputs)
+    out["quantiles"][out["target_channels"]].sum().backward()
+    assert gate.encoder.blocks[0].attn.gate.weight.grad is not None
+
+
 def test_model_space_loss_outputs_round_trip(source):
     m = _tiny("mean_std_asinh").train()
     batch = _batch([source.episode(i) for i in range(4)])

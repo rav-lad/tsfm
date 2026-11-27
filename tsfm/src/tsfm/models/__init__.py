@@ -15,6 +15,10 @@ MODEL_PRESETS: dict[str, ModelConfig] = {
     "jepa_e0_n2": JepaConfig(use_jepa=False, normalization="mean_std"),
     "jepa_e0_n3": JepaConfig(use_jepa=False, normalization="mean_std_asinh"),
     "jepa_e0_n4": JepaConfig(use_jepa=False, normalization="last_diff"),
+    # roadmap phase 6 architecture variants of N3
+    "jepa_e0_n3_p8": JepaConfig(use_jepa=False, normalization="mean_std_asinh", patch_size=8),
+    "jepa_e0_n3_p32": JepaConfig(use_jepa=False, normalization="mean_std_asinh", patch_size=32),
+    "jepa_e0_n3_gate": JepaConfig(use_jepa=False, normalization="mean_std_asinh", gated_attn=True),
     "jepa_tiny": JepaConfig(d_model=128, n_layers=4, n_pred_layers=2, n_heads=2, ffn_hidden=384,
                             embed_hidden=256, head_hidden=256),
 }

@@ -66,6 +66,7 @@ class JepaConfig:
     anchor_last: bool = True  # median = last observed value + offset
     use_jepa: bool = True  # E1; False = E0 (same forecaster, no target encoder)
     normalization: str = "median_mad"  # see module docstring
+    gated_attn: bool = False  # sigmoid gate on every attention output (roadmap §11.3)
 
 
 NORMALIZATIONS = ("median_mad", "median_mad_asinh", "mean_std", "mean_std_asinh", "last_diff", "last_diff_asinh")

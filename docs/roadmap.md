@@ -1141,3 +1141,4 @@ Contrainte : entraînement entièrement synthétique, plafond de 6 M de paramèt
 4. Construire des paires synthétiques à phase/amplitude modifiée, puis comparer un encodeur à deux résolutions à un N3 élargi de même taille. Réserver GIFT-Eval aux finalistes.
 
 Résultats mesurés dans tsfm/reports/seasonal_anchor.md.
+Pilote apparié terminé sur les deux checkpoints (768 fenêtres par seed). Sélecteur global rejeté ; résultats détaillés dans tsfm/reports/seasonal_anchor.md.

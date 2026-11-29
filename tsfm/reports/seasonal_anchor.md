@@ -20,3 +20,17 @@ MASE médiane par cible. Historique limité à 2048 pas. Oracle rétrospectif pa
 ## Findings
 
 Le sélecteur améliore la persistance sur 9 suites sur 12. Sur seasonal et multi_seasonal, le cycle seul bat toutefois le sélecteur ; les médianes N3-long déjà publiées sur ces suites sont encore meilleures. Sur random_walk et regime_shift, le sélecteur dégrade la persistance. Ce diagnostic ne mesure aucun gain sur N3. Prochaine expérience : mesurer les erreurs appariées du checkpoint et du cycle et tester une correction sur validation synthétique indépendante avant entraînement GPU.
+
+## Comparaison appariée avec N3-long
+
+Pilote CPU, 64 épisodes tirés sans remise par suite (graine 3011), 768 fenêtres identiques pour les deux checkpoints. Contexte 2048, requêtes futures complètes, passe simple. La MASE utilise la variation absolue moyenne du contexte tronqué. Pour choisir entre cycle et réseau, on simule une origine antérieure et on compare les MAE sur les observations disponibles de la fin du passé. Le choix oracle utilise les cibles futures uniquement pour mesurer le potentiel maximal de ces deux candidats.
+
+| Mesure | Seed 0 | Seed 1 |
+|---|---:|---:|
+| Fenêtres où le cycle bat le réseau | 176/768 | 173/768 |
+| Rapport oracle / réseau | 0,9430 | 0,9430 |
+| Rapport sélecteur / réseau | 1,0206 | 1,0270 |
+
+Rapports calculés par moyenne géométrique des rapports de MASE médiane des 12 suites, à poids égaux. Sur régime changeant, la médiane passe de 3,740 à 4,529 (seed 0) et de 3,702 à 4,514 (seed 1). Sur horizon court, elle passe de 0,908 à 0,840 et de 0,872 à 0,861. Les deux seeds partagent les mêmes fenêtres : ceci contrôle la sensibilité aux poids, sans constituer une réplication sur de nouveaux épisodes.
+
+Décision : écarter cette règle de sélection globale. Le signal sur horizon court reste exploratoire. Aucun entraînement GPU ni mesure GIFT-Eval. Avant un sélecteur appris, confirmer le gain sur de nouveaux épisodes courts et tester les ruptures de phase synthétiques. Commande : python scripts/probe_checkpoint_cycle.py data/holdouts/holdout_v2 runs/approach1/jepa_e0_n3_long/best.pt (répéter avec jepa_e0_n3_long_s1).

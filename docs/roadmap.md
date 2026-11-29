@@ -1131,3 +1131,13 @@ Do not begin by scaling model size, increasing training to hundreds of millions 
 The current evidence suggests that the most promising directions are better synthetic priors, improved input representations, better forecasting task sampling and more efficient supervision.
 
 The immediate goal is to obtain a statistically credible improvement over E0 V6 and progressively reach a global relative MASE below 0.800 while maintaining approximately 5M parameters and exclusively synthetic training data.
+
+## Campagne ancre saisonnière (2026-11-30)
+
+Contrainte : entraînement entièrement synthétique, plafond de 6 M de paramètres.
+1. Mesurer sans apprentissage la dernière valeur, la médiane de trois cycles alignés et leur oracle par série sur les suites gelées. Tester une sélection sur une fenêtre passée.
+2. Comparer les candidats aux erreurs individuelles de N3-long avant tout entraînement. Vérifier les résultats des runs anchor, causal, dense et p8/p32 disponibles. Anchor mélange dernière valeur, moyenne récente et tendance amortie.
+3. Si le candidat saisonnier corrige les erreurs du modèle, tester une pondération apprise sur deux seeds, à mélange et budget constants. Contrôler marches aléatoires et ruptures.
+4. Construire des paires synthétiques à phase/amplitude modifiée, puis comparer un encodeur à deux résolutions à un N3 élargi de même taille. Réserver GIFT-Eval aux finalistes.
+
+Résultats mesurés dans tsfm/reports/seasonal_anchor.md.

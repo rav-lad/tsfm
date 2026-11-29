@@ -1,0 +1,6 @@
+extends: train_phase_control.yaml
+overrides:
+  stage: phase_jump
+  univariate_generators:
+    calendar_seasonal:
+      phase_jump_probability: 0.5

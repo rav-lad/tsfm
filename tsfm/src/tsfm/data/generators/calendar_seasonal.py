@@ -116,12 +116,23 @@ class CalendarSeasonalGenerator(Generator):
         freq = self._frequency(rng, context_length)
         P, secondary = FREQUENCIES[freq]
         t = np.arange(length, dtype=float) + rng.uniform(0, max((P, *secondary)))  # random calendar origin
-        x = (t / P) % 1.0
+        phase = t / P
+        phase_jump = None
+        probability = self.params.get("phase_jump_probability", 0.0)
+        if probability and rng.random() < probability:
+            onset = int(rng.integers(1, length))
+            shift = float(rng.uniform(-0.45, 0.45))
+            phase[onset:] += shift
+            phase_jump = (onset, shift)
+        x = phase % 1.0
         intraday = freq in INTRADAY
         kind = choose(rng, INTRADAY_PROFILES if intraday else STEP_PROFILES)
         profile, pinfo = _profile(rng, x, kind, P)
         mult = np.ones(length)
         lat: dict = {"frequency": freq, "period": P, "profile": kind, **pinfo}
+
+        if phase_jump is not None:
+            lat["phase_jump"] = phase_jump
 
         if intraday and freq != "10S" and rng.random() < 0.7:  # weekly modulation of the daily profile
             dow = np.floor(t / P).astype(int) % 7

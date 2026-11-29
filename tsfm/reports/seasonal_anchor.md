@@ -34,3 +34,20 @@ Pilote CPU, 64 épisodes tirés sans remise par suite (graine 3011), 768 fenêtr
 Rapports calculés par moyenne géométrique des rapports de MASE médiane des 12 suites, à poids égaux. Sur régime changeant, la médiane passe de 3,740 à 4,529 (seed 0) et de 3,702 à 4,514 (seed 1). Sur horizon court, elle passe de 0,908 à 0,840 et de 0,872 à 0,861. Les deux seeds partagent les mêmes fenêtres : ceci contrôle la sensibilité aux poids, sans constituer une réplication sur de nouveaux épisodes.
 
 Décision : écarter cette règle de sélection globale. Le signal sur horizon court reste exploratoire. Aucun entraînement GPU ni mesure GIFT-Eval. Avant un sélecteur appris, confirmer le gain sur de nouveaux épisodes courts et tester les ruptures de phase synthétiques. Commande : python scripts/probe_checkpoint_cycle.py data/holdouts/holdout_v2 runs/approach1/jepa_e0_n3_long/best.pt (répéter avec jepa_e0_n3_long_s1).
+
+## Corrections sans paramètres supplémentaires
+
+128 épisodes par suite, sélection fixe (seed 8201), 12 suites synthétiques. Pour chaque checkpoint, comparaison appariée avec N3-long en passe simple. Les colonnes sont les moyennes géométriques par suite des rapports candidat / témoin des MASE médianes et moyennes. Une valeur inférieure à 1 indique une amélioration.
+
+| Expérience | Rapport des médianes | Rapport des moyennes |
+|---|---:|---:|
+| harmonics_jepa_e0_n3_long_s1 | 1.00953 | 1.00155 |
+| harmonics_jepa_e0_n3_long | 1.00555 | 1.00280 |
+| local_ar_jepa_e0_n3_long_s1 | 0.99222 | 1.00457 |
+| local_ar_jepa_e0_n3_long | 0.99390 | 1.01121 |
+| multiresolution_jepa_e0_n3_long_s1 | 1.00213 | 1.00559 |
+| multiresolution_jepa_e0_n3_long | 1.01142 | 0.99757 |
+
+Le modèle multi-résolution utilise les mêmes poids pour prévoir au pas natif et après agrégation par blocs de quatre. La prévision grossière corrige de 25 % le niveau moyen de chaque bloc. Le contexte grossier peut couvrir jusqu'à 8192 pas natifs. Le calcul officiel complet a été lancé sur la seed 1 avec la symétrisation activée.
+
+Le pilote de post-entraînement phase_jump part de N3-long seed 1. Il introduit un changement de phase dans la moitié des composantes calendar_seasonal. Le témoin garde le générateur d'origine. Même seed de flux, budget de 3072 épisodes par bras, batch 12, LR 4e-5, 256 pas. La validation de sélection reste synthétique.

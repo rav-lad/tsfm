@@ -9,24 +9,23 @@ import pytest
 import torch
 
 from tsfm.data import SyntheticEpisodeSource, collate_episodes, load_config
-from tsfm.models import MODEL_PRESETS, V1_QUANTILES, JepaForecaster, build_model
+from tsfm.models import MODEL_PRESETS, QUANTILES, JepaForecaster, build_model, config_from_dict
 from tsfm.models.jepa import NORMALIZATIONS, last_observed
 from tsfm.training import split_batch, to_torch
-from tsfm.training.trainer import make_optimizer
 
 CONFIGS = Path(__file__).parents[2] / "configs"
-Q = len(V1_QUANTILES)
+Q = len(QUANTILES)
 
 
 @pytest.fixture(scope="module")
 def model():
     torch.manual_seed(0)
-    return build_model(MODEL_PRESETS["jepa_e1"]).eval()
+    return build_model(MODEL_PRESETS["jepa_e0_n3"]).eval()
 
 
 @pytest.fixture(scope="module")
 def source():
-    return SyntheticEpisodeSource(load_config(CONFIGS / "train_v2.yaml"), split="debug")
+    return SyntheticEpisodeSource(load_config(CONFIGS / "train_v6.yaml"), split="debug")
 
 
 def _batch(episodes):
@@ -41,9 +40,14 @@ def _run(model, batch, **kw):
 
 def test_parameter_count(model):
     assert isinstance(model, JepaForecaster)
-    assert 4.0e6 < model.num_parameters() < 5.0e6  # target encoder excluded
-    assert not any(p.requires_grad for p in model.target_encoder.parameters())
-    assert build_model(MODEL_PRESETS["jepa_e0"]).num_parameters() < model.num_parameters()
+    assert 4.0e6 < model.num_parameters() < 5.0e6  # 4.25M
+
+
+def test_legacy_checkpoint_configs_load():
+    d = dataclasses.asdict(MODEL_PRESETS["jepa_e0_n3"])
+    assert config_from_dict({**d, "arch": "jepa", "use_jepa": False}) == MODEL_PRESETS["jepa_e0_n3"]
+    with pytest.raises(ValueError, match="removed model"):
+        config_from_dict({**d, "arch": "jepa", "use_jepa": True})
 
 
 @pytest.mark.parametrize("horizon", [1, 100, 1024, 1500])
@@ -80,45 +84,12 @@ def test_future_does_not_change_quantiles(model, source):
     assert torch.equal(_run(model, noisy)["quantiles"], ref)
 
 
-def test_jepa_loss_backward_and_ema(source):
-    torch.manual_seed(0)
-    m = build_model(MODEL_PRESETS["jepa_tiny"]).train()
-    inputs, labels = split_batch(_batch([source.episode(i) for i in range(6)]))
-    out = m(**inputs)
-    assert out["pred_latents"].shape[1] == out["quantiles"].shape[2] // m.cfg.patch_size
-    loss, stats = m.jepa_loss(out, inputs, labels)
-    assert torch.isfinite(loss) and loss > 0 and stats["jepa_target_std"] > 0
-    loss.backward()
-    assert all(p.grad is None for p in m.target_encoder.parameters())
-    assert m.encoder.embed.fc1.weight.grad is not None  # through the predictor into the context encoder
-
-    opt = make_optimizer(m, 1e-2, 0.0)
-    assert not {id(p) for g in opt.param_groups for p in g["params"]} & {id(p) for p in m.target_encoder.parameters()}
-    opt.step()
-    before = m.target_encoder.embed.fc1.weight.clone()
-    m.ema_update(0.5)
-    torch.testing.assert_close(m.target_encoder.embed.fc1.weight, 0.5 * (before + m.encoder.embed.fc1.weight))
-
-
-def test_jepa_loss_ignores_history_labels_leak(source):
-    """The target encoder changes the loss only through the future: a different
-    future gives a different JEPA loss, the forecast itself is unchanged."""
-    torch.manual_seed(0)
-    m = build_model(MODEL_PRESETS["jepa_tiny"]).train()
-    inputs, labels = split_batch(_batch([source.episode(i) for i in range(4)]))
-    out = m(**inputs)
-    l1, _ = m.jepa_loss(out, inputs, labels)
-    shifted = dict(labels, target_future=labels["target_future"] + 3.0)
-    l2, _ = m.jepa_loss(out, inputs, shifted)
-    assert not torch.isclose(l1, l2)
-
-
 NORM_PRESETS = ["jepa_e0_n1", "jepa_e0_n2", "jepa_e0_n3", "jepa_e0_n4"]
 
 
 def _tiny(norm):
     torch.manual_seed(0)
-    cfg = dataclasses.replace(MODEL_PRESETS["jepa_tiny"], use_jepa=False, normalization=norm)
+    cfg = dataclasses.replace(MODEL_PRESETS["jepa_tiny"], normalization=norm)
     return build_model(cfg)
 
 
@@ -187,7 +158,7 @@ def test_arch_presets_differ_from_n3_by_one_change(preset):
 
 def _tiny_like(preset):
     torch.manual_seed(0)
-    return dataclasses.replace(MODEL_PRESETS["jepa_tiny"], use_jepa=False, normalization="mean_std_asinh",
+    return dataclasses.replace(MODEL_PRESETS["jepa_tiny"], normalization="mean_std_asinh",
                                **{k: getattr(MODEL_PRESETS[preset], k) for k in ARCH_FIELDS})
 
 

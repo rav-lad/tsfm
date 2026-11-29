@@ -3,9 +3,9 @@
     # once: download the benchmark (1.6 GB) to data/gift_eval
     uv run python scripts/eval_gift.py --download
     uv run python scripts/eval_gift.py --model seasonal_naive         # protocol check vs official scores
-    uv run python scripts/eval_gift.py --model runs/v0/best.pt        # our model
-    uv run python scripts/eval_gift.py --model runs/v0/best.pt --datasets m4 ett1 --terms short   # quick subset
-    uv run python scripts/eval_gift.py --model runs/v0/best.pt --no-symmetric   # single pass, no x / -x averaging
+    uv run python scripts/eval_gift.py --model runs/approach1/jepa_e0_n3_long/best.pt --max-context 2048         --full-horizon --out-dir reports/gift_eval/approach1            # best model, reported setting
+    uv run python scripts/eval_gift.py --model <ckpt> --datasets m4 ett1 --terms short   # quick subset
+    uv run python scripts/eval_gift.py --model <ckpt> --no-symmetric   # single pass, no x / -x averaging
 
 Writes reports/gift_eval/<name>.csv (one row per config) and <name>.md
 (leaderboard-style aggregate: geometric mean of MASE / Seasonal-Naive MASE,
@@ -13,9 +13,8 @@ next to the official scores of reference models on the same configs).
 
 Checkpoints are scored with symmetric averaging (forecast x and -x, average the
 reflected forecast; report name suffixed ``_sym``) unless ``--no-symmetric``.
-
-The model is point-forecast only: its WQL ("CRPS" column) treats the point as
-every quantile, which equals ND and is pessimistic. Compare models on MASE.
+The WQL column is the 9-quantile CRPS of the official leaderboard; rel. WQL is
+computed by ``scripts/analyze_gift.py --summary``.
 """
 
 from __future__ import annotations

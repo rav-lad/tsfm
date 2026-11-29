@@ -1,10 +1,22 @@
-# Training distribution v6: train_v5 with regime_sde and autoregressive back to their
-# train_v3 shares (0.20 / 0.13). train_v4 and train_v5 cut them to 0.17 / 0.11 and the
-# random-walk anchoring probe broke (1-step MAE / naive 1.13 -> 1.65-1.98 at L=128),
-# while train_v5 fixed 10S and improved medium / long horizons.
-extends: train_v5.yaml
+# Training distribution of the best model (jepa_e0_n3, then post-trained with train_long.yaml).
+# data_v1 priors, univariate only, with the changes that each improved GIFT-Eval along the way
+# (full history: reports/EXPERIMENTS.md §1.2; the intermediate train_v0 ... train_v5 configs
+# are in the git tag `pre-cleanup`):
+# - univariate: the model only forecasts TARGET channels, covariate-driven targets add noise (v0);
+# - short histories (32 / 64 points, min 16 observed): GIFT-Eval has contexts far below 128 (v1);
+# - long horizons up to 1024 and contexts up to 2048 (v2);
+# - calendar seasonality G8 (nested daily / weekly / yearly cycles, 10S trapezoid windows) at
+#   20 %, taken from the free-floating-period families; P/L holdout band no longer excluded (v3, v5);
+# - regime_sde / autoregressive kept at 0.20 / 0.13: cutting them broke level anchoring (v6).
+extends: data_v1.yaml
 overrides:
   stage: model_v6_calendar_anchoring
+  sequence:
+    context_lengths: {32: 0.06, 64: 0.08, 128: 0.10, 256: 0.14, 512: 0.20, 1024: 0.22, 2048: 0.20}
+    horizons: {24: 0.10, 48: 0.12, 96: 0.18, 192: 0.18, 336: 0.14, 720: 0.16, 1024: 0.12}
+    min_history_observed: 16   # lets 32-point histories carry missingness too
+  multivariate: {enabled: false}
+  prior: null
   generator_mix:
     trend_seasonal: 0.10
     complex_periodic: 0.10

@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 from tsfm.data import SyntheticEpisodeSource, load_config
+from tsfm.data.config import deep_merge
 from tsfm.data.dataset import _dist, _draw
 
 CONFIGS = Path(__file__).parents[2] / "configs"
@@ -34,8 +35,14 @@ def test_fixed_lengths_keep_the_random_stream():
     assert [_draw(a, keys, p) for _ in range(50)] == [int(b.choice([24, 96], p=p)) for _ in range(50)]
 
 
-def test_train_h1_episodes_follow_the_short_horizon_distribution():
-    src = SyntheticEpisodeSource(load_config(CONFIGS / "train_h1.yaml"), split="debug")
+# the short-horizon distribution of experiment H1 (roadmap §8.1): 55 % of horizons <= 64
+H1_HORIZONS = {"1-16": 0.15, "17-32": 0.20, "33-64": 0.20, "65-128": 0.15, "129-256": 0.10,
+               "257-512": 0.08, "513-1024": 0.12}
+
+
+def test_horizon_ranges_follow_their_distribution():
+    cfg = deep_merge(load_config(CONFIGS / "train_v6.yaml"), {"sequence": {"horizons": H1_HORIZONS}})
+    src = SyntheticEpisodeSource(cfg, split="debug")
     H = np.array([src.episode(i).prediction_length for i in range(400)])
     assert H.min() >= 1 and H.max() <= 1024
     assert 0.45 < (H <= 64).mean() < 0.65  # 55 % nominal

@@ -4,13 +4,13 @@ Each context goes through the training pipeline: last ``max_context`` points,
 ``Episode`` with NaN = not observed, ``collate_episodes`` (median/MAD on the
 visible history, left padding to whole patches), model forward with
 ``horizon = prediction_length`` (rollout beyond ``max_horizon``), denormalize.
-A quantile model (V1) returns ``(median, quantiles)``; its levels must be the
-GIFT-Eval ones (``V1_QUANTILES``), so no interpolation is involved.
+The predictor returns ``(median, quantiles)``; the model's levels must be the
+GIFT-Eval ones (``tsfm.models.QUANTILES``), so no interpolation is involved.
 
 ``symmetric=True`` (Timestral / TempoPFN symmetric averaging) also forecasts the
 negated series in the same batch and averages the reflected forecast with the
 original one: ``q_tau = (q_tau(x) - q_{1-tau}(-x)) / 2``. Levels are symmetric
-around 0.5, so the median stays the middle quantile. On ``v1_gpu_8h`` it moves
+around 0.5, so the median stays the middle quantile. On the V1 model it moved
 GIFT-Eval rel. MASE from 0.966 to 0.927 (WQL 0.660 -> 0.651).
 
 ``context_ensemble=(256, 1024, 2048)`` forecasts with each context length (last
@@ -18,7 +18,7 @@ GIFT-Eval rel. MASE from 0.966 to 0.927 (WQL 0.660 -> 0.651).
 ``max_context``.
 
 ``full_horizon=True`` always asks the model for at least ``max_horizon`` steps and
-keeps the first ``prediction_length``. The JEPA / V2 predictors attend jointly over
+keeps the first ``prediction_length``. The forecaster attends jointly over
 history and ceil(horizon / patch) future queries, and in training the batch's
 longest horizon (1024 in ~all batches) sets the number of queries: asking for 48
 steps puts the model off its training regime (``scripts/probe_horizon.py``).

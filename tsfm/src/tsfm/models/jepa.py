@@ -1,4 +1,4 @@
-"""Model JEPA (E0 / E1): context encoder + latent predictor + anchored quantile head.
+"""Patch forecaster E0: context encoder + latent predictor + anchored quantile head.
 
     TARGET channels, history only            [N, L]
     -> patches of 16 (values ++ mask)        [N, P, 32]
@@ -10,13 +10,10 @@ Quantile head: the median is the last observed history value plus a learned
 offset (explicit level anchoring: a random walk only needs offset 0), the other
 levels are the median -/+ cumulative softplus widths, so quantiles never cross.
 
-JEPA (``use_jepa``, E1): a target encoder, an EMA copy of the embedding +
-encoder (no gradient), reads the whole series, history ++ true future (both in
-the history-normalized space). Its outputs at the future patch positions,
-layer-normalized, are the targets of ``jepa_proj(z_hat)`` (smooth L1). Only
-``jepa_loss`` sees the labels: ``forward`` keeps the no-leak rule. The target
-encoder is excluded from ``num_parameters`` and is not used at inference.
-E0 is the same model without the target encoder (forecast loss only).
+The names (``JepaConfig``, presets ``jepa_e0*``) come from the JEPA experiment: E1
+added an EMA target encoder and a latent-prediction loss on top of this forecaster,
+and was worse than E0, the same model trained with the forecast loss only
+(reports/EXPERIMENTS.md). Only E0 is kept; E1 is in the git tag ``pre-cleanup``.
 
 Normalization (``normalization``, roadmap phase 1): the batch arrives median/MAD
 normalized (``collate_episodes``); the model may re-normalize each series from its
@@ -27,7 +24,8 @@ normalization of the raw series, so no data-side change is needed.
 - ``median_mad``: identity (m = 0, s = 1), the original model;
 - ``mean_std``: m, s = mean / std of the observed history (N2);
 - ``last_diff``: m = last observed value, s = mean |first difference| (N4);
-- ``*_asinh``: T = asinh after the affine step (N1 = ``median_mad_asinh``, N3 = ``mean_std_asinh``).
+- ``*_asinh``: T = asinh after the affine step (N1 = ``median_mad_asinh``, N3 = ``mean_std_asinh``,
+  the best one).
 
 When it is not the identity, ``forward`` also returns the first-pass quantiles in
 the model space (``quantiles_model``) with ``space_loc`` / ``space_scale``, and the
@@ -37,21 +35,17 @@ monotone, so a quantile in u is the image of the same quantile in z.
 
 from __future__ import annotations
 
-import copy
 from dataclasses import dataclass
 
 import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
 
-from tsfm.data import Role
-
-from .patch_v0 import V1_QUANTILES, Block, ResidualMLP, SeriesForecaster, check_quantiles, forecast_origin
+from .layers import QUANTILES, Block, ResidualMLP, SeriesForecaster, check_quantiles
 
 
 @dataclass
 class JepaConfig:
-    arch: str = "jepa"
     patch_size: int = 16
     d_model: int = 192
     n_layers: int = 6  # context encoder
@@ -62,9 +56,8 @@ class JepaConfig:
     head_hidden: int = 384
     max_horizon: int = 1024
     rope_base: float = 10_000.0
-    quantiles: tuple[float, ...] = V1_QUANTILES
+    quantiles: tuple[float, ...] = QUANTILES
     anchor_last: bool = True  # median = last observed value + offset
-    use_jepa: bool = True  # E1; False = E0 (same forecaster, no target encoder)
     normalization: str = "median_mad"  # see module docstring
     gated_attn: bool = False  # sigmoid gate on every attention output (roadmap §11.3)
     causal_encoder: bool = False  # history patches attend to themselves and earlier ones only (§9.1)
@@ -159,8 +152,6 @@ class JepaForecaster(SeriesForecaster):
         if cfg.max_horizon % cfg.patch_size:
             raise ValueError("max_horizon must be a multiple of patch_size")
         q = check_quantiles(cfg.quantiles)
-        if not q:
-            raise ValueError("the JEPA forecaster is a quantile model")
         self.quantile_levels = q
         self.n_outputs = len(q)
         self.median_index = q.index(0.5)
@@ -188,13 +179,9 @@ class JepaForecaster(SeriesForecaster):
             nn.init.zeros_(self.anchor_logits.weight)
             with torch.no_grad():
                 self.anchor_logits.bias.copy_(torch.tensor([4.0, 0.0, 0.0]))
-        if cfg.use_jepa:
-            self.jepa_proj = nn.Linear(cfg.d_model, cfg.d_model)
-            self.target_encoder = copy.deepcopy(self.encoder).requires_grad_(False)
-        self._pred_latents: Tensor | None = None
 
     def num_parameters(self) -> int:
-        return sum(p.numel() for n, p in self.named_parameters() if not n.startswith("target_encoder."))
+        return sum(p.numel() for p in self.parameters())
 
     # ------------------------------------------------------------------ forecast
     def _history_tokens(self, x: Tensor, observed: Tensor, real: Tensor) -> tuple[Tensor, Tensor]:
@@ -205,8 +192,7 @@ class JepaForecaster(SeriesForecaster):
 
     def forecast_series(self, x: Tensor, observed: Tensor, real: Tensor, horizon: int | None = None) -> Tensor:
         """One pass: [N, T] history -> [N, K * patch_size, Q], K = ceil(horizon / patch_size)
-        (at most max_horizon / patch_size). In training mode the predicted latents
-        [N, K, d] are kept for ``jepa_loss``."""
+        (at most max_horizon / patch_size)."""
         p = self.cfg.patch_size
         loc = scale = None
         if self.renormalizes:
@@ -227,8 +213,6 @@ class JepaForecaster(SeriesForecaster):
         for block in self.predictor:
             z = block(z, positions, mask)
         z_hat = self.pred_norm(z[:, P:])
-        if self.training and self._pred_latents is None:  # first pass only (rollout passes are not supervised)
-            self._pred_latents = z_hat
 
         raw = self.head(z_hat).view(N, K * p, self.n_outputs)
         m = self.median_index
@@ -255,12 +239,9 @@ class JepaForecaster(SeriesForecaster):
         return torch.asinh(u) if self.norm_asinh else u
 
     def forward(self, *args, **kwargs) -> dict[str, Tensor]:
-        self._pred_latents = None
         self._model_space = None
         self._dense = None
         out = super().forward(*args, **kwargs)
-        if self._pred_latents is not None:
-            out["pred_latents"] = self._pred_latents  # [N_target_series, K, d] (first pass)
         if self._dense is not None:
             out["dense_loss"] = self.dense_loss(*self._dense)
             self._dense = None
@@ -288,56 +269,3 @@ class JepaForecaster(SeriesForecaster):
         per_series = ((pred - target).abs() * w).sum((1, 2)) / n.clamp_min(1.0)
         has = (n > 0).float()
         return (per_series * has).sum() / has.sum().clamp_min(1.0)
-
-    # ------------------------------------------------------------------ JEPA
-    def jepa_loss(self, out: dict[str, Tensor], inputs: dict[str, Tensor], labels: dict[str, Tensor]
-                  ) -> tuple[Tensor, dict[str, Tensor]]:
-        """Smooth L1 between ``jepa_proj(z_hat)`` and the layer-normalized target
-        encoder outputs at the future patches, mean over each series' real future
-        patches, then over series. Returns (loss, stats)."""
-        if not self.cfg.use_jepa:
-            raise RuntimeError("model built without a target encoder (use_jepa=False)")
-        z_hat = out["pred_latents"]
-        p, (N, K, d) = self.cfg.patch_size, z_hat.shape
-        origin = forecast_origin(inputs["padding_mask"], inputs["lengths"])
-        targets = inputs["channel_roles"] == Role.TARGET
-        x = inputs["input_values"][..., :origin][targets]
-        observed = inputs["input_mask"][..., :origin][targets]
-        real = inputs["padding_mask"][..., :origin][targets]
-        hist_tokens, hist_mask = self._history_tokens(x, observed, real)
-        P = hist_mask.shape[1]
-
-        y, y_obs = labels["target_future"][targets], labels["loss_mask"][targets]
-        H = y.shape[1]
-        horizon = inputs["lengths"][:, 1][:, None].expand_as(targets)[targets]
-        y_real = torch.arange(H, device=y.device)[None, :] < horizon[:, None]
-        pad = (-H) % p
-        if pad:
-            y, y_obs, y_real = (F.pad(t, (0, pad)) for t in (y, y_obs, y_real))
-        fut_tokens, fut_mask = patch_tokens(y, y_obs, y_real, p)
-        fut_tokens, fut_mask = fut_tokens[:, :K], fut_mask[:, :K]
-        valid = fut_mask & y_obs.view(N, -1, p)[:, :K].any(-1)
-
-        with torch.no_grad():
-            positions = torch.arange(P + K, device=y.device) - (P - 1)
-            h_t = self.target_encoder(torch.cat([hist_tokens, fut_tokens], 1), positions,
-                                      torch.cat([hist_mask, fut_mask], 1))
-            z_t = F.layer_norm(h_t[:, P:].float(), (d,))
-        err = F.smooth_l1_loss(self.jepa_proj(z_hat.float()), z_t, reduction="none").mean(-1)  # [N, K]
-        w = valid.to(err.dtype)
-        per_series = (err * w).sum(-1) / w.sum(-1).clamp_min(1.0)
-        has = valid.any(-1).to(err.dtype)
-        loss = (per_series * has).sum() / has.sum().clamp_min(1.0)
-        with torch.no_grad():  # collapse watch: mean over dims of the batch std of the (normalized) targets
-            n = w.sum().clamp_min(2.0)
-            mean = (z_t * w[..., None]).sum((0, 1)) / n
-            var = (((z_t - mean) ** 2) * w[..., None]).sum((0, 1)) / (n - 1)
-            std = var.sqrt().mean()
-        return loss, {"jepa_target_std": std}
-
-    @torch.no_grad()
-    def ema_update(self, momentum: float) -> None:
-        if not self.cfg.use_jepa:
-            return
-        for t, s in zip(self.target_encoder.parameters(), self.encoder.parameters()):
-            t.lerp_(s, 1.0 - momentum)

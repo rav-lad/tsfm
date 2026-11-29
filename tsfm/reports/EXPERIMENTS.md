@@ -1,8 +1,17 @@
 # TSFM — journal de toutes les expériences
 
-État au 2026-11-26. Toutes les expériences suivent l'approche 1 : données synthétiques générées
-à la volée, aucune donnée réelle à l'entraînement. Les runs sont dans `runs/approach1/` et les
-rapports dans `reports/gift_eval/approach1/`.
+État au 2026-11-29. Toutes les expériences suivent l'approche 1 : données synthétiques générées
+à la volée, aucune donnée réelle à l'entraînement. Les runs sont dans `runs/approach1/` (non
+versionnés) et les rapports dans `reports/gift_eval/approach1/` et `reports/suites/` (versionnés).
+
+> **Nettoyage du dépôt (2026-11-29).** Le code ne garde que le modèle E0 et ses variantes
+> encore en test. Le code des expériences rejetées a été retiré : modèles V0 / V1 / V2, JEPA E1,
+> générateurs G10 à G13, augmentations TiRex, pondérations de perte, AMP, configs
+> `train_v0` … `train_v5`, `train_v7`, `train_v1_aug`, `train_h1`, `train_g9` … `train_g13`,
+> et les scripts de lancement de `approaches/`. Ce journal y renvoie encore : tout ce code est
+> dans le tag git **`pre-cleanup`** (`git checkout pre-cleanup`). `configs/train_v6.yaml` hérite
+> maintenant directement de `data_v1.yaml`, avec une config effective identique. Le lanceur
+> `run_jepa.sh` est devenu `scripts/run_experiment.sh`.
 
 **Métrique principale :** GIFT-Eval, rel. MASE = moyenne géométrique sur les 97 configs de
 MASE / MASE de Seasonal Naive (plus bas = meilleur, < 1 bat Seasonal Naive). On donne aussi
@@ -43,13 +52,15 @@ aux contextes 128 / 512 / 1024.
 | jepa_e0_v6 `_fh` (3 seeds) | E0, inférence full-horizon | 4.25M | train_v6 | 4M | 0.855 ± 0.014 | 0.822 | 0.885 | 0.918 | 0.598 | 1.02 / 1.01 / 1.04 |
 | jepa_e0_n1 `_fh` (2 seeds) | E0 + MAD/asinh | 4.25M | train_v6 | 4M | 0.820 | 0.782 | 0.860 | 0.885 | 0.565 | 1.02 / 1.02 / 1.04 |
 | jepa_e0_n2 `_fh` (2 seeds) | E0 + mean/std | 4.25M | train_v6 | 4M | 0.819 | 0.789 | 0.838 | 0.883 | 0.574 | 1.02 / 1.03 / 1.05 |
-| **jepa_e0_n3 `_fh` (2 seeds)** | **E0 + mean/std + asinh** | **4.25M** | **train_v6** | **4M** | **0.796** | **0.768** | **0.815** | **0.854** | **0.556** | 1.03 / 1.03 / 1.05 |
+| jepa_e0_n3 `_fh` (2 seeds) | E0 + mean/std + asinh | 4.25M | train_v6 | 4M | 0.796 | 0.768 | 0.815 | 0.854 | 0.556 | 1.03 / 1.03 / 1.05 |
 | jepa_e0_n4 `_fh` | E0 + dernière valeur/\|Δx\| | 4.25M | train_v6 | 4M | 0.936 | 0.899 | 0.978 | 0.995 | 0.640 | 1.03 / 1.02 / 1.03 |
+| **jepa_e0_n3_long `_fh` (2 seeds)** | **N3 + post-entraînement long** | **4.25M** | **train_v6 → train_long** | **4M + 1M** | **0.790** | **0.765** | **0.807** | **0.842** | **0.552** | — |
 
 v0 et v1 sont en non-sym. Pour v1_long et v1_gpu_8h, la colonne « all » donne les deux, et les
 colonnes short/med/long sont en sym. À partir des ablations, tous les scores sont en sym.
-Le meilleur résultat actuel est **jepa_e0_n3 (mean/std + asinh) : 0.796 sur 2 seeds**, sous l'objectif < 0.800 (voir Phase 1). Ancienne référence : v6 à 0.855 ± 0.014 sur 3 seeds (voir
-Phase 0).
+Le meilleur résultat actuel est **jepa_e0_n3_long : 0.790 sur 2 seeds** (0.792 / 0.787, contexte
+2048), soit N3 (mean/std + asinh, 0.796) post-entraîné 1M épisodes sur des contextes jusqu'à 8192
+(voir Phase 5). Références précédentes : N3 à 0.796, v6 à 0.855 ± 0.014 sur 3 seeds (Phase 0).
 
 ---
 
@@ -133,7 +144,7 @@ Le checkpoint `best.pt` est choisi sur la MASE de val_id.
 
 ## 2. Architectures
 
-### 2.1 V0 / V1 — Patch Transformer encoder-only (`src/tsfm/models/patch_v0.py`)
+### 2.1 V0 / V1 — Patch Transformer encoder-only (`src/tsfm/models/patch_v0.py`, retiré, tag `pre-cleanup`)
 
 ```
 canaux TARGET, historique seul          [N, L]
@@ -296,7 +307,7 @@ suivants sont en `--no-amp`.
 - 10S passe de 1.665 à 1.176.
 - Mais RW 1.98 : l'ancrage est cassé et short se dégrade.
 
-### Ancrage via la part random-walk (`jepa_e0_v6`, train_v6) — **MEILLEUR**
+### Ancrage via la part random-walk (`jepa_e0_v6`, train_v6) — meilleur mix de données, base de toutes les phases suivantes
 - v5 avec regime_sde 0.20 et autoregressive 0.13.
 - **Résultat 0.865** (short 0.846 / med 0.874 / long 0.908), WQL 0.603, RW 1.19 / 1.07 / 1.08.
 - Hypothèse confirmée : l'ancrage est très sensible à la part de données de type random walk
@@ -336,7 +347,7 @@ suivants sont en `--no-amp`.
   - Les écarts entre runs (1.19 à 1.61) reflètent peut-être surtout la sensibilité de chaque
     modèle à K, plutôt que l'ancrage lui-même.
 - Les scores GIFT des runs précédents (tous sans `_fh`) restent comparables entre eux, mais
-  pas avec les nouveaux. `run_jepa.sh` utilise maintenant `--full-horizon` pour GIFT et pour
+  pas avec les nouveaux. `run_jepa.sh` (aujourd'hui `scripts/run_experiment.sh`) utilise maintenant `--full-horizon` pour GIFT et pour
   le probe.
 
 **Réévaluation `_fh` des checkpoints existants** (mêmes poids, aucun réentraînement) :
@@ -406,7 +417,7 @@ Conclusions révisées :
   σ ≈ 0.014 par run, l'erreur-type d'une différence entre deux moyennes de 2 seeds est
   d'environ 0.014 : il faut un écart d'au moins 0.03 pour conclure.
 
-### Phase 1 — normalisations N1 à N4 (implémentées, smoke-testées, pas encore entraînées)
+### Phase 1 — normalisations N1 à N4
 - Les normalisations sont faites **côté modèle** (`JepaConfig.normalization`, presets
   `jepa_e0_n1` à `jepa_e0_n4`). Le batch arrive normalisé en median/MAD, puis le modèle
   re-normalise chaque série à partir de son historique visible : `u = T((z − m) / s)`.
@@ -457,7 +468,7 @@ l'éval périodique corrigée) :
 - **Nouvelle référence : jepa_e0_n3 (0.796).** Les phases suivantes (données, échantillonnage
   des horizons, etc.) partent de ce preset.
 
-### Phase 2/3 — H1 (horizons courts) et G9 (SARIMA-2) : implémentés, smoke-testés, pas encore entraînés
+### Phase 2/3 — H1 (horizons courts) et G9 (SARIMA-2)
 Les deux expériences partent de la référence `jepa_e0_n3` et ne changent qu'une variable chacune.
 
 - **H1** (`configs/train_h1.yaml`, roadmap §8.1) : train_v6 avec des horizons tirés
@@ -633,11 +644,25 @@ suites ont L ≤ 2048.)
 - **L'agrégat v2 est bruité sur les modèles non post-entraînés.** Selon la seed, `long_context`
   va de 1.45 à 2.82 pour une même recette, et c'est lui qui fait bouger l'agrégat. Sur ces
   modèles, il faut lire l'agrégat sans `long_context`, ou avec plusieurs seeds.
-- Les quatre générateurs restent dans le code, désactivés par défaut.
+- Les quatre générateurs ont été retirés du code au nettoyage du 2026-11-29 (tag `pre-cleanup`).
 
 ---
 
-## Couverture de la roadmap (état au 2026-11-27)
+### En cours — 13 runs d'architecture sur N3 (Nebius, lancés le 2026-11-27, résultats pas encore rapatriés)
+- Recette N3 (train_v6, 4M épisodes) avec un seul changement par run, puis GIFT `_fh`, holdout_v2
+  et le probe RW. Référence : **N3 = 0.796 / 0.796** (pas les modèles post-entraînés à 0.790).
+- Presets (`src/tsfm/models/__init__.py`) : `jepa_e0_n3_p8`, `_p32` (§11.1), `_gate` (§11.3),
+  `_anchor` (§11.4), `_causal`, `_dense05` / `_dense10` / `_dense25` (§9.1), avec la seed 1 pour
+  p8, p32, gate, anchor et causal.
+- VMs `tsfm-arch-a` / `tsfm-arch-b` : elles s'éteignent seules à la fin de leur file. Pour
+  rapatrier : les démarrer, vérifier `~/tsfm/runs/queue.log`, puis copier avec rsync
+  `runs/approach1/jepa_e0_n3_{p8,p32,gate,anchor,causal,dense}*`, `reports/gift_eval/approach1/`
+  et `reports/suites/`. Supprimer ensuite les VMs.
+- **Règles fixées avant les résultats :** une variante n'est retenue que si les 2 seeds battent
+  N3. Le DHF (§9.2) ne sera codé que si `causal` seul ne coûte presque rien. Pour dense, seule
+  la meilleure pondération reçoit une seed 1.
+
+## Couverture de la roadmap (état au 2026-11-29)
 
 | § | expérience | statut | résultat |
 |---|---|---|---|
@@ -656,14 +681,14 @@ suites ont L ≤ 2048.)
 | 8.1 | échantillonnage d'horizons courts H1 | **fait** | rejeté (0.809) |
 | 8.2 | ratio contexte / horizon | **pas fait** | |
 | 8.3 | patches partiels | **pas fait** (audit) | |
-| 9 | supervision dense / DHF | **pas fait** | |
+| 9 | supervision dense / DHF | **en cours** (9.1 : causal, dense 0.05 / 0.10 / 0.25) | DHF selon le résultat de `causal` |
 | 10 | post-entraînement en contexte long | **fait** (jusqu'à 8192) | 0.790, retenu ; témoin sans gain |
-| 11.1 | patch size 8 / 32 | **pas fait** | |
+| 11.1 | patch size 8 / 32 | **en cours** | |
 | 11.2 | multi-résolution | **pas fait** | |
-| 11.3 | gated attention | **pas fait** | |
-| 11.4 | ancrage amélioré | **pas fait** | |
+| 11.3 | gated attention | **en cours** | |
+| 11.4 | ancrage amélioré | **en cours** (anchor_mix) | |
 | 11.5 | 19 ou 21 quantiles | **pas fait** | |
-| 13 | suite de validation synthétique élargie | **pas fait** | nécessaire, entre autres pour valider le contexte adaptatif |
+| 13 | suite de validation synthétique élargie | **fait** (holdout_v2, 12 suites) | a invalidé la règle de contexte adaptatif |
 | 14 | E0_Combined / E0_Final | **pas fait** | combinaison actuelle : N3 + post-entraînement long |
 
 ---

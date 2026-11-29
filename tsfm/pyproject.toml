@@ -1,7 +1,7 @@
 [project]
 name = "tsfm"
 version = "0.1.0"
-description = "Add your description here"
+description = "Small time-series foundation model trained on synthetic data only, evaluated zero-shot on GIFT-Eval"
 readme = "README.md"
 authors = [
     { email = "arno.vfn@gmail.com" }

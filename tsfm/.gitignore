@@ -13,3 +13,4 @@ wheels/
 /reports/data/
 /data/
 /runs/
+.pytest_cache/

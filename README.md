@@ -68,8 +68,8 @@ On top of the generators: contexts from 32 to 2048 points (up to 8192 for post-t
 from 24 to 1024, random missing values, and support-aware augmentations. Validation uses frozen
 suites with sha256 manifests: in-distribution, out-of-distribution, and 12 capability suites
 (random walk, multi-seasonal, regime shift, long context, an unseen SARIMA simulator...).
-Development decisions are made on these suites rather than on GIFT-Eval. The full
-specification is in [`docs/data_reference.md`](docs/data_reference.md).
+Development decisions are made on these suites rather than on GIFT-Eval. See the
+[data guide](docs/data.md) and the full specification in [`docs/data_reference.md`](docs/data_reference.md).
 
 ### 2. Model (preset `jepa_e0_n3`, 4.25M parameters)
 
@@ -109,8 +109,9 @@ the JEPA latent loss. Adding that loss (E1) made GIFT-Eval worse, so it was drop
 
 ```
 docs/
+  data.md                  guide to the synthetic data: episodes, generators, masks, suites, configs
+  data_reference.md        full specification of the data pipeline (French)
   roadmap.md               research plan towards < 0.800 (now reached) and the next phases
-  data_reference.md        specification of the synthetic data pipeline
 tsfm/                      Python package (uv project), see tsfm/README.md
   src/tsfm/data/           episode contract, generators G1-G9, masks, augmentations, frozen suites
   src/tsfm/models/         the forecaster (jepa.py) and its building blocks (layers.py)
@@ -150,3 +151,8 @@ N3, with 2 seeds each: patch size 8 / 32, gated attention, mixed anchors, causal
 next-patch supervision. Next up: dense forecasting heads (DHF), more quantile levels, and a final
 model that combines the validated changes. The remaining gap to Timestral-5M (0.705) comes mostly
 from short horizons and high frequencies (10S, 5T, 10T, 15T, H).
+
+## License
+
+[MIT](LICENSE). The GIFT-Eval reference files in `tsfm/benchmarks/gift_eval/reference/` are
+Apache-2.0, Copyright (c) 2024 Salesforce, Inc. (see the `NOTICE` file there).

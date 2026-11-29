@@ -51,3 +51,6 @@ Décision : écarter cette règle de sélection globale. Le signal sur horizon c
 Le modèle multi-résolution utilise les mêmes poids pour prévoir au pas natif et après agrégation par blocs de quatre. La prévision grossière corrige de 25 % le niveau moyen de chaque bloc. Le contexte grossier peut couvrir jusqu'à 8192 pas natifs. Le calcul officiel complet a été lancé sur la seed 1 avec la symétrisation activée.
 
 Le pilote de post-entraînement phase_jump part de N3-long seed 1. Il introduit un changement de phase dans la moitié des composantes calendar_seasonal. Le témoin garde le générateur d'origine. Même seed de flux, budget de 3072 épisodes par bras, batch 12, LR 4e-5, 256 pas. La validation de sélection reste synthétique.
+
+Sur 2304 nouvelles fenêtres synthétiques (192 par suite, namespace val_ood/phase_eval_), les rapports de médianes candidat / N3-long sont 0,99120 (ruptures) et 0,99150 (témoin). Les rapports des moyennes sont 1,00142 et 1,00129. La différence entre les deux entraînements est trop petite et de sens opposé selon la statistique. Aucune amélioration attribuée aux ruptures de phase, aucun passage en production.
+La cible Timestral-5M recalculée sur ses 97 lignes est 0,704905349. Le contrôle de couverture et la comparaison en pleine précision sont dans scripts/gift_verdict.py.

@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 import pyarrow as pa
 import pytest
+import torch
 
 from tsfm.benchmarks.gift_eval import (
     QUANTILES,
@@ -26,9 +27,16 @@ from tsfm.benchmarks.gift_eval import (
     seasonal_naive,
 )
 from tsfm.benchmarks.predictor import model_predictor
-from tsfm.models import V1_QUANTILES, PatchTransformerV0, PatchV0Config
+from tsfm.models import JepaConfig, JepaForecaster
 
 GIFT_ROOT = Path(__file__).parents[2] / "data" / "gift_eval"
+
+
+def _tiny(**kw) -> JepaForecaster:
+    torch.manual_seed(0)
+    return JepaForecaster(JepaConfig(d_model=32, n_layers=1, n_pred_layers=1, n_heads=2, ffn_hidden=64,
+                                     embed_hidden=64, head_hidden=64, max_horizon=128, **kw))
+
 
 
 @pytest.mark.parametrize("freq,expected", [
@@ -83,11 +91,11 @@ def test_mase_masks_constant_contexts_and_missing_labels(tmp_path):
 
 
 def test_model_predictor_shapes_and_scale():
-    pred = model_predictor(PatchTransformerV0(PatchV0Config(n_layers=1)), batch_size=3)
+    pred = model_predictor(_tiny(), batch_size=3)
     rng = np.random.default_rng(0)
     contexts = [rng.normal(1e4, 10, n).astype(np.float32) for n in (20, 300, 2000, 50)]
     contexts[1][10:40] = np.nan
-    out = pred(contexts, 250, 1)  # > max_horizon: rollout
+    out, _ = pred(contexts, 250, 1)  # > max_horizon: rollout
     assert out.shape == (4, 250) and np.isfinite(out).all()
     assert np.abs(out - 1e4).max() < 1e3  # denormalized back to the series scale
 
@@ -116,7 +124,7 @@ def test_wql_with_quantiles(tmp_path):
 
 
 def test_quantile_model_predictor_returns_median_and_quantiles():
-    pred = model_predictor(PatchTransformerV0(PatchV0Config(n_layers=1, quantiles=V1_QUANTILES)), batch_size=2)
+    pred = model_predictor(_tiny(), batch_size=2)
     contexts = [np.random.default_rng(i).normal(100, 5, 300).astype(np.float32) for i in range(3)]
     median, q = pred(contexts, 50, 1)
     assert median.shape == (3, 50) and q.shape == (3, 50, 9)
@@ -125,7 +133,7 @@ def test_quantile_model_predictor_returns_median_and_quantiles():
 
 
 def test_symmetric_averaging_is_odd_and_matches_two_passes():
-    model = PatchTransformerV0(PatchV0Config(n_layers=1, quantiles=V1_QUANTILES))
+    model = _tiny()
     contexts = [np.random.default_rng(i).normal(100, 5, n).astype(np.float32) for i, n in enumerate((40, 300, 90))]
     sym = model_predictor(model, batch_size=2)
     single = model_predictor(model, batch_size=2, symmetric=False)
@@ -140,6 +148,31 @@ def test_symmetric_averaging_is_odd_and_matches_two_passes():
     np.testing.assert_allclose(m, q[..., 4], rtol=1e-6)
 
 
+def test_context_ensemble_averages_single_context_forecasts():
+    model = _tiny()
+    contexts = [np.random.default_rng(i).normal(100, 5, n).astype(np.float32) for i, n in enumerate((40, 300, 90))]
+    ens = model_predictor(model, batch_size=2, context_ensemble=(64, 256))
+    m, q = ens(contexts, 30, 1)
+    runs = [model_predictor(model, batch_size=2, max_context=n)(contexts, 30, 1) for n in (64, 256)]
+    np.testing.assert_allclose(m, 0.5 * (runs[0][0] + runs[1][0]), rtol=1e-5, atol=1e-3)
+    np.testing.assert_allclose(q, 0.5 * (runs[0][1] + runs[1][1]), rtol=1e-5, atol=1e-3)
+    np.testing.assert_allclose(m, q[..., 4], rtol=1e-6)
+
+
+def test_full_horizon_keeps_the_head_of_a_max_horizon_forecast():
+    torch.manual_seed(0)
+    model = JepaForecaster(JepaConfig(d_model=32, n_layers=1, n_pred_layers=1, n_heads=2, ffn_hidden=64,
+                                      embed_hidden=64, head_hidden=64, max_horizon=128))
+    contexts = [np.random.default_rng(i).normal(100, 5, n).astype(np.float32) for i, n in enumerate((40, 300, 90))]
+    m, q = model_predictor(model, batch_size=2, symmetric=False, full_horizon=True)(contexts, 20, 1)
+    m_full, q_full = model_predictor(model, batch_size=2, symmetric=False)(contexts, 128, 1)
+    m_short, _ = model_predictor(model, batch_size=2, symmetric=False)(contexts, 20, 1)
+    assert m.shape == (3, 20) and q.shape == (3, 20, 9)
+    np.testing.assert_allclose(m, m_full[:, :20], rtol=1e-5, atol=1e-4)
+    np.testing.assert_allclose(q, q_full[:, :20], rtol=1e-5, atol=1e-4)
+    assert not np.allclose(m, m_short)  # the number of future queries changes the forecast
+
+
 def test_predictor_rejects_other_quantile_levels():
     with pytest.raises(ValueError, match="GIFT-Eval levels"):
-        model_predictor(PatchTransformerV0(PatchV0Config(n_layers=1, quantiles=(0.25, 0.5, 0.75))))
+        model_predictor(_tiny(quantiles=(0.25, 0.5, 0.75)))

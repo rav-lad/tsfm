@@ -1,0 +1,12 @@
+# Long-context post-training distribution (roadmap §10): train_v6 with contexts up to 8192.
+# A 2048-point context is about one week of 5-minute data (weekly period 2016), so 5T / 10T /
+# 15T configs never show two weekly cycles; 4096-8192 points do. Short contexts keep a large
+# share so the post-trained model does not forget them. Contexts are drawn uniformly inside
+# each range (starting hypothesis from the roadmap, not an established optimum). Each training
+# batch draws one bucket (same marginal distribution), so short contexts are not padded to 8192.
+extends: train_v6.yaml
+overrides:
+  stage: model_long_context
+  sequence:
+    context_lengths: {"32-512": 0.30, "513-2048": 0.40, "2049-4096": 0.20, "4097-8192": 0.10}
+    bucket_contexts_per_batch: true  # one bucket per batch: ~3x fewer padded history tokens

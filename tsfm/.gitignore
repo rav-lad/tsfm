@@ -9,9 +9,8 @@ wheels/
 # Virtual environments
 .venv
 
-# generated reports (regenerate with scripts/)
-/reports/
+# generated data and checkpoints; evaluation reports (reports/gift_eval, reports/suites) are tracked
+/reports/data/
 /data/
 /runs/
-.venv-rocm
 .pytest_cache/

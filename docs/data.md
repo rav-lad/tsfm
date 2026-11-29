@@ -41,9 +41,12 @@ episode                      <- cut at a random origin, assign roles, apply miss
 | G5 | `regime_sde` | Markov-switching Ornstein–Uhlenbeck, drift switches, stochastic volatility, jump diffusion, regime GBM |
 | G6 | `events_counts` | intermittent demand, count processes, spikes, bursts, level shifts, promotions |
 | G7 | `composite` | non-linear combinations of the above: additive, amplitude-modulated, heteroscedastic, time-warped, then saturations and clipping |
+| G8 | `calendar_seasonal` | nested daily / weekly / yearly cycles (5T, H, D, 10S) with non-sinusoidal profiles: solar, business hours, two peaks, pulses, flat-top trapezoids |
+| G9 | `sarima` | seasonal ARIMA with stochastic seasonality; not trained on, it is the unseen simulator of the `val2_external` suite |
 
-Default mixture in [`configs/data_v1.yaml`](../tsfm/configs/data_v1.yaml): G1 15 %, G2 10 %, G3 15 %,
-G4 15 %, G5 20 %, G6 10 %, G7 15 %. Time inside generators is expressed relative to the context
+Training mixture of the best model ([`configs/train_v6.yaml`](../tsfm/configs/train_v6.yaml)): G1 10 %,
+G2 10 %, G3 8 %, G4 13 %, G5 20 %, G6 9 %, G7 10 %, G8 20 %. The base priors in `data_v1.yaml` use
+G1 15 %, G2 10 %, G3 15 %, G4 15 %, G5 20 %, G6 10 %, G7 15 %. Time inside generators is expressed relative to the context
 length, so periods and length-scales are sampled in units of what the model will actually see.
 
 ## Multivariate relations
@@ -97,7 +100,7 @@ of the training config with its own seed namespace. `scripts/build_holdouts.py` 
 | `val_id`, `val_mv_id` | in distribution | nothing (new draws, univariate and multivariate) |
 | `val_ood_noise` | parameter shift | the `extreme_noise` regime |
 | `val_ood_period` | parameter shift | seasonal periods with P / L in [0.10, 0.14] |
-| `val_ood_horizon` | parameter shift | horizon 384 (training max 192) |
+| `val_ood_horizon` | parameter shift | horizon 384 (outside the support of the first data configs; `train_v6` covers it) |
 | `val_ood_kinds` | unseen mechanism | `chirp` waveform (G2), `bursts` (G6) |
 | `val_ood_relation` | unseen mechanism | cointegration (R7) |
 | `test_syn_*` | final | built only with `--include-test`, for final reporting |
@@ -112,10 +115,9 @@ are honest.
 | `data_v0.yaml` | univariate mix, no holdout exclusions (sanity and smoke runs) |
 | `data_v1.yaml` | full training distribution: holdout exclusions, multivariate, curriculum |
 | `holdout_v1.yaml` | frozen suites, as overlays of `data_v1.yaml` |
-| `train_v0.yaml` | `data_v1` without multivariate episodes (first V0 / V1 runs) |
-| `train_v1.yaml` | `train_v0` + short histories (32 and 64 steps), the current V1 recipe |
-| `train_v1_aug.yaml` | `train_v1` with TiRex-style augmentations (ablation) |
-| `train_v2.yaml` | `train_v1` + contexts up to 2048 and horizons up to 1024, for V2 |
+| `train_v6.yaml` | training distribution of the best model: univariate, contexts 32–2048, horizons 24–1024, G8 at 20 % |
+| `train_long.yaml` | long-context post-training: `train_v6` with contexts up to 8192, one context bucket per batch |
+| `holdout_v2.yaml` | 12 capability suites (random walk, seasonal, regime shift, long context, unseen SARIMA...) over `train_v6` |
 
 Configs can `extend` another file and override part of it.
 

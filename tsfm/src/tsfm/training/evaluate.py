@@ -58,6 +58,20 @@ def _baseline_scores(rows: list[dict[str, Any]]) -> dict[str, np.ndarray]:
     return scores
 
 
+
+
+def truncate_context(batch: dict[str, np.ndarray], max_context: int) -> dict[str, np.ndarray]:
+    """Keep the last ``max_context`` history steps of a collated batch (aligned on the origin)."""
+    origin = batch["input_values"].shape[-1] - batch["target_future"].shape[-1]
+    start = origin - int(max_context)
+    if start <= 0:
+        return batch
+    out = dict(batch)
+    for k in ("input_values", "input_mask", "padding_mask"):
+        out[k] = batch[k][..., start:]
+    out["lengths"] = batch["lengths"].copy()
+    out["lengths"][:, 0] = np.minimum(out["lengths"][:, 0], int(max_context))
+    return out
 @torch.no_grad()
 def evaluate_suite(
     model: nn.Module,
@@ -66,11 +80,17 @@ def evaluate_suite(
     batch_size: int = 64,
     max_batches: int | None = None,
     cache: dict[str, Any] | None = None,
+    full_horizon: bool = True,
+    max_context: int | None = None,
 ) -> dict[str, Any]:
     """Median MASE of the model and of the baselines on one frozen suite.
 
     ``cache`` (any dict, reused across calls) keeps the suite and its baseline
     scores so periodic evaluation only pays for the model forward passes.
+    ``full_horizon`` asks for at least ``max_horizon`` steps, the number of future
+    queries the model sees in training (val_id horizons stop at 192, i.e. 12 queries
+    instead of 64; ``best.pt`` picked on that regime can be a much worse checkpoint).
+    ``max_context`` truncates the model history (baselines and MASE scales keep the full one).
     """
     key = f"{Path(suite_dir).resolve()}|{batch_size}|{max_batches}"
     cache = cache if cache is not None else {}
@@ -91,10 +111,13 @@ def evaluate_suite(
     was_training = model.training
     model.eval()
     levels = np.asarray(getattr(model, "quantile_levels", ()) or (), dtype=float)
+    min_horizon = getattr(getattr(model, "cfg", None), "max_horizon", 0) if full_horizon else 0
     mase_model, mae_model, sql_model, covered, n_points = [], [], [], 0, 0
     for batch, rows in zip(entry["batches"], entry["rows"]):
+        if max_context:
+            batch = truncate_context(batch, max_context)
         inputs, _ = split_batch(to_torch(batch, device))
-        out = model(**inputs)
+        out = model(**inputs, horizon=max(batch["target_future"].shape[-1], min_horizon))
         pred = out["prediction"].float().cpu().numpy()
         quant = out["quantiles"].float().cpu().numpy() if "quantiles" in out else None
         for r in rows:

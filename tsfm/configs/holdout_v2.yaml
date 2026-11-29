@@ -1,0 +1,91 @@
+# Capability validation suites (roadmap §13), frozen like holdout_v1, seeds in the "val_ood/v2_*"
+# namespace (disjoint from training and from holdout_v1). One suite per capability so that
+# development decisions can be taken on synthetic data instead of GIFT-Eval.
+#
+# Base = train_v6 priors; augmentations are off so each suite isolates one mechanism (except
+# heavy_tailed, which is about outliers). Missingness keeps the training default.
+# val2_external uses the G9 SARIMA family, which is not in the default training mix: it is a
+# whole held-out simulator, not just a held-out parameter range. Generators added to the
+# training mix later must not be used here.
+base_config: train_v6.yaml
+version: holdout_v2
+
+common_overrides:
+  augmentations: {probability_any: 0.0}
+  sequence:
+    context_lengths: {"128-1024": 1.0}
+    horizons: {"24-192": 1.0}
+
+suites:
+  val2_random_walk:            # level anchoring / persistence
+    split: val_ood/v2_random_walk
+    n: 1000
+    overrides:
+      generator_mix: {autoregressive: 1.0}
+      univariate_generators: {autoregressive: {kinds: {random_walk: 0.7, near_unit_root: 0.3}}}
+  val2_ar:                     # local linear dynamics
+    split: val_ood/v2_ar
+    n: 1000
+    overrides:
+      generator_mix: {autoregressive: 1.0}
+      univariate_generators: {autoregressive: {kinds: {ar1: 0.35, ar_p: 0.35, arma: 0.30}}}
+  val2_seasonal:               # period identification
+    split: val_ood/v2_seasonal
+    n: 1000
+    overrides:
+      generator_mix: {trend_seasonal: 0.6, complex_periodic: 0.4}
+  val2_multi_seasonal:         # nested calendar cycles
+    split: val_ood/v2_multi_seasonal
+    n: 1000
+    overrides:
+      generator_mix: {calendar_seasonal: 1.0}
+      sequence: {context_lengths: {"512-2048": 1.0}, horizons: {"48-336": 1.0}}
+  val2_regime_shift:           # non-stationary adaptation
+    split: val_ood/v2_regime_shift
+    n: 1000
+    overrides:
+      generator_mix: {regime_sde: 0.6, events_counts: 0.4}
+      univariate_generators:
+        regime_sde: {kinds: {regime_ou: 0.5, regime_drift: 0.5}}
+        events_counts: {kinds: {level_shifts: 1.0}}
+  val2_intermittent:           # sparse / count observations
+    split: val_ood/v2_intermittent
+    n: 1000
+    overrides:
+      generator_mix: {events_counts: 1.0}
+      univariate_generators: {events_counts: {kinds: {intermittent_demand: 0.6, count_process: 0.4}}}
+  val2_heavy_tailed:           # robustness to jumps and outliers
+    split: val_ood/v2_heavy_tailed
+    n: 1000
+    overrides:
+      augmentations: {probability_any: 0.6, max_ops: 2, ops: [outliers, noise]}
+      generator_mix: {regime_sde: 0.6, events_counts: 0.4}
+      univariate_generators:
+        regime_sde: {kinds: {jump_diffusion: 0.5, stochastic_vol: 0.5}}
+        events_counts: {kinds: {spikes: 1.0}}
+  val2_short_context:          # limited history
+    split: val_ood/v2_short_context
+    n: 1000
+    overrides:
+      sequence: {context_lengths: {"16-64": 1.0}, min_history_observed: 12}
+  val2_short_horizon:          # immediate forecasting
+    split: val_ood/v2_short_horizon
+    n: 1000
+    overrides:
+      sequence: {horizons: {"1-16": 1.0}}
+  val2_long_context:           # exploiting long histories (5T-like weekly cycles need > 2016 points)
+    split: val_ood/v2_long_context
+    n: 500
+    overrides:
+      generator_mix: {calendar_seasonal: 0.5, regime_sde: 0.25, trend_seasonal: 0.25}
+      sequence: {context_lengths: {"4096-8192": 1.0}, horizons: {"96-720": 1.0}}
+  val2_long_horizon:           # stable extrapolation
+    split: val_ood/v2_long_horizon
+    n: 500
+    overrides:
+      sequence: {context_lengths: {"1024-2048": 1.0}, horizons: {"720-1024": 1.0}}
+  val2_external:               # unseen simulator family (G9 SARIMA, not in the training mix)
+    split: val_ood/v2_external
+    n: 1000
+    overrides:
+      generator_mix: {sarima: 1.0}

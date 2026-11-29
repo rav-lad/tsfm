@@ -3,9 +3,9 @@
     # once: download the benchmark (1.6 GB) to data/gift_eval
     uv run python scripts/eval_gift.py --download
     uv run python scripts/eval_gift.py --model seasonal_naive         # protocol check vs official scores
-    uv run python scripts/eval_gift.py --model runs/v0/best.pt        # our model
-    uv run python scripts/eval_gift.py --model runs/v0/best.pt --datasets m4 ett1 --terms short   # quick subset
-    uv run python scripts/eval_gift.py --model runs/v0/best.pt --no-symmetric   # single pass, no x / -x averaging
+    uv run python scripts/eval_gift.py --model runs/approach1/jepa_e0_n3_long/best.pt --max-context 2048         --full-horizon --out-dir reports/gift_eval/approach1            # best model, reported setting
+    uv run python scripts/eval_gift.py --model <ckpt> --datasets m4 ett1 --terms short   # quick subset
+    uv run python scripts/eval_gift.py --model <ckpt> --no-symmetric   # single pass, no x / -x averaging
 
 Writes reports/gift_eval/<name>.csv (one row per config) and <name>.md
 (leaderboard-style aggregate: geometric mean of MASE / Seasonal-Naive MASE,
@@ -13,9 +13,8 @@ next to the official scores of reference models on the same configs).
 
 Checkpoints are scored with symmetric averaging (forecast x and -x, average the
 reflected forecast; report name suffixed ``_sym``) unless ``--no-symmetric``.
-
-The model is point-forecast only: its WQL ("CRPS" column) treats the point as
-every quantile, which equals ND and is pessimistic. Compare models on MASE.
+The WQL column is the 9-quantile CRPS of the official leaderboard; rel. WQL is
+computed by ``scripts/analyze_gift.py --summary``.
 """
 
 from __future__ import annotations
@@ -39,9 +38,13 @@ def _predictor(args):
 
     device = resolve_device(args.device)
     model = load_model(args.model, device)
-    name = args.name or "_".join(Path(args.model).with_suffix("").parts[-2:]) + ("_sym" if args.symmetric else "")
-    print(f"{args.model}: {model.num_parameters():,} params on {device} | symmetric averaging {args.symmetric}")
-    return model_predictor(model, device, args.batch_size, args.max_context, symmetric=args.symmetric), name
+    name = args.name or ("_".join(Path(args.model).with_suffix("").parts[-2:]) + ("_sym" if args.symmetric else "")
+                         + ("_ctx" + "-".join(map(str, args.context_ensemble)) if args.context_ensemble else "")
+                         + ("_fh" if args.full_horizon else ""))
+    print(f"{args.model}: {model.num_parameters():,} params on {device} | symmetric averaging {args.symmetric}"
+          f" | context ensemble {args.context_ensemble or '-'} | full horizon {args.full_horizon}")
+    return model_predictor(model, device, args.batch_size, args.max_context, symmetric=args.symmetric,
+                           context_ensemble=tuple(args.context_ensemble or ()), full_horizon=args.full_horizon), name
 
 
 def _report(name: str, rows: list[dict], partial: bool) -> str:
@@ -84,8 +87,13 @@ def main() -> None:
     ap.add_argument("--device", default="auto")
     ap.add_argument("--batch-size", type=int, default=256)
     ap.add_argument("--max-context", type=int, default=1024)
+    ap.add_argument("--context-ensemble", type=int, nargs="*",
+                    help="average the forecasts made with these context lengths (replaces --max-context)")
     ap.add_argument("--symmetric", action=argparse.BooleanOptionalAction, default=True,
                     help="also forecast -x and average the reflected forecast (2x inference cost)")
+    ap.add_argument("--full-horizon", action="store_true",
+                    help="always ask the model for max_horizon steps and keep the first prediction_length "
+                         "(the number of future queries seen in training; report suffixed _fh)")
     args = ap.parse_args()
 
     if args.download:

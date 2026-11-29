@@ -102,3 +102,25 @@ def test_periods_mostly_identifiable():
     assert all(P <= ctx / 1.5 + 1e-9 for P in unamb)
     frac_amb = 1 - len(unamb) / len(periods)
     assert 0.02 < frac_amb < 0.10
+
+
+def test_calendar_cycles_fit_the_context_and_avoid_the_holdout_band():
+    gen = REGISTRY["calendar_seasonal"](period_ratio_band=[0.1, 0.14])
+    for s in range(300):
+        ctx = int(np.random.default_rng(s).choice([64, 256, 1024]))
+        lat = gen.sample(np.random.default_rng(s), ctx + 100, ctx).metadata["latent_parameters"]
+        assert lat["period"] * 1.5 <= ctx
+        assert not 0.1 <= lat["period"] / ctx <= 0.14
+
+
+def test_calendar_solar_is_nonnegative_with_night_zeros():
+    gen = REGISTRY["calendar_seasonal"](frequencies={"H": 1.0})
+    n_solar = 0
+    for s in range(200):
+        rec = gen.sample(np.random.default_rng(s), 1000, 512)
+        if rec.metadata["latent_parameters"]["profile"] != "solar":
+            continue
+        n_solar += 1
+        assert rec.metadata["support"] == Support.NONNEGATIVE
+        assert (rec.values >= 0).all() and (rec.values == 0).mean() > 0.2
+    assert n_solar >= 10

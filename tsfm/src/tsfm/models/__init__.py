@@ -10,6 +10,7 @@ MODEL_PRESETS: dict[str, JepaConfig] = {
     "jepa_e0_n1": JepaConfig(normalization="median_mad_asinh"),
     "jepa_e0_n2": JepaConfig(normalization="mean_std"),
     "jepa_e0_n3": JepaConfig(**_N3),
+    "jepa_e0_n3_deep": JepaConfig(**_N3, n_layers=8, n_pred_layers=4),
     "jepa_e0_n4": JepaConfig(normalization="last_diff"),
     # roadmap phase 6 architecture variants of N3
     "jepa_e0_n3_p8": JepaConfig(**_N3, patch_size=8),

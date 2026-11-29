@@ -1142,3 +1142,11 @@ Contrainte : entraînement entièrement synthétique, plafond de 6 M de paramèt
 
 Résultats mesurés dans tsfm/reports/seasonal_anchor.md.
 Pilote apparié terminé sur les deux checkpoints (768 fenêtres par seed). Sélecteur global rejeté ; résultats détaillés dans tsfm/reports/seasonal_anchor.md.
+
+### Campagne pour dépasser Timestral-5M
+
+Objectif opérationnel : battre la référence Timestral-5M sur les mêmes 97 configurations avec au plus 6 M de paramètres. Conserver les scores exacts, les rapprochements par clé et les poids du candidat. Toutes les variantes sont entraînées exclusivement sur les générateurs synthétiques. Les benchmarks réels servent uniquement à l'évaluation.
+
+- Trois corrections testées sur deux seeds ; rapports par suite dans le dossier reports. Une évaluation GIFT complète du candidat multirésolution est en cours.
+- Post-entraînement de 3072 épisodes avec/sans rupture de phase dans les profils calendaires. Validation indépendante par 12 suites de 192 épisodes, mêmes fenêtres pour chaque checkpoint.
+- Extension à 5 576 160 paramètres par ajout de deux blocs encodeurs et un bloc prédicteur. Initialisation identité contrôlée sur les quantiles avant entraînement. Premier pilote de transfert : 12 288 épisodes synthétiques, 1024 pas, seed 401, LR maximal 8e-5, contexte du mélange v6. Comparer au checkpoint d'origine et au témoin de même budget avant d'attribuer un effet à la profondeur.

@@ -35,7 +35,7 @@
     "gift_levels": "report separately: improvement over the tsfm N3-long GIFT score (0.792075 / 0.787368) and the Timestral-5M reference 0.704905349 (gift_verdict.py full precision; official evaluator before any claim)"
   },
   "pipeline": "reports/research/06_un_cycle/run.sh (builds the one-cycle suites, gates applied automatically, VM powers off at the end)",
-  "commit": "39b6dd4 (branch research/seasonal-anchor)",
+  "commit": "36812a7 (branch research/seasonal-anchor; code of 39b6dd4, test fixed)",
   "weights": "weights.sha256 written by run.sh",
   "gpu_time": "filled after the runs"
 }

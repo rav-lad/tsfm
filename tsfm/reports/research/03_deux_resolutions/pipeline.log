@@ -1,0 +1,41 @@
+[2026-11-30T14:32:18Z] train jepa_e0_n3_tr512 -> runs/approach1/jepa_e0_n3_tr512 (seed 0)
+[2026-11-30T14:48:46Z] train jepa_e0_n3_tr512 -> runs/approach1/jepa_e0_n3_tr512 (seed 0)
+n3ctrl_s0                val2_ar                n  1000 | MASE 0.7467 | SQL 0.5773 | cov 79.6%
+n3ctrl_s0                val2_external          n  1000 | MASE 0.9855 | SQL 0.7788 | cov 78.2%
+n3ctrl_s0                val2_heavy_tailed      n  1000 | MASE 1.5374 | SQL 1.2807 | cov 83.0%
+n3ctrl_s0                val2_intermittent      n  1000 | MASE 0.7487 | SQL 0.5939 | cov 83.6%
+n3ctrl_s0                val2_long_context      n   500 | MASE 1.0789 | SQL 0.8600 | cov 81.1%
+n3ctrl_s0                val2_long_horizon      n   500 | MASE 1.6696 | SQL 1.3187 | cov 80.5%
+n3ctrl_s0                val2_multi_seasonal    n  1000 | MASE 0.8238 | SQL 0.6490 | cov 81.1%
+n3ctrl_s0                val2_random_walk       n  1000 | MASE 5.3224 | SQL 4.2403 | cov 77.9%
+n3ctrl_s0                val2_regime_shift      n  1000 | MASE 3.8150 | SQL 3.2431 | cov 78.8%
+n3ctrl_s0                val2_seasonal          n  1000 | MASE 0.9296 | SQL 0.7351 | cov 82.2%
+n3ctrl_s0                val2_short_context     n  1000 | MASE 1.3348 | SQL 1.0733 | cov 77.4%
+n3ctrl_s0                val2_short_horizon     n  1000 | MASE 0.8618 | SQL 0.6998 | cov 80.6%
+tr512_s0                 val2_ar                n  1000 | MASE 0.7429 | SQL 0.5720 | cov 80.3%
+tr512_s0                 val2_external          n  1000 | MASE 1.0301 | SQL 0.8061 | cov 78.1%
+tr512_s0                 val2_heavy_tailed      n  1000 | MASE 1.5750 | SQL 1.3275 | cov 81.1%
+tr512_s0                 val2_intermittent      n  1000 | MASE 0.7518 | SQL 0.5971 | cov 83.8%
+tr512_s0                 val2_long_context      n   500 | MASE 1.1660 | SQL 0.8999 | cov 80.4%
+tr512_s0                 val2_long_horizon      n   500 | MASE 1.7865 | SQL 1.4215 | cov 78.5%
+tr512_s0                 val2_multi_seasonal    n  1000 | MASE 0.8622 | SQL 0.6884 | cov 82.1%
+tr512_s0                 val2_random_walk       n  1000 | MASE 5.4131 | SQL 4.1925 | cov 75.6%
+tr512_s0                 val2_regime_shift      n  1000 | MASE 3.8485 | SQL 3.1936 | cov 75.4%
+tr512_s0                 val2_seasonal          n  1000 | MASE 0.9650 | SQL 0.7730 | cov 80.5%
+tr512_s0                 val2_short_context     n  1000 | MASE 1.3231 | SQL 1.0697 | cov 77.9%
+tr512_s0                 val2_short_horizon     n  1000 | MASE 0.8911 | SQL 0.7198 | cov 79.8%
+tr512_s0   vs n3ctrl: median MASE ratio 1.0292 [1.0157, 1.0400] | mean 1.0464 | SQL 1.0248 | targeted 1.0635
+    val2_ar                0.9950
+    val2_external          1.0452
+    val2_heavy_tailed      1.0244
+    val2_intermittent      1.0042
+    val2_long_context      1.0807
+    val2_long_horizon      1.0700
+    val2_multi_seasonal    1.0466
+    val2_random_walk       1.0171
+    val2_regime_shift      1.0088
+    val2_seasonal          1.0381
+    val2_short_context     0.9912
+    val2_short_horizon     1.0340
+[2026-11-30T15:04:24Z] pilot gate failed: no second seed
+[2026-11-30T15:04:25Z] pipeline done

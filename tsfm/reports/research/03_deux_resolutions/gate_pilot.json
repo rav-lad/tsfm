@@ -1,0 +1,25 @@
+{
+  "arm": "tr512",
+  "gate": "pilot",
+  "passed": false,
+  "guard_failed": [],
+  "seeds": {
+    "0": {
+      "R": 1.0292493153425322,
+      "R_ci95": [
+        1.0156847055689486,
+        1.0399861171428162
+      ],
+      "T": 1.0635125879964655,
+      "regressions": {
+        "val2_external": 1.045244812467893,
+        "val2_heavy_tailed": 1.024445999622075,
+        "val2_long_context": 1.0807007754735467,
+        "val2_long_horizon": 1.0699726499192406,
+        "val2_multi_seasonal": 1.046597772941661,
+        "val2_seasonal": 1.0380888110993354,
+        "val2_short_horizon": 1.033986423166586
+      }
+    }
+  }
+}

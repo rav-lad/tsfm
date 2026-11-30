@@ -1,0 +1,1 @@
+start WORKERS=36 GIFT=0 bash scripts/run_experiment.sh jepa_e0_n3_p8 Mon Nov 30 11:30:15 UTC 2026

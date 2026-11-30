@@ -1,6 +1,6 @@
 {
   "experiment": "00_recuperation_arch",
-  "status": "planned",
+  "status": "stopped early (2026-11-30, user: one VM at a time; the decision no longer depended on these runs, see decision.md). Complete: causal seed 0 (runs/approach1/jepa_e0_n3_causal, step 62500), scored on VM tsfm-res-c. Incomplete: causal seed 1 (last.pt step 7300), p8 seed 0 (partial, last.pt copy may be truncated: rsync read error at kill time). Not run: dense10, p32.",
   "date_fixed": "2026-11-30",
   "context": "The 13 architecture runs launched on 2026-11-27 (VMs tsfm-arch-a/b: p8, p32, gate, anchor, causal, dense) were never pulled; on 2026-11-30 neither VM nor disk exists on Nebius and no copy exists locally or in the Codex work folders. The results are lost. The runs needed for the first campaign decision are retrained with the same recipe.",
   "hypothesis": "Decision runs, not a single hypothesis: (a) does a causal encoder cost forecast accuracy against bidirectional N3, and does next-patch auxiliary supervision (dense10) recover or improve it? (b) do coarser / finer patches (p32 / p8) change the long-history and seasonal suites?",

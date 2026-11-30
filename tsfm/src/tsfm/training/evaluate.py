@@ -82,6 +82,7 @@ def evaluate_suite(
     cache: dict[str, Any] | None = None,
     full_horizon: bool = True,
     max_context: int | None = None,
+    per_series: bool = False,
 ) -> dict[str, Any]:
     """Median MASE of the model and of the baselines on one frozen suite.
 
@@ -91,6 +92,8 @@ def evaluate_suite(
     queries the model sees in training (val_id horizons stop at 192, i.e. 12 queries
     instead of 64; ``best.pt`` picked on that regime can be a much worse checkpoint).
     ``max_context`` truncates the model history (baselines and MASE scales keep the full one).
+    ``per_series`` adds ``series``: one tuple per target series (episode, channel, MASE, SQL,
+    covered points, scored points), for paired comparisons between checkpoints.
     """
     key = f"{Path(suite_dir).resolve()}|{batch_size}|{max_batches}"
     cache = cache if cache is not None else {}
@@ -113,6 +116,7 @@ def evaluate_suite(
     levels = np.asarray(getattr(model, "quantile_levels", ()) or (), dtype=float)
     min_horizon = getattr(getattr(model, "cfg", None), "max_horizon", 0) if full_horizon else 0
     mase_model, mae_model, sql_model, covered, n_points = [], [], [], 0, 0
+    series: list[tuple[int, int, float, float, int, int]] = []
     for batch, rows in zip(entry["batches"], entry["rows"]):
         if max_context:
             batch = truncate_context(batch, max_context)
@@ -124,13 +128,18 @@ def evaluate_suite(
             e = mae(r["y"], pred[r["b"], r["c"], : r["H"]], r["mask"])
             mae_model.append(e)
             mase_model.append(e / r["scale"])
+            sql, cov = float("nan"), 0
             if quant is not None:
                 q = quant[r["b"], r["c"], : r["H"]][r["mask"]]  # [n, Q]
                 y = r["y"][r["mask"]][:, None]
                 pinball = np.maximum(levels * (y - q), (levels - 1) * (y - q)).mean()
-                sql_model.append(2 * pinball / r["scale"])
-                covered += int(((y[:, 0] >= q[:, 0]) & (y[:, 0] <= q[:, -1])).sum())
+                sql = float(2 * pinball / r["scale"])
+                sql_model.append(sql)
+                cov = int(((y[:, 0] >= q[:, 0]) & (y[:, 0] <= q[:, -1])).sum())
+                covered += cov
                 n_points += len(y)
+            if per_series:
+                series.append((r["episode"], r["c"], e / r["scale"], sql, cov, int(r["mask"].sum())))
     model.train(was_training)
 
     model_scores = np.array(mase_model)
@@ -156,4 +165,6 @@ def evaluate_suite(
             **{f"mase_{k}": float(np.median(v[sel])) for k, v in base.items()},
         }
     summary["by_family"] = dict(by_family)
+    if per_series:
+        summary["series"] = series
     return summary

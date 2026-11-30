@@ -36,7 +36,7 @@
     "gift_levels": "report separately: improvement over the tsfm N3-long GIFT score (0.792075 / 0.787368) and the Timestral-5M reference 0.704905349 (gift_verdict.py full precision; official evaluator before any claim)"
   },
   "pipeline": "reports/research/06b_hebdo/run.sh (builds the suites, gates applied automatically, VM powers off at the end)",
-  "commit": "3fed187 (branch research/seasonal-anchor)",
+  "commit": "2dc96e0 (branch research/seasonal-anchor; code of 3fed187, test fixed)",
   "weights": "weights.sha256 written by run.sh",
   "gpu_time": "filled after the runs"
 }

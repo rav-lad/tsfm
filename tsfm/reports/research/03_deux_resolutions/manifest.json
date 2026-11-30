@@ -1,6 +1,6 @@
 {
   "experiment": "03_deux_resolutions",
-  "status": "planned",
+  "status": "launched 2026-11-30 on VM tsfm-res-d (L40S, preemptible)",
   "date_fixed": "2026-11-30",
   "protocol": "docs/campagne-timestral-5m.md, experiment 2 (two resolutions in one encoder); decided after the rejection of 01 (multi-origin) and 02 (depth)",
   "hypothesis": "The model needs both recent detail and several repetitions of an old cycle. Letting a native scale (recent) and a coarse scale (older past) interact inside the encoder, before the prediction, improves long-context and multi-seasonal forecasts.",
@@ -33,7 +33,7 @@
     "gift_levels": "report separately: improvement over the tsfm N3-long GIFT score (0.792075 / 0.787368) and the Timestral-5M reference 0.704905349 (gift_verdict.py full precision; official evaluator before any claim)"
   },
   "pipeline": "reports/research/03_deux_resolutions/run.sh (gates applied automatically, VM powers off at the end)",
-  "commit": "filled at launch",
+  "commit": "6a16da6 (branch research/seasonal-anchor)",
   "weights": "weights.sha256 written by run.sh",
   "gpu_time": "filled after the runs"
 }

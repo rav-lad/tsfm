@@ -284,8 +284,8 @@ class JepaForecaster(SeriesForecaster):
         K = min(-(-(horizon or self.cfg.max_horizon) // p), self.max_queries)
         # positions counted from the origin in patches: history ..0, future patches 1..K
         positions = torch.cat([hist_pos, torch.arange(1, K + 1, device=x.device, dtype=hist_pos.dtype)])
-        scale = None if coarse is None else coarse[:, None] * self.coarse_scale
-        h = self.encoder(tokens, hist_pos, key_mask, scale)
+        scale_bias = None if coarse is None else coarse[:, None] * self.coarse_scale
+        h = self.encoder(tokens, hist_pos, key_mask, scale_bias)
         if self.training and self.dense_head is not None and self._dense is None:  # first pass only
             self._dense = (h, tokens, key_mask)
 

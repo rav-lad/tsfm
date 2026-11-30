@@ -1,0 +1,11 @@
+# Campaign experiment 06b (reports/research/06_un_cycle/verdict.md): only the weekly-only calendar part of
+# experiment 06, without the general one-cycle prior that likely caused its median regression on seasonal suites.
+# 25 % of the intraday calendar records (not 10S, not solar) replace their daily profile with a smooth weekly
+# cycle (5T: 2016 steps, as in bizitobs_l2c / loop_seattle). Drawn from a jumped copy of the record RNG: every
+# record of the other families is identical to train_v6.
+extends: train_v6.yaml
+overrides:
+  stage: model_v6_weekly_only
+  univariate_generators:
+    calendar_seasonal:
+      weekly_only_probability: 0.25

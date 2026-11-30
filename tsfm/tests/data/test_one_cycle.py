@@ -85,3 +85,19 @@ def test_validation_suites_build():
         ea, eb = a.episode(i), b.episode(i)
         assert np.all(np.isfinite(ea.values)) and np.all(np.isfinite(eb.values))
         assert eb.meta["latent_parameters"]["frequency"] == "5T"
+
+
+def test_weekly_config_changes_only_calendar_records():
+    src = SyntheticEpisodeSource(load_config(CONFIGS / "train_v6_weekly.yaml"), split="train")
+    ctrl = SyntheticEpisodeSource(load_config(CONFIGS / "train_v6.yaml"), split="train")
+    assert src.mix == ctrl.mix and src.seed == ctrl.seed
+    changed = 0
+    for i in range(800):
+        ep, ep0 = src.episode(i), ctrl.episode(i)
+        assert ep.meta["family"] == ep0.meta["family"] and ep.origin == ep0.origin
+        np.testing.assert_array_equal(ep.observed_mask, ep0.observed_mask)
+        if ep.meta["family"] != "calendar_seasonal":
+            np.testing.assert_array_equal(ep.values, ep0.values)
+        else:
+            changed += not np.array_equal(ep.values, ep0.values)
+    assert 0 < changed < 80

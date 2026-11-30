@@ -1,6 +1,6 @@
 {
   "experiment": "04_persistance_niveau",
-  "status": "fixed 2026-11-30, not launched",
+  "status": "launched 2026-11-30 on VM tsfm-res-e (L40S, preemptible)",
   "date_fixed": "2026-11-30",
   "protocol": "docs/campagne-timestral-5m.md, experiment 3 (synthetic level-persistence prior); decided after the rejection of 00-03 (causal, multi-origin, depth, two-resolution)",
   "hypothesis": "After a recent level change, the future is a mixture of 'the level persists' and 'the level returns'. Training on records where both happen from the same kind of prefix teaches the model to hold an honest mixture right after a shock and to move its median once the shock age discriminates. This improves adaptation to level shifts without biasing random walks.",
@@ -35,7 +35,7 @@
     "gift_levels": "report separately: improvement over the tsfm N3-long GIFT score (0.792075 / 0.787368) and the Timestral-5M reference 0.704905349 (gift_verdict.py full precision; official evaluator before any claim)"
   },
   "pipeline": "reports/research/04_persistance_niveau/run.sh (builds the shock suite, gates applied automatically, VM powers off at the end)",
-  "commit": "filled at launch (branch research/seasonal-anchor)",
+  "commit": "7af49d0 (branch research/seasonal-anchor)",
   "weights": "weights.sha256 written by run.sh",
   "gpu_time": "filled after the runs"
 }

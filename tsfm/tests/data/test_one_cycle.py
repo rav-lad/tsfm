@@ -96,8 +96,8 @@ def test_weekly_config_changes_only_calendar_records():
         ep, ep0 = src.episode(i), ctrl.episode(i)
         assert ep.meta["family"] == ep0.meta["family"] and ep.origin == ep0.origin
         np.testing.assert_array_equal(ep.observed_mask, ep0.observed_mask)
-        if ep.meta["family"] != "calendar_seasonal":
+        if ep.meta["family"] not in ("calendar_seasonal", "composite"):  # composites reuse the calendar generator
             np.testing.assert_array_equal(ep.values, ep0.values)
         else:
             changed += not np.array_equal(ep.values, ep0.values)
-    assert 0 < changed < 80
+    assert 0 < changed < 160

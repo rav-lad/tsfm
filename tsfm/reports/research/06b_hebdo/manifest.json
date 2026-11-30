@@ -4,7 +4,7 @@
   "date_fixed": "2026-11-30",
   "protocol": "docs/campagne-timestral-5m.md gates; follow-up of 06_un_cycle (inconclusive: T 0.787, median R 1.012, mean 0.988), option chosen by the user. Synthetic only.",
   "hypothesis": "The median regression of 06 on ordinary seasonal suites comes from the general one-cycle prior (periods close to L look like trends). The weekly-only intraday calendar part alone targets the worst GIFT configs (bizitobs_l2c / loop_seattle 5T: weekly cycle without a daily one, seen once in 2048 steps) without that cost.",
-  "variable_changed": "training distribution only: configs/train_v6_weekly.yaml = train_v6 + calendar_seasonal weekly_only_probability 0.25 (same implementation as 06, commit 39b6dd4; no one_cycle_probability). Every record of the other families is identical to the control stream; calendar records keep their family, origin and missingness (tests/data/test_one_cycle.py::test_weekly_config_changes_only_calendar_records).",
+  "variable_changed": "training distribution only: configs/train_v6_weekly.yaml = train_v6 + calendar_seasonal weekly_only_probability 0.25 (same implementation as 06, commit 39b6dd4; no one_cycle_probability). Every record of the other families is identical to the control stream (composites with a calendar component included in the change, as in 06); calendar records keep their family, origin and missingness (tests/data/test_one_cycle.py::test_weekly_config_changes_only_calendar_records).",
   "implementation": "configs/train_v6_weekly.yaml; reports/research/06b_hebdo/run.sh; generator code unchanged since 06",
   "control": {
     "arm": "n3ctrl",

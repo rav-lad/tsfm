@@ -1,6 +1,6 @@
 # Campaign experiment 06 (reports/research/05_analyse_ecart/analysis.md): train_v6 plus cycles that show only
 # 1 to 1.5 times in the context.
-# - 15 % of the periods drawn by the periodic families (trend_seasonal, complex_periodic, events_counts) fall in
+# - 15 % of the periods drawn by the periodic families (trend_seasonal, complex_periodic, events_counts, periodic GP kernels) fall in
 #   [L / 1.5, L] (all generators share `prior`; only those that draw periods use it);
 # - 25 % of the intraday calendar records (not 10S, not solar) replace their daily profile with a smooth weekly
 #   cycle (5T: 2016 steps, as in bizitobs_l2c / loop_seattle).

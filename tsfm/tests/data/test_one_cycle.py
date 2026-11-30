@@ -71,7 +71,7 @@ def test_config_keeps_the_control_stream_for_other_families():
         ep, ep0 = src.episode(i), ctrl.episode(i)
         assert ep.meta["family"] == ep0.meta["family"] and ep.origin == ep0.origin
         np.testing.assert_array_equal(ep.observed_mask, ep0.observed_mask)
-        if ep.meta["family"] in ("regime_sde", "autoregressive", "gaussian_process"):
+        if ep.meta["family"] in ("regime_sde", "autoregressive"):  # no period draw
             np.testing.assert_array_equal(ep.values, ep0.values)
         changed += not np.array_equal(ep.values, ep0.values)
     assert 0 < changed < 400

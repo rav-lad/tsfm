@@ -1157,4 +1157,5 @@ Statistique : moyenne géométrique sur 12 suites du rapport de MASE médiane ca
 - 00, encodeur causal (seed 0, 4 M ép.) : R = 1,029 [1,019 ; 1,042]. Rejeté.
 - 01, supervision multi-origines (poids 0,10, seed 0, 4 M ép.) : R = 1,003 [0,988 ; 1,012] ; ciblé AR + horizon court 0,987 ; MASE moyenne 0,983 ; regime_shift 1,037. Porte pilote échouée, rejeté. Surcoût +55 %. Témoin réentraîné ≈ N3 d'origine (R = 1,002) : bruit entre runs ≈ ±1 %.
 - 02, profondeur 8+4 (5,58 M) après transfert de 1024 pas : R = 0,999 [0,997 ; 1,001], validate_phase 1,000. Rejeté.
-- Aucun nouveau candidat GIFT. Prochaine expérience : encodeur à deux résolutions, puis prior de persistance du niveau.
+- 03, encodeur à deux résolutions (natif sur les 512 derniers pas, blocs de 4 avant ; seed 0, 4 M ép.) : R = 1,029 [1,016 ; 1,040] ; ciblé long_context + multi_seasonal 1,064 (long_context 1,081, multi_seasonal 1,047, long_horizon 1,070). Porte pilote échouée, rejeté. Entraînement 21 % plus rapide (56 tokens au lieu de 128 à 2048 pas).
+- Aucun nouveau candidat GIFT. Prochaine expérience : prior de persistance du niveau.

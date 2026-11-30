@@ -1,0 +1,23 @@
+{
+  "arm": "onecyc",
+  "seed": 0,
+  "checkpoint": "runs/approach1/jepa_e0_n3_onecyc/best.pt",
+  "sha256": "ba0f2bed4a549bef0db7c1240cee5848daaaab9d8a1a821a2cf02eb92dab0ccf",
+  "n_parameters": 4247904,
+  "root": "data/holdouts/holdout_v2",
+  "suites": [
+    "val2_ar",
+    "val2_external",
+    "val2_heavy_tailed",
+    "val2_intermittent",
+    "val2_long_context",
+    "val2_long_horizon",
+    "val2_multi_seasonal",
+    "val2_random_walk",
+    "val2_regime_shift",
+    "val2_seasonal",
+    "val2_short_context",
+    "val2_short_horizon"
+  ],
+  "inference": "full-horizon queries, single pass, context <= 2048"
+}

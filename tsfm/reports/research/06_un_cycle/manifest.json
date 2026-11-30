@@ -1,6 +1,6 @@
 {
   "experiment": "06_un_cycle",
-  "status": "launched 2026-11-30 on VM tsfm-res-f (L40S, preemptible)",
+  "status": "done 2026-11-30: inconclusive (pilot R = 1.0122 [0.9970, 1.0217], mean MASE 0.9883, T = 0.7873), see verdict.md",
   "date_fixed": "2026-11-30",
   "protocol": "docs/campagne-timestral-5m.md gates; motivated by reports/research/05_analyse_ecart/analysis.md (follow-up: high frequency). Synthetic only (user decision 2026-11-30).",
   "hypothesis": "The worst GIFT configs (bizitobs_l2c/5T and loop_seattle/5T, medium and long: 1.3-1.9x Timestral, about 14 % of the log gap) are weekly cycles of 2016 steps seen only once in a 2048-step context. The synthetic priors never show a period with fewer than 1.5 visible cycles (except 5 % ambiguous draws), and the 5T calendar records always carry a daily cycle. Adding such periods and a weekly-only 5T profile teaches the model to repeat a cycle it has seen once.",
@@ -37,5 +37,5 @@
   "pipeline": "reports/research/06_un_cycle/run.sh (builds the one-cycle suites, gates applied automatically, VM powers off at the end)",
   "commit": "36812a7 (branch research/seasonal-anchor; code of 39b6dd4, test fixed)",
   "weights": "weights.sha256 written by run.sh",
-  "gpu_time": "filled after the runs"
+  "gpu_time": "about 0.45 L40S-h (pilot only, no preemption) + ~10 min idle after a failed test"
 }

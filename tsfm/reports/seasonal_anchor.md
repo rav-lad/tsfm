@@ -54,3 +54,4 @@ Le pilote de post-entraînement phase_jump part de N3-long seed 1. Il introduit 
 
 Sur 2304 nouvelles fenêtres synthétiques (192 par suite, namespace val_ood/phase_eval_), les rapports de médianes candidat / N3-long sont 0,99120 (ruptures) et 0,99150 (témoin). Les rapports des moyennes sont 1,00142 et 1,00129. La différence entre les deux entraînements est trop petite et de sens opposé selon la statistique. Aucune amélioration attribuée aux ruptures de phase, aucun passage en production.
 La cible Timestral-5M recalculée sur ses 97 lignes est 0,704905349. Le contrôle de couverture et la comparaison en pleine précision sont dans scripts/gift_verdict.py.
+Au pas 256, sur 2304 fenêtres indépendantes, le modèle élargi obtient des rapports de MASE de 1,00333 (médianes) et 1,00208 (moyennes) face au témoin de même budget. Aucun avantage établi à ce stade.

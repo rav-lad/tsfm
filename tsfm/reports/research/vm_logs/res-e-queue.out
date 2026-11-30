@@ -1,0 +1,34 @@
+val3_level_shock     n=2000      1.3s  content=11803592dbeb  -> data/holdouts/holdout_shock/val3_level_shock
+[2026-11-30T17:56:45Z] train jepa_e0_n3 -> runs/approach1/jepa_e0_n3_shock (seed 0, configs/train_v6_shock.yaml)
+skip val3_level_shock: already frozen (data/holdouts/holdout_shock/val3_level_shock/manifest.json)
+[2026-11-30T18:50:13Z] train jepa_e0_n3 -> runs/approach1/jepa_e0_n3_shock (seed 0, configs/train_v6_shock.yaml)
+shock_s0   vs n3ctrl: median MASE ratio 1.0006 [0.9864, 1.0091] | mean 0.9948 | SQL 1.0012 | targeted 1.0028
+    val2_ar                0.9944
+    val2_external          0.9955
+    val2_heavy_tailed      1.0033
+    val2_intermittent      0.9942
+    val2_long_context      1.0150
+    val2_long_horizon      1.0033
+    val2_multi_seasonal    0.9991
+    val2_random_walk       0.9981
+    val2_regime_shift      1.0075
+    val2_seasonal          0.9882
+    val2_short_context     0.9768
+    val2_short_horizon     1.0328
+shock_s0   vs n3ctrl: median MASE ratio 1.0076 [0.9794, 1.0322] | mean 0.9932 | SQL 0.9884
+    val3_level_shock       1.0076
+shock_s0 vs n3ctrl (median MASE ratio, coverage cand / ctrl):
+    1-4/persist      n    25 | 0.9955 [0.7478, 1.3892] | cov 57.3% / 59.1%
+    1-4/decay        n    27 | 0.8839 [0.7822, 1.2084] | cov 77.7% / 79.2%
+    1-4/all          n    52 | 1.0248 [0.9104, 1.2018] | cov 67.3% / 68.9%
+    5-16/persist     n    99 | 1.0237 [0.8870, 1.1244] | cov 73.6% / 76.1%
+    5-16/decay       n   110 | 1.0476 [0.9575, 1.1825] | cov 77.3% / 79.5%
+    5-16/all         n   209 | 1.0410 [0.9575, 1.1209] | cov 75.6% / 77.9%
+    17-64/persist    n   365 | 0.9137 [0.8789, 0.9837] | cov 77.9% / 79.3%
+    17-64/decay      n   374 | 1.0582 [0.9865, 1.1190] | cov 79.3% / 82.1%
+    17-64/all        n   739 | 0.9962 [0.9390, 1.0232] | cov 78.6% / 80.7%
+    65+/persist      n   494 | 1.0141 [0.9434, 1.0701] | cov 77.9% / 79.3%
+    65+/decay        n   506 | 0.9966 [0.9632, 1.0593] | cov 79.4% / 81.0%
+    65+/all          n  1000 | 1.0075 [0.9674, 1.0513] | cov 78.6% / 80.1%
+[2026-11-30T19:00:08Z] pilot gate failed: no second seed
+[2026-11-30T19:00:08Z] pipeline done

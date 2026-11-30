@@ -7,6 +7,7 @@ R = geometric mean over suites of median MASE candidate / control (same seed), T
 the --targeted suites of compare_paired.py.
 - pilot (second seed): R <= 0.99, or T <= 0.97 with R <= 1.00 (a targeted gain, aggregate stable);
 - finalist (GIFT-Eval): R < 1.00 on every seed and mean R <= 0.99.
+--guard suites must not regress (ratio <= 1.02 on every seed) for either gate to pass.
 Prints the verdict as JSON (with the regression flags: suites whose ratio exceeds 1.02) and exits
 0 when the gate passes, 1 otherwise.
 """
@@ -24,6 +25,8 @@ def main() -> None:
     ap.add_argument("--arm", required=True)
     ap.add_argument("--gate", choices=["pilot", "finalist"], required=True)
     ap.add_argument("--seeds", type=int, nargs="+", required=True)
+    ap.add_argument("--guard", nargs="*", default=[],
+                    help="suites whose ratio must stay <= 1.02 on every seed for the gate to pass")
     args = ap.parse_args()
 
     comps = json.load(open(args.paired, encoding="utf-8"))["comparisons"]
@@ -39,7 +42,10 @@ def main() -> None:
     else:
         rs = [r["R"] for r in rows.values()]
         passed = all(x < 1.00 for x in rs) and sum(rs) / len(rs) <= 0.99
-    print(json.dumps({"arm": args.arm, "gate": args.gate, "passed": passed, "seeds": rows}, indent=2))
+    guarded = [s for s in args.guard if any(s in r["regressions"] for r in rows.values())]
+    passed = passed and not guarded
+    print(json.dumps({"arm": args.arm, "gate": args.gate, "passed": passed, "guard_failed": guarded,
+                      "seeds": rows}, indent=2))
     sys.exit(0 if passed else 1)
 
 

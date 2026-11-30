@@ -32,6 +32,14 @@ Multi-origin supervision (``multi_origin_weight``): in training, ``forward`` als
 history. Each prefix is truly truncated (no step after its origin is gathered) and re-normalized
 from its own values, so neither its future nor the batch scaler reaches it (see ``MO_*``).
 
+Two resolutions (``two_resolution`` = R > 0): native patches cover the last R steps only; the
+older history is averaged over blocks of COARSE_FACTOR observed steps and cut into tokens of
+patch_size blocks (values ++ observed fraction, COARSE_FACTOR * patch_size native steps each).
+Both grids end at the same boundary, R steps before the origin, so every step is in exactly one
+token; the same embedding and encoder see both scales, coarse tokens get a learned scale vector
+and their positions are the centers of the native patches they cover. A history of at most R
+steps gives exactly the single-resolution forecast.
+
 When it is not the identity, ``forward`` also returns the first-pass quantiles in
 the model space (``quantiles_model``) with ``space_loc`` / ``space_scale``, and the
 trainer computes the pinball loss there (``to_model_space`` maps the labels). T is
@@ -69,6 +77,7 @@ class JepaConfig:
     dense_weight: float = 0.0  # > 0: auxiliary next-patch MAE from every encoder position (§9.1, needs causal)
     anchor_mix: bool = False  # median = learned mix of last / recent mean / damped trend + offset (§11.4)
     multi_origin_weight: float = 0.0  # > 0: auxiliary pinball loss from past origins (campaign exp. 1)
+    two_resolution: int = 0  # > 0: native patches on the last N steps, coarser tokens before (exp. 2)
 
 
 NORMALIZATIONS = ("median_mad", "median_mad_asinh", "mean_std", "mean_std_asinh", "last_diff", "last_diff_asinh")
@@ -84,6 +93,8 @@ MO_OFFSETS = (1, 4, 16)  # in patches: blocks [o + (d-1) p, o + d p)
 MO_MIN_HISTORY = 32
 MO_MAX_CONTEXT = 512
 
+COARSE_FACTOR = 4  # two resolutions: native steps averaged per coarse step
+
 
 def patch_tokens(x: Tensor, observed: Tensor, real: Tensor, p: int) -> tuple[Tensor, Tensor]:
     """[N, T] (T multiple of p) -> tokens [N, T/p, 2p] (values ++ mask), key mask [N, T/p]."""
@@ -94,14 +105,30 @@ def patch_tokens(x: Tensor, observed: Tensor, real: Tensor, p: int) -> tuple[Ten
     return tokens, real.view(N, T // p, p).any(-1)
 
 
+def coarse_tokens(x: Tensor, observed: Tensor, real: Tensor, p: int) -> tuple[Tensor, Tensor]:
+    """[N, T] (T multiple of COARSE_FACTOR * p) -> tokens [N, T / (COARSE_FACTOR p), 2p]: per block
+    of COARSE_FACTOR steps, the mean of its observed values (0 if none) ++ its observed fraction;
+    key mask: the token covers a real step."""
+    N, T = x.shape
+    f, n_tok = COARSE_FACTOR, T // (COARSE_FACTOR * p)
+    obs = observed & real
+    w = obs.to(x.dtype).view(N, T // f, f)
+    count = w.sum(-1)
+    mean = torch.where(obs, x, torch.zeros_like(x)).view(N, T // f, f).sum(-1) / count.clamp_min(1.0)
+    tokens = torch.cat([mean.view(N, n_tok, p), (count / f).view(N, n_tok, p)], dim=-1)
+    return tokens, real.view(N, n_tok, f * p).any(-1)
+
+
 class PatchEncoder(nn.Module):
     def __init__(self, cfg: JepaConfig) -> None:
         super().__init__()
         self.embed = ResidualMLP(2 * cfg.patch_size, cfg.embed_hidden, cfg.d_model)
         self.blocks = nn.ModuleList(Block(cfg, cfg.causal_encoder) for _ in range(cfg.n_layers))
 
-    def forward(self, tokens: Tensor, positions: Tensor, key_mask: Tensor) -> Tensor:
+    def forward(self, tokens: Tensor, positions: Tensor, key_mask: Tensor, scale: Tensor | None = None) -> Tensor:
         h = self.embed(tokens)
+        if scale is not None:  # [P, d] added to the embeddings (scale indication of coarse tokens)
+            h = h + scale.to(h.dtype)
         for block in self.blocks:
             h = block(h, positions, key_mask)
         return h
@@ -198,16 +225,39 @@ class JepaForecaster(SeriesForecaster):
             nn.init.zeros_(self.anchor_logits.weight)
             with torch.no_grad():
                 self.anchor_logits.bias.copy_(torch.tensor([4.0, 0.0, 0.0]))
+        if cfg.two_resolution:
+            if cfg.two_resolution < 0 or cfg.two_resolution % cfg.patch_size:
+                raise ValueError("two_resolution must be a positive multiple of patch_size")
+            if cfg.dense_weight > 0:
+                raise ValueError("dense_weight predicts native patches: not with two_resolution")
+            # zero init (no random draw: the other weights start as in the single-resolution model)
+            self.coarse_scale = nn.Parameter(torch.zeros(cfg.d_model))
 
     def num_parameters(self) -> int:
         return sum(p.numel() for p in self.parameters())
 
     # ------------------------------------------------------------------ forecast
-    def _history_tokens(self, x: Tensor, observed: Tensor, real: Tensor) -> tuple[Tensor, Tensor]:
-        pad = (-x.shape[1]) % self.cfg.patch_size
+    def _history_tokens(self, x: Tensor, observed: Tensor, real: Tensor) -> tuple[Tensor, Tensor, Tensor, Tensor | None]:
+        """History [N, T] -> tokens [N, P, 2p], key mask [N, P], positions [P] in patches counted
+        from the origin (last patch 0) and, with two resolutions, the coarse-token flags [P]."""
+        p, R = self.cfg.patch_size, self.cfg.two_resolution
+        pad = (-x.shape[1]) % p
         if pad:  # left-pad so the last patch ends exactly at the origin
             x, observed, real = (F.pad(t, (pad, 0)) for t in (x, observed, real))
-        return patch_tokens(x, observed, real, self.cfg.patch_size)
+        if not R or x.shape[1] <= R:
+            tokens, key_mask = patch_tokens(x, observed, real, p)
+            P = key_mask.shape[1]
+            return tokens, key_mask, torch.arange(P, device=x.device) - (P - 1), None
+        old = x.shape[1] - R  # steps before the boundary, left-padded to whole coarse tokens
+        cpad = (-old) % (COARSE_FACTOR * p)
+        c_tok, c_key = coarse_tokens(*(F.pad(t[:, :old], (cpad, 0)) for t in (x, observed, real)), p)
+        n_tok, n_key = patch_tokens(x[:, old:], observed[:, old:], real[:, old:], p)
+        Pc, Pn = c_key.shape[1], R // p
+        back = torch.arange(Pc - 1, -1, -1, device=x.device, dtype=torch.float32)  # 0 = next to the boundary
+        positions = torch.cat([-(Pn + COARSE_FACTOR * back + (COARSE_FACTOR - 1) / 2),
+                               torch.arange(Pn, device=x.device, dtype=torch.float32) - (Pn - 1)])
+        coarse = torch.arange(Pc + Pn, device=x.device) < Pc
+        return torch.cat([c_tok, n_tok], 1), torch.cat([c_key, n_key], 1), positions, coarse
 
     def forecast_series(self, x: Tensor, observed: Tensor, real: Tensor, horizon: int | None = None) -> Tensor:
         """One pass: [N, T] history -> [N, K * patch_size, Q], K = ceil(horizon / patch_size)
@@ -229,12 +279,13 @@ class JepaForecaster(SeriesForecaster):
         if self.renormalizes:
             loc, scale = series_stats(x, observed & real, self.norm_kind)
             x = self.to_model_space(x, loc, scale)
-        tokens, key_mask = self._history_tokens(x, observed, real)
+        tokens, key_mask, hist_pos, coarse = self._history_tokens(x, observed, real)
         N, P = key_mask.shape
         K = min(-(-(horizon or self.cfg.max_horizon) // p), self.max_queries)
-        # positions counted from the origin: history -(P-1)..0, future patches 1..K
-        positions = torch.arange(P + K, device=x.device) - (P - 1)
-        h = self.encoder(tokens, positions[:P], key_mask)
+        # positions counted from the origin in patches: history ..0, future patches 1..K
+        positions = torch.cat([hist_pos, torch.arange(1, K + 1, device=x.device, dtype=hist_pos.dtype)])
+        scale = None if coarse is None else coarse[:, None] * self.coarse_scale
+        h = self.encoder(tokens, hist_pos, key_mask, scale)
         if self.training and self.dense_head is not None and self._dense is None:  # first pass only
             self._dense = (h, tokens, key_mask)
 

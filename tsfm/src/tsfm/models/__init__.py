@@ -23,6 +23,8 @@ MODEL_PRESETS: dict[str, JepaConfig] = {
        for w in (0.05, 0.10, 0.25)},
     # campaign experiment 1: auxiliary forecasts from past origins, truncated prefixes (weight 0.10)
     "jepa_e0_n3_mo10": JepaConfig(**_N3, multi_origin_weight=0.10),
+    # campaign experiment 2: native patches on the last 512 steps, 4x coarser tokens before
+    "jepa_e0_n3_tr512": JepaConfig(**_N3, two_resolution=512),
     # small model for tests
     "jepa_tiny": JepaConfig(d_model=128, n_layers=4, n_pred_layers=2, n_heads=2, ffn_hidden=384,
                             embed_hidden=256, head_hidden=256),

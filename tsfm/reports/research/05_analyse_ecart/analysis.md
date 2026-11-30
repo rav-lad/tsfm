@@ -56,3 +56,24 @@
 - **Timestral-5M uses synthetic pretraining followed by mixed-data (real) post-training** (roadmap, section Timestral). A uniform 10 % deficit across domains, largest where real structure is richest, is what a real-data post-training would explain.
 - **Under the synthetic-only constraint, closing this gap is not established as possible.** More volume did not help E0 (30M episodes: 0.895 -> 0.891).
 - **Decision for the user:** keep the synthetic-only constraint (then aim at the WQL calibration gap and the high-frequency 5T/10T structure, the two measurable levers) or allow a real-data post-training stage, as Timestral does, under a separate label.
+
+## Follow-up (synthetic only, decided by the user): high frequency
+
+The target score is MASE only (`gift_verdict.py`), so calibration (WQL) does not move it. High frequency is the lever.
+
+| config | ours s0 / s1 | Timestral | ratio |
+|---|---|---|---|
+| bizitobs_l2c/5T/long | 1.171 / 1.178 | 0.603 | **1.95** |
+| bizitobs_l2c/5T/medium | 0.783 / 0.773 | 0.537 | **1.45** |
+| loop_seattle/5T/long | 1.017 / 1.000 | 0.793 | 1.27 |
+| loop_seattle/5T/medium | 0.993 / 0.945 | 0.756 | 1.28 |
+| bitbrains_fast_storage/5T (3 terms) | — | — | 1.16-1.19 |
+| 10S medium / long (4 configs) | — | — | 0.79-0.87 (won) |
+| 10S short (2 configs) | — | — | 1.12-1.15 |
+
+- **bizitobs_l2c/5T is a weekly cycle without a daily one.** The data has 7 variates of 31,968 steps. Its autocorrelation is 0.92 at lag 2016 (one week of 5-minute steps), but only 0.39 at 288 (one day) and -0.21 at 576; the time-of-day R² is 0.01. loop_seattle/5T is also more weekly than daily (autocorrelation 0.63-0.82 at 2016, 0.47-0.63 at 288).
+- **At context 2048, one week (2016 steps) is barely visible once.** A longer context helps (ctx 4096: bizitobs_l2c long 1.17 -> 1.00, medium 0.78 -> 0.68, both seeds) but leaves us far behind Timestral (0.60 / 0.54).
+- **The synthetic priors never show this case.** Every periodic generator draws periods that show at least 1.5 cycles in the context (`sample_period`, min_cycles 1.5), apart from 5 % "ambiguous" draws. The calendar generator's 5T weekly cycle is only a day-of-week modulation of a 288-step daily profile, never a smooth weekly cycle without a daily one. The model never learns to copy a cycle it has seen only once or twice, while Timestral does.
+- **These four configs** (bizitobs_l2c and loop_seattle, medium and long) carry about 14 % of the log gap. Matching Timestral on them alone would move the rel. MASE from ~0.790 to ~0.775.
+
+**Candidate experiment 06:** add periods with 1.0-1.5 visible cycles to the periodic priors (a fixed fraction), plus a weekly-only calendar profile at 5T. Validate on a new synthetic suite with periods in [L/1.5, L], under the same gates. GIFT runs only if the gates pass, with the 5T configs reported separately.

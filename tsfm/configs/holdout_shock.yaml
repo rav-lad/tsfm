@@ -1,0 +1,27 @@
+# Level-shock validation suite of campaign experiment 04 (separate from holdout_v2, whose 12 suites
+# keep defining R). Every record has a shock with a half-life and an amplitude never seen by
+# configs/train_v6_shock.yaml (bands held out there); half persist, half decay. Seeds in the
+# "val_ood/shock_*" namespace. scripts/analyze_shock.py splits the errors by shock age at the origin.
+base_config: train_v6.yaml
+version: holdout_shock
+
+common_overrides:
+  augmentations: {probability_any: 0.0}
+  sequence:
+    context_lengths: {"128-1024": 1.0}
+    horizons: {"24-192": 1.0}
+
+suites:
+  val3_level_shock:
+    split: val_ood/shock_level
+    n: 2000
+    overrides:
+      generator_mix: {regime_sde: 1.0}
+      univariate_generators:
+        regime_sde:
+          kinds: {regime_ou: 0.35, regime_drift: 0.25, jump_diffusion: 0.20, regime_gbm: 0.20}
+          level_shock:
+            fraction: 1.0
+            half_life_band: [16.0, 32.0]
+            amplitude_band: [8.0, 12.0]
+            band_mode: only

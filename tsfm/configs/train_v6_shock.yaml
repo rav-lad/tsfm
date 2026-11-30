@@ -1,0 +1,14 @@
+# Campaign experiment 04 (docs/campagne-timestral-5m.md, experiment 3): train_v6 with the level-shock
+# prior on 20 % of the regime_sde records (not inside composites). Same seed and family mix as
+# train_v6: the records left untouched, and the base path of the shocked ones, are identical.
+# Half-lives in [16, 32] steps and amplitudes in [8, 12] are held out for configs/holdout_shock.yaml.
+extends: train_v6.yaml
+overrides:
+  stage: model_v6_level_shock
+  univariate_generators:
+    regime_sde:
+      level_shock:
+        fraction: 0.20
+        half_life_band: [16.0, 32.0]
+        amplitude_band: [8.0, 12.0]
+        band_mode: exclude

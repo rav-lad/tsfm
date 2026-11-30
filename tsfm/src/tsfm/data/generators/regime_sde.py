@@ -18,6 +18,12 @@ Numerics:
 - regime changes happen on the observation grid.
 The recursions run as plain-Python loops over floats (no numba dependency),
 about 1–3 ms per 1,500-step series.
+
+Level-shock prior (``level_shock`` parameter, campaign experiment 04, off by default): a fraction
+of the records get a recent level shock on top of their path, which either persists or decays
+back with a half-life. Before the shock age discriminates the two, the future is a real mixture.
+The shock draws come after every other draw of the record, so the base path, and every record
+left untouched, are identical to those of the generator without the prior.
 """
 
 from __future__ import annotations
@@ -55,6 +61,65 @@ def _ou_path(y0: float, mu: np.ndarray, theta: np.ndarray, sigma: np.ndarray, ep
         y = a_l[t] * y + b_l[t]
         out[t] = y
     return np.array(out)
+
+
+LEVEL_SHOCK_DEFAULTS = {
+    "fraction": 0.0,                   # share of the records that get a shock
+    "p_persist": 0.5,                  # persist vs decay back
+    "half_life_range": (2.0, 512.0),   # steps, log-uniform
+    "amplitude_range": (3.0, 30.0),    # in robust std of the one-step changes of the history, log-uniform
+    "max_age": 256,                    # shock at most this many steps before the end of the first L steps
+    "half_life_band": None,            # [lo, hi]: excluded (training) or the only values (validation)
+    "amplitude_band": None,
+    "band_mode": "exclude",
+}
+
+
+def _robust_step_scale(x: np.ndarray) -> float:
+    d = np.diff(x)
+    s = 1.4826 * float(np.median(np.abs(d - np.median(d)))) if len(d) else 0.0
+    if s < 1e-8:
+        s = float(np.std(d)) if len(d) else 0.0
+    return s if s > 1e-8 else 1.0
+
+
+def _banded_log_uniform(rng: np.random.Generator, lo: float, hi: float, band, mode: str) -> float:
+    if band is None:
+        return log_uniform(rng, lo, hi)
+    b_lo, b_hi = band
+    if mode == "only":
+        return log_uniform(rng, b_lo, b_hi)
+    if mode != "exclude":
+        raise ValueError(f"band_mode must be 'exclude' or 'only', got {mode!r}")
+    # log-uniform on [lo, hi] minus the band: pick a side in proportion to its log length
+    left, right = max(np.log(b_lo / lo), 0.0), max(np.log(hi / b_hi), 0.0)
+    if rng.random() * (left + right) < left:
+        return log_uniform(rng, lo, min(b_lo, hi))
+    return log_uniform(rng, max(b_hi, lo), hi)
+
+
+def add_level_shock(rng: np.random.Generator, y: np.ndarray, context_length: int, multiplicative: bool,
+                    cfg: dict) -> tuple[np.ndarray, dict]:
+    """Level shock at t0 (inside the first ``context_length`` steps, so always before the origin):
+    s(t) = A for t >= t0 (persist) or A * 2^(-(t - t0) / h) (decay); additive, or in log space for
+    positive series. A = amplitude x robust std of the one-step changes of the first L steps."""
+    n, L = len(y), min(int(context_length), len(y))
+    max_age = max(1, min(int(cfg["max_age"]), L // 2))
+    age = int(np.floor(log_uniform(rng, 1.0, max_age + 1.0)))   # steps between t0 and the end of the first L
+    t0 = L - age
+    persist = bool(rng.random() < cfg["p_persist"])
+    half_life = _banded_log_uniform(rng, *cfg["half_life_range"], cfg["half_life_band"], cfg["band_mode"])
+    k = _banded_log_uniform(rng, *cfg["amplitude_range"], cfg["amplitude_band"], cfg["band_mode"])
+    sign = 1.0 if rng.random() < 0.5 else -1.0
+    base = np.log(np.maximum(y[:L], 1e-12)) if multiplicative else y[:L]
+    A = sign * k * _robust_step_scale(base)
+    s = np.zeros(n)
+    dt = np.arange(n - t0, dtype=float)
+    s[t0:] = A if persist else A * np.exp2(-dt / half_life)
+    out = y * np.exp(s) if multiplicative else y + s
+    info = {"t0": t0, "age_at_context_end": age, "persist": persist, "half_life": float(half_life),
+            "amplitude": float(k), "shock": float(A), "multiplicative": multiplicative}
+    return out, info
 
 
 class RegimeSDEGenerator(Generator):
@@ -141,6 +206,9 @@ class RegimeSDEGenerator(Generator):
             lat.update(drift=drift.tolist(), vol=vol.tolist())
 
         y = y + float(rng.normal(0, 2)) if support == Support.REAL else y
+        shock_cfg = {**LEVEL_SHOCK_DEFAULTS, **(self.params.get("level_shock") or {})}
+        if shock_cfg["fraction"] > 0 and rng.random() < shock_cfg["fraction"]:
+            y, lat["level_shock"] = add_level_shock(rng, y, context_length, support == Support.NONNEGATIVE, shock_cfg)
         meta = {
             "kind": kind,
             "support": support,

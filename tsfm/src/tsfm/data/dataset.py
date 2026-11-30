@@ -90,6 +90,9 @@ class SyntheticEpisodeSource:
             # (held-out kinds, period band) also hold inside composites.
             comp_cfg = params("composite")
             base = self.generators or {f: REGISTRY[f](**prior) for f in REGISTRY if f != "composite"}
+            # the level-shock prior applies to regime_sde records only, not to composite components
+            base = {f: REGISTRY[f](**{k: v for k, v in params(f).items() if k != "level_shock"})
+                    if "level_shock" in params(f) else g for f, g in base.items()}
             self.generators["composite"] = REGISTRY["composite"](
                 components=base, component_mix=comp_cfg.pop("component_mix", None), **comp_cfg
             )

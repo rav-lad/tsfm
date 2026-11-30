@@ -1,7 +1,7 @@
 """Failure analysis of GIFT-Eval results (roadmap §5.4): where does the gap come from?
 
-    uv run python scripts/analyze_gift.py reports/gift_eval/approach1/jepa_e0_v6_best_sym.csv
-    uv run python scripts/analyze_gift.py --summary reports/gift_eval/approach1/*.csv
+    uv run python scripts/analyze_gift.py reports/gift_eval/e0_v6_best_sym.csv
+    uv run python scripts/analyze_gift.py --summary reports/gift_eval/*.csv
 
 Per config, ``gap = log(MASE ours / MASE ref)`` (ref = Timestral-5M by default). The
 leaderboard aggregate is exp(mean of log(MASE / Seasonal-Naive MASE)), so

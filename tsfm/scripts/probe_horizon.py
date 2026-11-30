@@ -1,8 +1,8 @@
 """Forecast-horizon consistency probe (roadmap §5.3).
 
-    uv run python scripts/probe_horizon.py --model runs/approach1/jepa_e0_v6/best.pt
+    uv run python scripts/probe_horizon.py --model runs/e0_v6/best.pt
 
-The JEPA predictor attends jointly over [history ; K future queries] with
+The predictor attends jointly over [history ; K future queries] with
 K = ceil(horizon / patch_size), so the first steps may depend on the requested
 horizon. For the same histories, forecast with each requested horizon H and compare
 the first ``k`` steps with the H = 1024 forecast:

@@ -16,11 +16,6 @@
   <img src="docs/assets/architecture.svg" width="100%" alt="Animated diagram of the model: the history is normalized and cut into 16-step patches, an encoder reads the patch tokens, a predictor attends over the encoded history and learned future queries, and a head turns each query into 16 steps by 9 quantiles.">
 </p>
 
-The model never sees a real series during training. Every training example comes from a
-synthetic generator and is drawn on the fly. On the 97 GIFT-Eval configurations it scores
-0.790 relative MASE: 21 % better than Seasonal Naive, and ahead of Chronos-Bolt-Small, which is
-11 times larger and trained on real data.
-
 ## Results
 
 <p align="center"><img src="docs/assets/gift_eval.svg" width="100%" alt="GIFT-Eval relative MASE by model"></p>
@@ -34,17 +29,12 @@ synthetic generator and is drawn on the fly. On the 97 GIFT-Eval configurations 
 | Seasonal Naive | — | — | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
 | Naive | — | — | 1.270 | 1.143 | 1.463 | 1.453 | 1.591 |
 
-The MASE and WQL columns are geometric means over configurations of the score divided by
-the Seasonal Naive score. Lower is better. The reference models use the official leaderboard
-numbers on the same 97 configurations. tsfm is the mean of two training seeds (0.792 and
-0.787), evaluated with a 2048-step context. Per-configuration results are in
-[`tsfm/reports/gift_eval/approach1/`](tsfm/reports/gift_eval/approach1/).
+Scores are relative to Seasonal Naive (1.0). Lower is better.
+Per-dataset results: [seed 0](tsfm/reports/gift_eval/tsfm_long_best_sym_fh_ctx2048.md), [seed 1](tsfm/reports/gift_eval/tsfm_long_s1_best_sym_fh_ctx2048.md).
 
 ### Synthetic capability suites
 
-Twelve frozen synthetic suites, each isolating one ability, are used for model decisions so that
-GIFT-Eval does not become a tuning set. Scores are median MASE (lower is better) for seed 0; bold
-marks the best column.
+Model choices are made on these synthetic tests, not on GIFT-Eval. Median MASE, lower is better.
 
 | suite | what it tests | Seasonal Naive | best baseline | tsfm |
 |:--|:--|--:|--:|--:|
@@ -61,8 +51,7 @@ marks the best column.
 | regime shift | level and drift switches | 4.210 | **3.237** | 3.848 |
 | random walk | persistence | 5.583 | **4.509** | 5.447 |
 
-The model still loses to the naive forecast on random walks and regime shifts at multi-step
-horizons. That is the main weakness left.
+Main weakness: random walks and regime shifts.
 
 ### Progress
 
@@ -79,7 +68,7 @@ horizons. That is the main weakness left.
 | N3: per-series mean / std + asinh normalization inside the model (2 seeds) | 0.796 |
 | post-training on contexts up to 8192 (2 seeds) | **0.790** |
 
-Ideas that did not help, or not enough to keep, each tested against the reference of the time:
+Ideas that did not help:
 
 | idea | result | reference |
 |:--|--:|--:|
@@ -92,13 +81,11 @@ Ideas that did not help, or not enough to keep, each tested against the referenc
 | sampling more short horizons | 0.809 | 0.796 |
 | four more generators (causal graphs, non-stationary SDEs, rhythms, ETS) | 0.801–0.810 | 0.796 |
 
-Every run, with seeds, settings and analysis, is in the [experiment log](tsfm/reports/EXPERIMENTS.md)
-(written in French).
+All runs: [experiment log](tsfm/reports/EXPERIMENTS.md) (in French).
 
 ## Model
 
-Preset `jepa_e0_n3`. The name is historical: E0 is the forecasting backbone of a JEPA experiment,
-trained without the JEPA loss.
+Preset `tsfm` in [`forecaster.py`](tsfm/src/tsfm/models/forecaster.py).
 
 - **Normalization.** Each series is rescaled from its visible history:
   `u = asinh((x - mean) / std)`. The asinh keeps spikes and heavy tails in a bounded range.
@@ -130,10 +117,8 @@ Eight generator families, mixed as follows in [`train_v6.yaml`](tsfm/configs/tra
 | `events_counts` | 9 % | intermittent demand, counts, spikes, level shifts, promotions |
 | `gaussian_process` | 8 % | random compositions of kernels (KernelSynth-style) |
 
-Contexts range from 32 to 2048 steps and horizons from 24 to 1024. Series can have missing
-values and support-aware augmentations. An episode is a pure function of its sample id, so the
-stream never repeats and a run resumes exactly where it stopped. Details:
-[data guide](docs/data.md) and [full specification](docs/data_reference.md).
+Contexts of 32 to 2048 steps, horizons of 24 to 1024, with missing values. Every example is
+generated on the fly. Details: [data guide](docs/data.md), [specification](docs/data_reference.md).
 
 ## Training
 
@@ -154,11 +139,11 @@ uv run python scripts/build_holdouts.py --holdout configs/holdout_v2.yaml --out 
 uv run python scripts/eval_gift.py --download                 # GIFT-Eval, 1.6 GB
 
 # N3: training, then GIFT-Eval, capability suites and the anchoring probe
-WORKERS=44 bash scripts/run_experiment.sh jepa_e0_n3
+WORKERS=44 bash scripts/run_experiment.sh tsfm
 
 # long-context post-training (the reported model)
-DATA=configs/train_long.yaml INIT=runs/approach1/jepa_e0_n3/best.pt LR=3e-4 WARMUP=200 \
-    WORKERS=44 bash scripts/run_experiment.sh jepa_e0_n3 jepa_e0_n3_long 1000000
+DATA=configs/train_long.yaml INIT=runs/tsfm/best.pt LR=3e-4 WARMUP=200 \
+    WORKERS=44 bash scripts/run_experiment.sh tsfm tsfm_long 1000000
 ```
 
 Forecasting with a checkpoint:
@@ -167,7 +152,7 @@ Forecasting with a checkpoint:
 from tsfm.training.trainer import load_model
 from tsfm.benchmarks.predictor import model_predictor
 
-model = load_model("runs/approach1/jepa_e0_n3_long/best.pt")
+model = load_model("runs/tsfm_long/best.pt")
 predict = model_predictor(model, max_context=2048, full_horizon=True)
 median, quantiles = predict(contexts, prediction_length=48, seasonality=24)  # contexts: list of 1-D arrays
 ```
@@ -177,7 +162,7 @@ median, quantiles = predict(contexts, prediction_length=48, seasonality=24)  # c
 ```
 docs/                     data guide, data specification, research roadmap, figures
 tsfm/src/tsfm/data/       episodes, generators, masks, augmentations, frozen suites
-tsfm/src/tsfm/models/     the forecaster (jepa.py) and its blocks (layers.py)
+tsfm/src/tsfm/models/     the forecaster (forecaster.py) and its blocks (layers.py)
 tsfm/src/tsfm/training/   on-the-fly data loader, trainer, loss, suite evaluation
 tsfm/src/tsfm/benchmarks/ GIFT-Eval implementation and model wrapper
 tsfm/configs/             training distributions and frozen suites
@@ -185,8 +170,7 @@ tsfm/scripts/             training, evaluation, analysis
 tsfm/reports/             experiment log, GIFT-Eval and suite reports for every run
 ```
 
-The figures are generated by [`docs/assets/make_figures.py`](docs/assets/make_figures.py). Code
-from rejected experiments is kept under the git tag `pre-cleanup`.
+Code from rejected experiments is under the git tag `pre-cleanup`.
 
 ## License
 

@@ -2,11 +2,11 @@
 # One experiment, end to end: training (fp32, pinball averaged per series), then GIFT-Eval
 # (symmetric averaging, full-horizon queries), the capability suites and the anchoring probe.
 #
-#     bash scripts/run_experiment.sh jepa_e0_n3 [name] [episodes]      # from tsfm/; rerun to resume
-#     SEED=1 bash scripts/run_experiment.sh jepa_e0_n3 jepa_e0_n3_s1
+#     bash scripts/run_experiment.sh tsfm [name] [episodes]      # from tsfm/; rerun to resume
+#     SEED=1 bash scripts/run_experiment.sh tsfm tsfm_s1
 #     # best model: long-context post-training of N3 (1M episodes, lr 3e-4)
-#     DATA=configs/train_long.yaml INIT=runs/approach1/jepa_e0_n3/best.pt LR=3e-4 WARMUP=200 \
-#         bash scripts/run_experiment.sh jepa_e0_n3 jepa_e0_n3_long 1000000
+#     DATA=configs/train_long.yaml INIT=runs/tsfm/best.pt LR=3e-4 WARMUP=200 \
+#         bash scripts/run_experiment.sh tsfm tsfm_long 1000000
 #
 # Default: 4M episodes of configs/train_v6.yaml. PY overrides the interpreter (default
 # .venv/bin/python), WORKERS the number of data workers (default 12; ~1 per spare vCPU on a cloud
@@ -20,11 +20,11 @@ PY=${PY:-.venv/bin/python}
 WORKERS=${WORKERS:-12}
 DATA=${DATA:-configs/train_v6.yaml}
 MAXCTX=${MAXCTX:-2048}
-MODEL=${1:?model preset, see tsfm.models.MODEL_PRESETS (best: jepa_e0_n3)}
+MODEL=${1:?model preset, see tsfm.models.MODEL_PRESETS (best: tsfm)}
 NAME=${2:-$MODEL}
 EPISODES=${3:-4000000}
-DIR=runs/approach1/$NAME
-OUT=reports/gift_eval/approach1
+DIR=runs/$NAME
+OUT=reports/gift_eval
 mkdir -p "$DIR"
 
 $PY -u scripts/train.py --model "$MODEL" --data-config "$DATA" --run-dir "$DIR" \

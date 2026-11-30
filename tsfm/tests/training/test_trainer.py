@@ -11,12 +11,12 @@ import torch
 
 from tsfm.data import SyntheticEpisodeSource, load_config
 from tsfm.data.frozen import write_suite
-from tsfm.models import MODEL_PRESETS, QUANTILES, JepaConfig, JepaForecaster
+from tsfm.models import MODEL_PRESETS, QUANTILES, Forecaster, ModelConfig
 from tsfm.training.evaluate import evaluate_suite
 from tsfm.training.trainer import Trainer, TrainConfig, load_model, lr_factor
 
 CONFIG = Path(__file__).parents[2] / "configs" / "data_v0.yaml"  # univariate, horizons <= 192: fast
-TINY = JepaConfig(n_layers=1, n_pred_layers=1, d_model=64, n_heads=2, ffn_hidden=128, embed_hidden=64,
+TINY = ModelConfig(n_layers=1, n_pred_layers=1, d_model=64, n_heads=2, ffn_hidden=128, embed_hidden=64,
                   head_hidden=128, max_horizon=256, normalization="mean_std_asinh")
 
 
@@ -72,12 +72,12 @@ def test_evaluate_suite_reports_baselines(tmp_path):
     src = SyntheticEpisodeSource(load_config(CONFIG), split="val_id")
     write_suite(tmp_path / "suite", [src.episode(i) for i in range(20)], {"name": "test"})
     cache: dict = {}
-    res = evaluate_suite(JepaForecaster(TINY), tmp_path / "suite", batch_size=8, cache=cache)
+    res = evaluate_suite(Forecaster(TINY), tmp_path / "suite", batch_size=8, cache=cache)
     assert res["n_series"] == 20
     for k in ("mase_model", "mase_naive", "mase_seasonal_naive", "mase_best", "win_rate_vs_best"):
         assert k in res
     assert res["mase_best"] <= res["mase_seasonal_naive"]
-    again = evaluate_suite(JepaForecaster(TINY), tmp_path / "suite", batch_size=8, cache=cache)
+    again = evaluate_suite(Forecaster(TINY), tmp_path / "suite", batch_size=8, cache=cache)
     assert again["mase_best"] == res["mase_best"]  # baselines served from the cache
 
 
@@ -134,18 +134,18 @@ def test_unknown_model_preset(tmp_path):
 def test_evaluate_suite_quantile_metrics(tmp_path):
     src = SyntheticEpisodeSource(load_config(CONFIG), split="val_id")
     write_suite(tmp_path / "suite", [src.episode(i) for i in range(20)], {"name": "test"})
-    res = evaluate_suite(JepaForecaster(TINY), tmp_path / "suite", batch_size=8)
+    res = evaluate_suite(Forecaster(TINY), tmp_path / "suite", batch_size=8)
     assert res["sql_model"] > 0
     assert 0.0 <= res["coverage"] <= 1.0
     assert res["coverage_nominal"] == pytest.approx(0.8)
 
 
 def test_preset_run_resumes(tmp_path):
-    straight = Trainer(_cfg(tmp_path / "a", model="jepa_tiny"))
+    straight = Trainer(_cfg(tmp_path / "a", model="tiny"))
     straight.train()
-    first = Trainer(_cfg(tmp_path / "b", model="jepa_tiny", stop_after_steps=3))
+    first = Trainer(_cfg(tmp_path / "b", model="tiny", stop_after_steps=3))
     first.train()
-    second = Trainer(_cfg(tmp_path / "b", model="jepa_tiny"), resume=True)
+    second = Trainer(_cfg(tmp_path / "b", model="tiny"), resume=True)
     second.train()
     for (k, a), b in zip(straight.model.state_dict().items(), second.model.state_dict().values()):
         assert torch.equal(a, b), k
@@ -154,8 +154,8 @@ def test_preset_run_resumes(tmp_path):
 
 
 def test_dense_tiny_run_logs_the_auxiliary_loss(tmp_path):
-    cfg = replace(MODEL_PRESETS["jepa_tiny"], normalization="mean_std_asinh", causal_encoder=True, dense_weight=0.1)
-    t = Trainer(_cfg(tmp_path, model="jepa_tiny"), cfg)
+    cfg = replace(MODEL_PRESETS["tiny"], normalization="mean_std_asinh", causal_encoder=True, dense_weight=0.1)
+    t = Trainer(_cfg(tmp_path, model="tiny"), cfg)
     t.train()
     rec = [json.loads(x) for x in (tmp_path / "metrics.jsonl").read_text().splitlines()][-1]
     assert {"pinball", "dense"} <= rec.keys() and rec["dense"] > 0

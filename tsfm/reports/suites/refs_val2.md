@@ -2,7 +2,7 @@
 
 Median MASE per suite (single pass, full-horizon queries); last row: geometric mean over suites of median MASE / median seasonal-naive MASE. Coverage of [q0.1, q0.9] in parentheses (nominal 80 %).
 
-| suite | seasonal naive | best baseline | init_jepa_e0_v6_best | init_jepa_e0_n3_best | init_jepa_e0_n3_post_best |
+| suite | seasonal naive | best baseline | init_e0_v6_best | init_tsfm_best | init_tsfm_post_best |
 |---|---:|---:|---:|---:|---:|
 | val2_ar | 1.009 | 0.735 | 0.747 (77%) | 0.739 (80%) | 0.741 (80%) |
 | val2_external | 1.496 | 1.202 | 1.109 (76%) | 0.993 (79%) | 0.981 (77%) |

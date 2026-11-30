@@ -1,8 +1,8 @@
 # TSFM — journal de toutes les expériences
 
 État au 2026-11-29. Toutes les expériences suivent l'approche 1 : données synthétiques générées
-à la volée, aucune donnée réelle à l'entraînement. Les runs sont dans `runs/approach1/` (non
-versionnés) et les rapports dans `reports/gift_eval/approach1/` et `reports/suites/` (versionnés).
+à la volée, aucune donnée réelle à l'entraînement. Les runs sont dans `runs/` (non
+versionnés) et les rapports dans `reports/gift_eval/` et `reports/suites/` (versionnés).
 
 > **Nettoyage du dépôt (2026-11-29).** Le code ne garde que le modèle E0 et ses variantes
 > encore en test. Le code des expériences rejetées a été retiré : modèles V0 / V1 / V2, JEPA E1,
@@ -40,25 +40,25 @@ aux contextes 128 / 512 / 1024.
 | abl_naive_scale | V1 + poids naive-scale | 6.64M | train_v1 | 4M | 1.029 | 0.933 | 1.146 | 1.193 | 0.732 | — |
 | abl_aug | V1 + augmentations TiRex | 6.64M | train_v1_aug | 4M | 1.023 | 0.912 | 1.176 | 1.203 | 0.736 | — |
 | v2_3h | V2 (future tokens) | 5.26M | train_v2 | 10M | 1.009 | 0.999 | 1.014 | 1.031 | 0.698 | 2.42 |
-| jepa_e0 | E0 (pas de JEPA) | 4.25M | train_v2 | 4M | 0.895 | 0.863 | 0.925 | 0.955 | 0.632 | 1.14 / 1.06 / 1.06 |
+| e0 | E0 (pas de JEPA) | 4.25M | train_v2 | 4M | 0.895 | 0.863 | 0.925 | 0.955 | 0.632 | 1.14 / 1.06 / 1.06 |
 | jepa_e1 | E1 (+JEPA) | 4.28M | train_v2 | 4M | 0.911 | 0.866 | 0.953 | 0.994 | 0.640 | 1.09 / 1.08 / 1.10 |
-| jepa_e0_30m | E0 | 4.25M | train_v2 | 30M | 0.891 | 0.861 | 0.909 | 0.953 | 0.619 | 1.17 / 1.04 / 1.05 |
-| jepa_e0_v3b | E0 | 4.25M | train_v3 | 4M | 0.892 | 0.856 | 0.931 | 0.954 | 0.615 | 1.13 / 1.05 / 1.07 |
-| jepa_e0_v4 | E0 | 4.25M | train_v4 (supprimée) | 4M | 0.914 | 0.897 | 0.919 | 0.952 | 0.640 | 2.17 / 1.67 / 1.65 |
-| jepa_e0_v5 | E0 | 4.25M | train_v5 | 4M | 0.891 | 0.884 | 0.878 | 0.923 | 0.624 | 1.98 / 1.41 / 1.32 |
-| **jepa_e0_v6** | **E0** | **4.25M** | **train_v6** | **4M** | **0.865** | **0.846** | **0.874** | **0.908** | **0.603** | 1.19 / 1.07 / 1.08 |
-| jepa_e0_v7 | E0 | 4.25M | train_v7 | 4M | 0.894 | 0.875 | 0.903 | 0.938 | 0.627 | 1.25 / 1.07 / 1.12 |
-| jepa_e0_v7b | E0 + loss 1/√h | 4.25M | train_v6 | 4M | 0.879 | 0.859 | 0.889 | 0.922 | 0.613 | 1.61 / 1.45 / 1.33 |
-| jepa_e0_v6 `_fh` (3 seeds) | E0, inférence full-horizon | 4.25M | train_v6 | 4M | 0.855 ± 0.014 | 0.822 | 0.885 | 0.918 | 0.598 | 1.02 / 1.01 / 1.04 |
-| jepa_e0_n1 `_fh` (2 seeds) | E0 + MAD/asinh | 4.25M | train_v6 | 4M | 0.820 | 0.782 | 0.860 | 0.885 | 0.565 | 1.02 / 1.02 / 1.04 |
-| jepa_e0_n2 `_fh` (2 seeds) | E0 + mean/std | 4.25M | train_v6 | 4M | 0.819 | 0.789 | 0.838 | 0.883 | 0.574 | 1.02 / 1.03 / 1.05 |
-| jepa_e0_n3 `_fh` (2 seeds) | E0 + mean/std + asinh | 4.25M | train_v6 | 4M | 0.796 | 0.768 | 0.815 | 0.854 | 0.556 | 1.03 / 1.03 / 1.05 |
-| jepa_e0_n4 `_fh` | E0 + dernière valeur/\|Δx\| | 4.25M | train_v6 | 4M | 0.936 | 0.899 | 0.978 | 0.995 | 0.640 | 1.03 / 1.02 / 1.03 |
-| **jepa_e0_n3_long `_fh` (2 seeds)** | **N3 + post-entraînement long** | **4.25M** | **train_v6 → train_long** | **4M + 1M** | **0.790** | **0.765** | **0.807** | **0.842** | **0.552** | — |
+| e0_30m | E0 | 4.25M | train_v2 | 30M | 0.891 | 0.861 | 0.909 | 0.953 | 0.619 | 1.17 / 1.04 / 1.05 |
+| e0_v3b | E0 | 4.25M | train_v3 | 4M | 0.892 | 0.856 | 0.931 | 0.954 | 0.615 | 1.13 / 1.05 / 1.07 |
+| e0_v4 | E0 | 4.25M | train_v4 (supprimée) | 4M | 0.914 | 0.897 | 0.919 | 0.952 | 0.640 | 2.17 / 1.67 / 1.65 |
+| e0_v5 | E0 | 4.25M | train_v5 | 4M | 0.891 | 0.884 | 0.878 | 0.923 | 0.624 | 1.98 / 1.41 / 1.32 |
+| **e0_v6** | **E0** | **4.25M** | **train_v6** | **4M** | **0.865** | **0.846** | **0.874** | **0.908** | **0.603** | 1.19 / 1.07 / 1.08 |
+| e0_v7 | E0 | 4.25M | train_v7 | 4M | 0.894 | 0.875 | 0.903 | 0.938 | 0.627 | 1.25 / 1.07 / 1.12 |
+| e0_v7b | E0 + loss 1/√h | 4.25M | train_v6 | 4M | 0.879 | 0.859 | 0.889 | 0.922 | 0.613 | 1.61 / 1.45 / 1.33 |
+| e0_v6 `_fh` (3 seeds) | E0, inférence full-horizon | 4.25M | train_v6 | 4M | 0.855 ± 0.014 | 0.822 | 0.885 | 0.918 | 0.598 | 1.02 / 1.01 / 1.04 |
+| e0_n1 `_fh` (2 seeds) | E0 + MAD/asinh | 4.25M | train_v6 | 4M | 0.820 | 0.782 | 0.860 | 0.885 | 0.565 | 1.02 / 1.02 / 1.04 |
+| e0_n2 `_fh` (2 seeds) | E0 + mean/std | 4.25M | train_v6 | 4M | 0.819 | 0.789 | 0.838 | 0.883 | 0.574 | 1.02 / 1.03 / 1.05 |
+| tsfm `_fh` (2 seeds) | E0 + mean/std + asinh | 4.25M | train_v6 | 4M | 0.796 | 0.768 | 0.815 | 0.854 | 0.556 | 1.03 / 1.03 / 1.05 |
+| e0_n4 `_fh` | E0 + dernière valeur/\|Δx\| | 4.25M | train_v6 | 4M | 0.936 | 0.899 | 0.978 | 0.995 | 0.640 | 1.03 / 1.02 / 1.03 |
+| **tsfm_long `_fh` (2 seeds)** | **N3 + post-entraînement long** | **4.25M** | **train_v6 → train_long** | **4M + 1M** | **0.790** | **0.765** | **0.807** | **0.842** | **0.552** | — |
 
 v0 et v1 sont en non-sym. Pour v1_long et v1_gpu_8h, la colonne « all » donne les deux, et les
 colonnes short/med/long sont en sym. À partir des ablations, tous les scores sont en sym.
-Le meilleur résultat actuel est **jepa_e0_n3_long : 0.790 sur 2 seeds** (0.792 / 0.787, contexte
+Le meilleur résultat actuel est **tsfm_long : 0.790 sur 2 seeds** (0.792 / 0.787, contexte
 2048), soit N3 (mean/std + asinh, 0.796) post-entraîné 1M épisodes sur des contextes jusqu'à 8192
 (voir Phase 5). Références précédentes : N3 à 0.796, v6 à 0.855 ± 0.014 sur 3 seeds (Phase 0).
 
@@ -134,8 +134,8 @@ Le checkpoint `best.pt` est choisi sur la MASE de val_id.
 - Matériel :
   - v0, v1 : CPU.
   - v1_long : environ 5 h, environ 225 ep/s.
-  - v1_gpu_8h, ablations, v2_3h, jepa_e0/e1 : RX 6800 XT en local (ROCm, 12 workers).
-  - À partir de jepa_e0_30m : Nebius L40S preemptible (44 workers, environ 2400 à 2700 ep/s,
+  - v1_gpu_8h, ablations, v2_3h, e0/e1 : RX 6800 XT en local (ROCm, 12 workers).
+  - À partir de e0_30m : Nebius L40S preemptible (44 workers, environ 2400 à 2700 ep/s,
     environ 25 min pour 4M épisodes).
 - fp32 partout, sauf v0/v1 (amp sur CPU) et v1_gpu_8h (bf16). Le bf16 s'est révélé être la
   cause de l'ancrage cassé : à partir de là, tous les runs utilisent `--no-amp`.
@@ -167,7 +167,7 @@ canaux TARGET, historique seul          [N, L]
   32 × Q.
 - max_horizon 1024 en une seule passe, sans rollout. 5.26M paramètres.
 
-### 2.3 JEPA E0 / E1 (`src/tsfm/models/jepa.py`)
+### 2.3 JEPA E0 / E1 (`src/tsfm/models/forecaster.py`)
 
 ```
 canaux TARGET, historique seul           [N, L]
@@ -255,7 +255,7 @@ suivants sont en `--no-amp`.
 - Abandonné au profit de JEPA, avec ancrage explicite.
 
 ### JEPA E0 vs E1 (2026-11-24, 4M épisodes chacun, train_v2, GPU local)
-- **jepa_e0** : 0.895 / WQL 0.632. Nouveau meilleur score, et il bat V1 entraîné sur 30M
+- **e0** : 0.895 / WQL 0.632. Nouveau meilleur score, et il bat V1 entraîné sur 30M
   épisodes (0.927).
   - RW 1.14 / 1.06 / 1.06 : ancrage réparé.
   - m4 n'est plus pénalisé par les contextes longs.
@@ -267,7 +267,7 @@ suivants sont en `--no-amp`.
   - Débit environ 620 ep/s, contre environ 2060 pour E0.
 - Décision : on garde E0.
 
-### Volume de données (`jepa_e0_30m`, 2026-11-25, Nebius L40S)
+### Volume de données (`e0_30m`, 2026-11-25, Nebius L40S)
 - E0, train_v2, **30M épisodes**.
 - **Résultat** 0.891 / WQL 0.619, contre 0.895 à 4M : **le volume n'est pas le goulot**. On
   itère ensuite à 4M (environ 25 min par run).
@@ -277,7 +277,7 @@ suivants sont en `--no-amp`.
   - Contexte 2048 : 0.891, identique.
   - C'est une impasse.
 
-### Saisonnalité calendaire (`jepa_e0_v3b`, train_v3)
+### Saisonnalité calendaire (`e0_v3b`, train_v3)
 - Ajout de G8 `calendar_seasonal` (20 %), complex_periodic réduit à 5 %, suppression de
   l'exclusion de la bande P/L.
 - Première version abandonnée : les cibles normalisées étaient extrêmes. Elle a été corrigée
@@ -290,7 +290,7 @@ suivants sont en `--no-amp`.
   - fréquence D : 0.794 → 0.758.
 - En revanche, **10S s'effondre** (1.263 → 1.665), et W et A empirent.
 
-### Générateur web/cloud (`jepa_e0_v4`, train_v4)
+### Générateur web/cloud (`e0_v4`, train_v4)
 - train_v3 + générateur `web_cloud` (dérive bruitée non saisonnière, bursts), 10 %. Les parts
   sde et AR baissent à 0.17 / 0.11.
 - **Résultat** 0.914. RW 2.17 : l'ancrage est cassé, et 10S monte à 1.84.
@@ -299,7 +299,7 @@ suivants sont en `--no-amp`.
   base peu bruitée. **Il faut regarder les vraies séries cibles avant de concevoir un
   générateur.**
 
-### Trapèze 10S (`jepa_e0_v5`, train_v5)
+### Trapèze 10S (`e0_v5`, train_v5)
 - complex_periodic remis à 10 % + calendar_seasonal 0.2.0 (10S, P = 360, trapèze). sde et AR
   restent à 0.17 / 0.11.
 - **Résultat** 0.891 (short 0.884 / med **0.878** / long **0.923**, les meilleurs medium et
@@ -307,18 +307,18 @@ suivants sont en `--no-amp`.
 - 10S passe de 1.665 à 1.176.
 - Mais RW 1.98 : l'ancrage est cassé et short se dégrade.
 
-### Ancrage via la part random-walk (`jepa_e0_v6`, train_v6) — meilleur mix de données, base de toutes les phases suivantes
+### Ancrage via la part random-walk (`e0_v6`, train_v6) — meilleur mix de données, base de toutes les phases suivantes
 - v5 avec regime_sde 0.20 et autoregressive 0.13.
 - **Résultat 0.865** (short 0.846 / med 0.874 / long 0.908), WQL 0.603, RW 1.19 / 1.07 / 1.08.
 - Hypothèse confirmée : l'ancrage est très sensible à la part de données de type random walk
   (sde + AR). Il ne faut jamais la réduire.
 
-### Plus de random walk (`jepa_e0_v7`, train_v7)
+### Plus de random walk (`e0_v7`, train_v7)
 - sde 0.24 / AR 0.15, au détriment de trend_seasonal, du GP et des events.
 - **Résultat** 0.894 (short 0.875 / med 0.903 / long 0.938), RW 1.25. Pire que v6 sur tous
   les horizons.
 
-### Pondération d'horizon 1/√h (`jepa_e0_v7b`, train_v6)
+### Pondération d'horizon 1/√h (`e0_v7b`, train_v6)
 - v6 + `--loss-weighting inv_sqrt` (w_h = 1/√h : à H = 1024, les 24 premiers pas portent
   environ 15 % du poids).
 - **Résultat** 0.879 (short 0.859 / med 0.889 / long 0.922), RW 1.61. Pire que v6.
@@ -338,7 +338,7 @@ suivants sont en `--no-amp`.
   - us_births/M : 1.76 → 1.29.
 - **Correctif à l'inférence :** `model_predictor(full_horizon=True)` / `eval_gift.py
   --full-horizon` (suffixe `_fh`) demande toujours `max_horizon` puis tronque.
-- **jepa_e0_v6, même checkpoint :** **0.843** (short **0.811** / med 0.868 / long 0.907),
+- **e0_v6, même checkpoint :** **0.843** (short **0.811** / med 0.868 / long 0.907),
   WQL **0.591**, au lieu de 0.865 / 0.603. 23 configs sur 97 restent pires que Seasonal Naive.
 - **Probe RW en full-horizon :** **1.02 / 1.01 / 1.04**, au lieu de 1.19 / 1.07 / 1.08.
   - Une grande partie de « l'ancrage cassé » mesuré jusqu'ici venait de ce décalage (le probe
@@ -376,7 +376,7 @@ Conclusions révisées :
 ### Phase 0 — variance entre seeds de v6 (§5.1, Nebius L40S preemptible, 2026-11-26)
 - Même recette que v6 (train_v6, 4M épisodes). `--seed` ne change que l'initialisation : le
   flux de données est identique.
-- **jepa_e0_v6_s1** : la loss d'entraînement est quasi identique à celle de seed 0 (médianes
+- **e0_v6_s1** : la loss d'entraînement est quasi identique à celle de seed 0 (médianes
   +0.5 à 0.8 %), mais :
   - `best.pt` donne **1.019** en GIFT `_fh` (RW 1.15 / 1.66 / 2.13) ;
   - `last.pt` donne **0.853** (short 0.823 / med 0.880 / long 0.908), RW 1.03 / 1.02 / 1.05.
@@ -418,8 +418,8 @@ Conclusions révisées :
   d'environ 0.014 : il faut un écart d'au moins 0.03 pour conclure.
 
 ### Phase 1 — normalisations N1 à N4
-- Les normalisations sont faites **côté modèle** (`JepaConfig.normalization`, presets
-  `jepa_e0_n1` à `jepa_e0_n4`). Le batch arrive normalisé en median/MAD, puis le modèle
+- Les normalisations sont faites **côté modèle** (`ModelConfig.normalization`, presets
+  `e0_n1` à `e0_n4`). Le batch arrive normalisé en median/MAD, puis le modèle
   re-normalise chaque série à partir de son historique visible : `u = T((z − m) / s)`.
   - Une re-normalisation affine d'une normalisation affine équivaut exactement à cette
     normalisation appliquée à la série brute.
@@ -465,11 +465,11 @@ l'éval périodique corrigée) :
 - Pires configs restantes pour N3, par part du gap avec Timestral-5M : bizitobs_l2c/5T/long,
   solar/10T/short, ett2/W/short, m4_hourly/H/short, bizitobs_l2c/5T/medium et
   jena_weather/H/long.
-- **Nouvelle référence : jepa_e0_n3 (0.796).** Les phases suivantes (données, échantillonnage
+- **Nouvelle référence : tsfm (0.796).** Les phases suivantes (données, échantillonnage
   des horizons, etc.) partent de ce preset.
 
 ### Phase 2/3 — H1 (horizons courts) et G9 (SARIMA-2)
-Les deux expériences partent de la référence `jepa_e0_n3` et ne changent qu'une variable chacune.
+Les deux expériences partent de la référence `tsfm` et ne changent qu'une variable chacune.
 
 - **H1** (`configs/train_h1.yaml`, roadmap §8.1) : train_v6 avec des horizons tirés
   uniformément dans des plages `{1-16: .15, 17-32: .20, 33-64: .20, 65-128: .15, 129-256: .10,
@@ -498,7 +498,7 @@ Les deux expériences partent de la référence `jepa_e0_n3` et ne changent qu'u
     calendar sont inchangés.
 - Smoke tests de 300 pas avec N3 : loss finie, environ 800 ep/s en local.
 
-**Résultats** (jepa_e0_n3, 4M épisodes, Nebius L40S, GIFT `_fh` + sym) :
+**Résultats** (tsfm, 4M épisodes, Nebius L40S, GIFT `_fh` + sym) :
 
 | run | seed 0 | seed 1 | short | med | long | WQL | RW (128/512/1024, seed 0) | verdict |
 |---|---:|---:|---:|---:|---:|---:|---|---|
@@ -533,7 +533,7 @@ Les deux expériences partent de la référence `jepa_e0_n3` et ne changent qu'u
   - `sequence.bucket_contexts_per_batch` : chaque batch tire un seul bucket, avec la même loi
     marginale. Le padding est réduit d'environ 3× et le débit doublé ;
   - runner : variables `INIT`, `LR`, `WARMUP`, `MAXCTX`.
-- **Recette :** on part de `jepa_e0_n3` (best.pt de chaque seed), 1M épisodes (15 625 pas),
+- **Recette :** on part de `tsfm` (best.pt de chaque seed), 1M épisodes (15 625 pas),
   LR 3e-4, warmup 200. Environ 1 900 ep/s sur L40S, soit environ 9 min par run.
 - **N3 sans post-entraînement, évalué en contexte 4096 : 1.081.** Le modèle ne sait pas
   exploiter un contexte qu'il n'a jamais vu.
@@ -559,7 +559,7 @@ Les deux expériences partent de la référence `jepa_e0_n3` et ne changent qu'u
   - Le contexte adapté à l'horizon donne 0.7875. Mais cette règle a été choisie en regardant
     GIFT (risque de surapprentissage du benchmark) : elle est à valider sur des suites
     synthétiques avant de la retenir.
-- **Nouvelle référence : `jepa_e0_n3` + post-entraînement long** (`runs/approach1/jepa_e0_n3_long*`),
+- **Nouvelle référence : `tsfm` + post-entraînement long** (`runs/tsfm_long*`),
   0.790 en contexte 2048 ou 8192.
 
 ### §13 — suite de validation par capacité (holdout_v2)
@@ -618,7 +618,7 @@ suites ont L ≤ 2048.)
   - G13 `statistical.py` : ETS, espace d'état, Croston.
 - **Mix** (`configs/train_g10..g13.yaml`) : même schéma que G9. Chaque générateur prend 10 %,
   retirés proportionnellement aux familles non protégées (0.47 → 0.37).
-- **Recette :** jepa_e0_n3, 4M épisodes, 2 seeds par générateur, sans post-entraînement long.
+- **Recette :** tsfm, 4M épisodes, 2 seeds par générateur, sans post-entraînement long.
   On compare donc à N3 et pas à N3 + long.
 
 | run | seed 0 | seed 1 | moyenne | short | med | long | WQL | v2 (s0 / s1) | verdict |
@@ -651,12 +651,12 @@ suites ont L ≤ 2048.)
 ### En cours — 13 runs d'architecture sur N3 (Nebius, lancés le 2026-11-27, résultats pas encore rapatriés)
 - Recette N3 (train_v6, 4M épisodes) avec un seul changement par run, puis GIFT `_fh`, holdout_v2
   et le probe RW. Référence : **N3 = 0.796 / 0.796** (pas les modèles post-entraînés à 0.790).
-- Presets (`src/tsfm/models/__init__.py`) : `jepa_e0_n3_p8`, `_p32` (§11.1), `_gate` (§11.3),
+- Presets (`src/tsfm/models/__init__.py`) : `tsfm_p8`, `_p32` (§11.1), `_gate` (§11.3),
   `_anchor` (§11.4), `_causal`, `_dense05` / `_dense10` / `_dense25` (§9.1), avec la seed 1 pour
   p8, p32, gate, anchor et causal.
 - VMs `tsfm-arch-a` / `tsfm-arch-b` : elles s'éteignent seules à la fin de leur file. Pour
   rapatrier : les démarrer, vérifier `~/tsfm/runs/queue.log`, puis copier avec rsync
-  `runs/approach1/jepa_e0_n3_{p8,p32,gate,anchor,causal,dense}*`, `reports/gift_eval/approach1/`
+  `runs/tsfm_{p8,p32,gate,anchor,causal,dense}*`, `reports/gift_eval/`
   et `reports/suites/`. Supprimer ensuite les VMs.
 - **Règles fixées avant les résultats :** une variante n'est retenue que si les 2 seeds battent
   N3. Le DHF (§9.2) ne sera codé que si `causal` seul ne coûte presque rien. Pour dense, seule

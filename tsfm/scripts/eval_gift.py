@@ -3,7 +3,7 @@
     # once: download the benchmark (1.6 GB) to data/gift_eval
     uv run python scripts/eval_gift.py --download
     uv run python scripts/eval_gift.py --model seasonal_naive         # protocol check vs official scores
-    uv run python scripts/eval_gift.py --model runs/approach1/jepa_e0_n3_long/best.pt --max-context 2048         --full-horizon --out-dir reports/gift_eval/approach1            # best model, reported setting
+    uv run python scripts/eval_gift.py --model runs/tsfm_long/best.pt --max-context 2048         --full-horizon --out-dir reports/gift_eval            # best model, reported setting
     uv run python scripts/eval_gift.py --model <ckpt> --datasets m4 ett1 --terms short   # quick subset
     uv run python scripts/eval_gift.py --model <ckpt> --no-symmetric   # single pass, no x / -x averaging
 

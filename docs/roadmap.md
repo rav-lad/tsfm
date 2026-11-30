@@ -32,7 +32,7 @@ External scores are reference values and should be verified against the official
 
 ## 2. Current state of the project
 
-The best-performing model is currently `jepa_e0_v6`.
+The best-performing model is currently `e0_v6`.
 
 ### Architecture
 
@@ -264,12 +264,12 @@ Before implementing new architectures, inspect the existing repository.
 
 Relevant locations include:
 
-- `src/tsfm/models/jepa.py`
+- `src/tsfm/models/forecaster.py`
 - `src/tsfm/models/patch_v0.py`
 - `scripts/probe_anchoring.py`
 - `configs/`
-- `runs/approach1/`
-- `reports/gift_eval/approach1/`
+- `runs/`
+- `reports/gift_eval/`
 
 Discover the actual training, generation and evaluation entry points rather than assuming filenames or CLI arguments.
 

@@ -2,8 +2,8 @@
 
     uv run python scripts/train.py --total-episodes 4000000          # N3 on train_v6 (the defaults)
     uv run python scripts/train.py --total-episodes 20000 --run-dir runs/smoke
-    uv run python scripts/train.py --run-dir runs/approach1/jepa_e0_n3 --resume   # continue from last.pt
-    uv run python scripts/train.py --data-config configs/train_long.yaml --init-from runs/approach1/jepa_e0_n3/best.pt         --lr 3e-4 --warmup-steps 200 --total-episodes 1000000 --run-dir runs/approach1/jepa_e0_n3_long   # best model
+    uv run python scripts/train.py --run-dir runs/tsfm --resume   # continue from last.pt
+    uv run python scripts/train.py --data-config configs/train_long.yaml --init-from runs/tsfm/best.pt         --lr 3e-4 --warmup-steps 200 --total-episodes 1000000 --run-dir runs/tsfm_long   # best model
 
 ``scripts/run_experiment.sh`` wraps this with the evaluations.
 

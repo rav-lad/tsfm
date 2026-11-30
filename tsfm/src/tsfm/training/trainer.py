@@ -31,7 +31,7 @@ import torch
 
 from tsfm.data import load_config
 from tsfm.data.config import config_hash
-from tsfm.models import MODEL_PRESETS, JepaConfig, build_model, config_from_dict
+from tsfm.models import MODEL_PRESETS, ModelConfig, build_model, config_from_dict
 
 from .evaluate import evaluate_suite
 from .loader import make_train_loader, split_batch, to_torch
@@ -42,9 +42,9 @@ MAX_CONSECUTIVE_SKIPS = 20  # non-finite steps in a row before giving up
 
 @dataclass
 class TrainConfig:
-    model: str = "jepa_e0_n3"  # architecture preset, see tsfm.models.MODEL_PRESETS
+    model: str = "tsfm"  # architecture preset, see tsfm.models.MODEL_PRESETS
     data_config: str = "configs/train_v6.yaml"
-    run_dir: str = "runs/approach1/jepa_e0_n3"
+    run_dir: str = "runs/tsfm"
     total_episodes: int | None = None  # default: curriculum.total_episodes of the data config
     batch_size: int = 64
     lr: float = 1e-3
@@ -97,7 +97,7 @@ def make_optimizer(model: torch.nn.Module, lr: float, weight_decay: float) -> to
 
 
 class Trainer:
-    def __init__(self, cfg: TrainConfig, model_cfg: JepaConfig | None = None, resume: bool = False) -> None:
+    def __init__(self, cfg: TrainConfig, model_cfg: ModelConfig | None = None, resume: bool = False) -> None:
         self.cfg = cfg
         self.run_dir = Path(cfg.run_dir)
         self.run_dir.mkdir(parents=True, exist_ok=True)

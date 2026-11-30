@@ -1,4 +1,4 @@
-# Training distribution of the best model (jepa_e0_n3, then post-trained with train_long.yaml).
+# Training distribution of the best model (tsfm, then post-trained with train_long.yaml).
 # data_v1 priors, univariate only, with the changes that each improved GIFT-Eval along the way
 # (full history: reports/EXPERIMENTS.md §1.2; the intermediate train_v0 ... train_v5 configs
 # are in the git tag `pre-cleanup`):

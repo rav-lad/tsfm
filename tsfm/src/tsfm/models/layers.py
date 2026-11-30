@@ -1,4 +1,4 @@
-"""Building blocks of the patch forecaster (``jepa.py``): residual MLP, SwiGLU, RoPE
+"""Building blocks of the patch forecaster (``forecaster.py``): residual MLP, SwiGLU, RoPE
 attention, pre-norm block, and the batch-level forward shared by the forecasters.
 
 The model only reads ``input_values[..., :origin]``: the future part of the batch is
@@ -17,7 +17,7 @@ from torch import Tensor, nn
 from tsfm.data import Role
 
 if TYPE_CHECKING:
-    from .jepa import JepaConfig
+    from .forecaster import ModelConfig
 
 FORBIDDEN_INPUTS = ("target_future", "loss_mask")
 # the 9 levels of GIFT-Eval's CRPS (mean weighted quantile loss): no interpolation needed
@@ -57,7 +57,7 @@ def rope(x: Tensor, positions: Tensor, base: float) -> Tensor:
 
 
 class Attention(nn.Module):
-    def __init__(self, cfg: JepaConfig, causal: bool = False) -> None:
+    def __init__(self, cfg: ModelConfig, causal: bool = False) -> None:
         super().__init__()
         if cfg.d_model % cfg.n_heads:
             raise ValueError("d_model must be divisible by n_heads")
@@ -88,7 +88,7 @@ class Attention(nn.Module):
 
 
 class Block(nn.Module):
-    def __init__(self, cfg: JepaConfig, causal: bool = False) -> None:
+    def __init__(self, cfg: ModelConfig, causal: bool = False) -> None:
         super().__init__()
         self.norm1 = nn.RMSNorm(cfg.d_model)
         self.attn = Attention(cfg, causal)

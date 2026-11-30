@@ -1,5 +1,5 @@
 {
-  "init_jepa_e0_v6_best": {
+  "init_e0_v6_best": {
     "val2_ar": {
       "suite": "val2_ar",
       "n_series": 1000,
@@ -181,7 +181,7 @@
       "coverage_nominal": 0.8
     }
   },
-  "init_jepa_e0_n3_best": {
+  "init_tsfm_best": {
     "val2_ar": {
       "suite": "val2_ar",
       "n_series": 1000,
@@ -363,7 +363,7 @@
       "coverage_nominal": 0.8
     }
   },
-  "init_jepa_e0_n3_post_best": {
+  "init_tsfm_post_best": {
     "val2_ar": {
       "suite": "val2_ar",
       "n_series": 1000,

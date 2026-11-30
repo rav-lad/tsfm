@@ -27,14 +27,14 @@ from tsfm.benchmarks.gift_eval import (
     seasonal_naive,
 )
 from tsfm.benchmarks.predictor import model_predictor
-from tsfm.models import JepaConfig, JepaForecaster
+from tsfm.models import Forecaster, ModelConfig
 
 GIFT_ROOT = Path(__file__).parents[2] / "data" / "gift_eval"
 
 
-def _tiny(**kw) -> JepaForecaster:
+def _tiny(**kw) -> Forecaster:
     torch.manual_seed(0)
-    return JepaForecaster(JepaConfig(d_model=32, n_layers=1, n_pred_layers=1, n_heads=2, ffn_hidden=64,
+    return Forecaster(ModelConfig(d_model=32, n_layers=1, n_pred_layers=1, n_heads=2, ffn_hidden=64,
                                      embed_hidden=64, head_hidden=64, max_horizon=128, **kw))
 
 
@@ -161,7 +161,7 @@ def test_context_ensemble_averages_single_context_forecasts():
 
 def test_full_horizon_keeps_the_head_of_a_max_horizon_forecast():
     torch.manual_seed(0)
-    model = JepaForecaster(JepaConfig(d_model=32, n_layers=1, n_pred_layers=1, n_heads=2, ffn_hidden=64,
+    model = Forecaster(ModelConfig(d_model=32, n_layers=1, n_pred_layers=1, n_heads=2, ffn_hidden=64,
                                       embed_hidden=64, head_hidden=64, max_horizon=128))
     contexts = [np.random.default_rng(i).normal(100, 5, n).astype(np.float32) for i, n in enumerate((40, 300, 90))]
     m, q = model_predictor(model, batch_size=2, symmetric=False, full_horizon=True)(contexts, 20, 1)

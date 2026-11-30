@@ -1,7 +1,7 @@
 """Level-anchoring probes for a checkpoint (the V1 / V2 diagnosis, reproducible).
 
-    uv run python scripts/probe_anchoring.py --model runs/approach1/jepa_e0/best.pt
-    uv run python scripts/probe_anchoring.py --model runs/approach1/v1_gpu_8h/best.pt --no-gift
+    uv run python scripts/probe_anchoring.py --model runs/e0/best.pt
+    uv run python scripts/probe_anchoring.py --model runs/v1_gpu_8h/best.pt --no-gift
 
 1. Random walks (synthetic, seed fixed): 1-step MAE of the median / naive MAE,
    for a few context lengths. The naive forecast is optimal here, so 1.00 is

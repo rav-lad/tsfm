@@ -8,6 +8,8 @@ the --targeted suites of compare_paired.py.
 - pilot (second seed): R <= 0.99, or T <= 0.97 with R <= 1.00 (a targeted gain, aggregate stable);
 - finalist (GIFT-Eval): R < 1.00 on every seed and mean R <= 0.99.
 --guard suites must not regress (ratio <= 1.02 on every seed) for either gate to pass.
+--targeted-finalist adds a second finalist route: T <= 0.97 and R <= 1.00 on every seed (a targeted gain
+that holdout_v2 cannot show, with an aggregate that does not degrade).
 --t-paired takes T from another paired.json instead (its all-suite median MASE ratio), e.g. a
 targeted suite kept out of R.
 Prints the verdict as JSON (with the regression flags: suites whose ratio exceeds 1.02) and exits
@@ -30,6 +32,8 @@ def main() -> None:
     ap.add_argument("--guard", nargs="*", default=[],
                     help="suites whose ratio must stay <= 1.02 on every seed for the gate to pass")
     ap.add_argument("--t-paired", help="paired.json whose all-suite median MASE ratio is T")
+    ap.add_argument("--targeted-finalist", action="store_true",
+                    help="finalist also passes with T <= 0.97 and R <= 1.00 on every seed")
     args = ap.parse_args()
 
     comps = json.load(open(args.paired, encoding="utf-8"))["comparisons"]
@@ -48,6 +52,8 @@ def main() -> None:
     else:
         rs = [r["R"] for r in rows.values()]
         passed = all(x < 1.00 for x in rs) and sum(rs) / len(rs) <= 0.99
+        if args.targeted_finalist and not passed:
+            passed = all(r["T"] is not None and r["T"] <= 0.97 and r["R"] <= 1.00 for r in rows.values())
     guarded = [s for s in args.guard if any(s in r["regressions"] for r in rows.values())]
     passed = passed and not guarded
     print(json.dumps({"arm": args.arm, "gate": args.gate, "passed": passed, "guard_failed": guarded,

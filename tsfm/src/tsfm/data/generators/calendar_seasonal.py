@@ -113,6 +113,12 @@ class CalendarSeasonalGenerator(Generator):
         return choose(rng, ok or {"D": 1.0})
 
     def _sample(self, rng, length, context_length):
+        # weekly_only_probability (off by default): an intraday record (not 10S) whose daily profile is
+        # replaced by a smooth weekly cycle, often seen only once or twice in the context (5T: one week
+        # = 2016 steps, bizitobs_l2c / loop_seattle). Drawn from a jumped copy of rng: rng advances
+        # exactly as without it, so every other record is unchanged.
+        p_week = float(self.params.get("weekly_only_probability", 0.0))
+        aux = np.random.Generator(rng.bit_generator.jumped()) if p_week > 0 else None
         freq = self._frequency(rng, context_length)
         P, secondary = FREQUENCIES[freq]
         t = np.arange(length, dtype=float) + rng.uniform(0, max((P, *secondary)))  # random calendar origin
@@ -146,7 +152,7 @@ class CalendarSeasonalGenerator(Generator):
             a = float(rng.uniform(0.05, 0.4))
             mult *= 1.0 + a * s
             lat["yearly_amplitude"] = a
-        if rng.random() < 0.6:  # per-cycle amplitude: slow AR(1) in log
+        if rng.random() < 0.6:  # per-cycle amplitude: slow AR(1) in log (per day, also for weekly_only)
             n_cyc = int(np.floor(t[-1] / P)) + 1
             phi, sig = float(rng.uniform(0.5, 0.98)), float(rng.uniform(0.03, 0.3))
             log_a = lfilter([1.0], [1.0, -phi], sig * np.sqrt(1 - phi**2) * rng.standard_normal(n_cyc))
@@ -156,6 +162,11 @@ class CalendarSeasonalGenerator(Generator):
         trend, tp = _trend(rng, (t - t[0]) / context_length)
         trend = 0.3 * trend / (np.max(np.abs(trend)) + 1e-12) * rng.uniform(0, 1)
         level = log_uniform(rng, 0.5, 50.0)
+        if aux is not None and intraday and freq != "10S" and kind != "solar" and aux.random() < p_week:
+            s, winfo = _season_shape(aux, 2 * np.pi * t / secondary[0])
+            profile = 1.0 + 0.8 * aux.uniform(0.3, 1.0) * s  # no daily cycle left, weekly factors kept
+            kind = "weekly_only"
+            lat.update(profile=kind, weekly_harmonics=winfo.get("harmonics"))
         signal = level * (1.0 + trend) * profile * mult
 
         if kind == "solar":  # multiplicative cloud cover, exact zeros at night

@@ -1,0 +1,26 @@
+# Validation suites of campaign experiment 06 (separate from holdout_v2, whose 12 suites keep defining R).
+# Seeds in the "val_ood/onecycle_*" namespace. Their geometric mean is T.
+base_config: train_v6.yaml
+version: holdout_onecycle
+
+common_overrides:
+  augmentations: {probability_any: 0.0}
+
+suites:
+  val3_one_cycle:              # periods showing 1 to 1.5 times in the context, long horizons
+    split: val_ood/onecycle_periodic
+    n: 1000
+    overrides:
+      generator_mix: {trend_seasonal: 0.5, complex_periodic: 0.5}
+      prior: {one_cycle_probability: 1.0}
+      sequence: {context_lengths: {"256-2048": 1.0}, horizons: {"96-720": 1.0}}
+  val3_weekly_5t:              # 5-minute weekly cycle without a daily one (bizitobs_l2c-like)
+    split: val_ood/onecycle_weekly_5t
+    n: 1000
+    overrides:
+      generator_mix: {calendar_seasonal: 1.0}
+      univariate_generators:
+        calendar_seasonal:
+          frequencies: {5T: 1.0}
+          weekly_only_probability: 1.0
+      sequence: {context_lengths: {"1024-2048": 1.0}, horizons: {"48-720": 1.0}}

@@ -50,7 +50,15 @@ class Generator(ABC):
         return add_noise_snr(rng, signal, regimes=self.noise_regimes or default)
 
     def period(self, rng: np.random.Generator, context_length: int, **kw: Any):
-        return sample_period(rng, context_length, **{**kw, **self.period_kw})
+        """``one_cycle_probability`` (prior, off by default): that share of the periods shows only
+        1 to 1.5 cycles in the context. Drawn from a jumped copy of ``rng``, so ``rng`` advances
+        exactly as without it and every other draw of the record is unchanged."""
+        p1 = float(self.params.get("one_cycle_probability", 0.0))
+        aux = np.random.Generator(rng.bit_generator.jumped()) if p1 > 0 else None
+        P, info = sample_period(rng, context_length, **{**kw, **self.period_kw})
+        if aux is not None and aux.random() < p1:
+            P, info = log_uniform(aux, context_length / 1.5, float(context_length)), {"period_source": "one_cycle", "ambiguous": False}
+        return P, info
 
     @abstractmethod
     def _sample(self, rng: np.random.Generator, length: int, context_length: int) -> tuple[np.ndarray, dict]:

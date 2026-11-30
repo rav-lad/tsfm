@@ -30,7 +30,7 @@
     "verdict": "retain if the finalist gate passes; reject if the pilot gate fails with R >= 1.00; inconclusive otherwise"
   },
   "pipeline": "reports/research/01_multi_origines/run.sh (gates applied automatically, VM powers off at the end)",
-  "commit": "filled at launch",
+  "commit": "71e2fd2 (branch research/seasonal-anchor)",
   "weights": "weights.sha256 written by run.sh",
   "gpu_time": "filled after the runs"
 }

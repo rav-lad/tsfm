@@ -1150,3 +1150,11 @@ Objectif opérationnel : battre la référence Timestral-5M sur les mêmes 97 co
 - Trois corrections testées sur deux seeds ; rapports par suite dans le dossier reports. Une évaluation GIFT complète du candidat multirésolution est en cours.
 - Post-entraînement de 3072 épisodes avec/sans rupture de phase dans les profils calendaires. Validation indépendante par 12 suites de 192 épisodes, mêmes fenêtres pour chaque checkpoint.
 - Extension à 5 576 160 paramètres par ajout de deux blocs encodeurs et un bloc prédicteur. Initialisation identité contrôlée sur les quantiles avant entraînement. Premier pilote de transfert : 12 288 épisodes synthétiques, 1024 pas, seed 401, LR maximal 8e-5, contexte du mélange v6. Comparer au checkpoint d'origine et au témoin de même budget avant d'attribuer un effet à la profondeur.
+
+#### Résultats 2026-11-30 (protocole docs/campagne-timestral-5m.md, rapports tsfm/reports/research/)
+
+Statistique : moyenne géométrique sur 12 suites du rapport de MASE médiane candidat/témoin, holdout_v2 (11 000 séries).
+- 00, encodeur causal (seed 0, 4 M ép.) : R = 1,029 [1,019 ; 1,042]. Rejeté.
+- 01, supervision multi-origines (poids 0,10, seed 0, 4 M ép.) : R = 1,003 [0,988 ; 1,012] ; ciblé AR + horizon court 0,987 ; MASE moyenne 0,983 ; regime_shift 1,037. Porte pilote échouée, rejeté. Surcoût +55 %. Témoin réentraîné ≈ N3 d'origine (R = 1,002) : bruit entre runs ≈ ±1 %.
+- 02, profondeur 8+4 (5,58 M) après transfert de 1024 pas : R = 0,999 [0,997 ; 1,001], validate_phase 1,000. Rejeté.
+- Aucun nouveau candidat GIFT. Prochaine expérience : encodeur à deux résolutions, puis prior de persistance du niveau.

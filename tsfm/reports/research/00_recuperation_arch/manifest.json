@@ -36,6 +36,6 @@
     "choice": "Two-resolution encoder first if resolution_supported and not aux_supported. Otherwise the multi-origin supervision (protocol priority). The multi-origin auxiliary is implemented with truly truncated, independently normalized prefixes re-encoded by the bidirectional N3, so it does not depend on the causal encoder; causal_loses_clearly only removes the causal arm from that experiment."
   },
   "commit": "filled at launch",
-  "weights": "filled after the runs",
-  "gpu_time": "filled after the runs"
+  "weights": "causal s0 best.pt 9a9dff93..., see verdict.md",
+  "gpu_time": "causal s0 about 0.5 L40S-h; partial runs stopped early"
 }

@@ -1,6 +1,6 @@
 {
   "experiment": "02_profondeur_1024",
-  "status": "planned",
+  "status": "done 2026-11-30: depth rejected (R = 0.9990, validate_phase 0.99994), see verdict.md",
   "date_fixed": "2026-11-30",
   "hypothesis": "Two extra encoder blocks and one extra predictor block (N3 grown to 5,576,160 parameters with identity initialization, scripts/grow_n3.py) improve forecasts after a short synthetic transfer from N3-long seed 1.",
   "variable_changed": "depth: n_layers 6 -> 8, n_pred_layers 3 -> 4 (preset jepa_e0_n3_deep)",
@@ -18,5 +18,5 @@
   "selection_statistic": "R = geometric mean over 12 suites of median MASE deep / control, 95 % bootstrap interval",
   "decision_rule_fixed_before_results": "Keep depth for a second transfer seed only if R <= 0.99 on holdout_v2 and the validate_phase median ratio is also < 1. Otherwise reject depth alone (protocol: no reproducible advantage).",
   "n_parameters": {"control": 4247904, "deep": 5576160},
-  "commit": "filled at launch"
+  "commit": "c2adfc8 (branch research/seasonal-anchor); resumed from step 256, not 384 (see checks.json)", "weights": "weights.sha256", "gpu_time": "about 45 s L40S for both resumes"
 }

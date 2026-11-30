@@ -1,6 +1,6 @@
 {
   "experiment": "01_multi_origines",
-  "status": "launched 2026-11-30 on VM tsfm-res-c (L40S); decision: ../00_recuperation_arch/decision.md",
+  "status": "done 2026-11-30: rejected (pilot gate failed, R = 1.0030), see verdict.md; decision: ../00_recuperation_arch/decision.md",
   "date_fixed": "2026-11-30",
   "hypothesis": "A synthetic series contains many observable transitions; supervising forecasts from several past origins at several distances improves the extraction of local dynamics at a constant data budget.",
   "variable_changed": "multi_origin_weight 0 -> 0.10: auxiliary pinball loss (same 9 quantiles) of forecasts made from 2 origins per target series drawn uniformly in its history (>= 32 real steps before, first future patch inside the history), predicting the 16-step blocks at offsets 1, 4 and 16 patches when they lie inside the history. Each prefix is truly truncated (last <= 512 steps before the origin, no later step gathered) and re-normalized from its own values (mean/std + asinh of N3), then forecast by the same encoder, predictor and head: the head is shared and conditioned on the offset by the future query positions. Mean over the valid targets of each series first, then over series. No new parameter.",
@@ -31,6 +31,6 @@
   },
   "pipeline": "reports/research/01_multi_origines/run.sh (gates applied automatically, VM powers off at the end)",
   "commit": "71e2fd2 (branch research/seasonal-anchor)",
-  "weights": "weights.sha256 written by run.sh",
-  "gpu_time": "filled after the runs"
+  "weights": "weights.sha256 (verified after the pull, local runs/approach1/jepa_e0_n3_{ctrl,mo10})",
+  "gpu_time": "control 0.47 L40S-h (2,346 ep/s), mo10 0.73 L40S-h (1,516 ep/s, +55 %), seed 0 only; plus evals < 1 min"
 }

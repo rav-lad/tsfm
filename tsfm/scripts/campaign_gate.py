@@ -1,0 +1,47 @@
+"""Decision gates of docs/campagne-timestral-5m.md, applied to a paired.json of scripts/compare_paired.py.
+
+    python scripts/campaign_gate.py reports/research/x/paired.json --arm mo10 --gate pilot --seeds 0
+    python scripts/campaign_gate.py reports/research/x/paired.json --arm mo10 --gate finalist --seeds 0 1
+
+R = geometric mean over suites of median MASE candidate / control (same seed), T = the same over
+the --targeted suites of compare_paired.py.
+- pilot (second seed): R <= 0.99, or T <= 0.97 with R <= 1.00 (a targeted gain, aggregate stable);
+- finalist (GIFT-Eval): R < 1.00 on every seed and mean R <= 0.99.
+Prints the verdict as JSON (with the regression flags: suites whose ratio exceeds 1.02) and exits
+0 when the gate passes, 1 otherwise.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("paired")
+    ap.add_argument("--arm", required=True)
+    ap.add_argument("--gate", choices=["pilot", "finalist"], required=True)
+    ap.add_argument("--seeds", type=int, nargs="+", required=True)
+    args = ap.parse_args()
+
+    comps = json.load(open(args.paired, encoding="utf-8"))["comparisons"]
+    rows = {}
+    for s in args.seeds:
+        c = comps[f"{args.arm}_s{s}"]
+        rows[s] = {"R": c["median_mase"]["geomean_ratio"], "R_ci95": c["median_mase"]["ci95"],
+                   "T": c.get("targeted_median_mase", {}).get("geomean_ratio"),
+                   "regressions": {k: v for k, v in c["median_mase"]["per_suite"].items() if v > 1.02}}
+    if args.gate == "pilot":
+        r = rows[args.seeds[0]]
+        passed = r["R"] <= 0.99 or (r["T"] is not None and r["T"] <= 0.97 and r["R"] <= 1.00)
+    else:
+        rs = [r["R"] for r in rows.values()]
+        passed = all(x < 1.00 for x in rs) and sum(rs) / len(rs) <= 0.99
+    print(json.dumps({"arm": args.arm, "gate": args.gate, "passed": passed, "seeds": rows}, indent=2))
+    sys.exit(0 if passed else 1)
+
+
+if __name__ == "__main__":
+    main()

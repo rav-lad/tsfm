@@ -27,6 +27,11 @@ normalization of the raw series, so no data-side change is needed.
 - ``*_asinh``: T = asinh after the affine step (N1 = ``median_mad_asinh``, N3 = ``mean_std_asinh``,
   the best one).
 
+Multi-origin supervision (``multi_origin_weight``): in training, ``forward`` also returns
+``multi_origin_loss``, the pinball loss of forecasts made from two past origins of each target
+history. Each prefix is truly truncated (no step after its origin is gathered) and re-normalized
+from its own values, so neither its future nor the batch scaler reaches it (see ``MO_*``).
+
 When it is not the identity, ``forward`` also returns the first-pass quantiles in
 the model space (``quantiles_model``) with ``space_loc`` / ``space_scale``, and the
 trainer computes the pinball loss there (``to_model_space`` maps the labels). T is
@@ -63,10 +68,21 @@ class JepaConfig:
     causal_encoder: bool = False  # history patches attend to themselves and earlier ones only (§9.1)
     dense_weight: float = 0.0  # > 0: auxiliary next-patch MAE from every encoder position (§9.1, needs causal)
     anchor_mix: bool = False  # median = learned mix of last / recent mean / damped trend + offset (§11.4)
+    multi_origin_weight: float = 0.0  # > 0: auxiliary pinball loss from past origins (campaign exp. 1)
 
 
 NORMALIZATIONS = ("median_mad", "median_mad_asinh", "mean_std", "mean_std_asinh", "last_diff", "last_diff_asinh")
 ASINH_CLAMP = 20.0  # sinh(20) ~ 2.4e8 normalized units: no overflow in fp32
+
+# multi-origin supervision (docs/campagne-timestral-5m.md, experiment 1): per target series,
+# MO_ORIGINS origins drawn uniformly in its history (>= MO_MIN_HISTORY real steps before, one
+# patch after), each forecasting the patches at MO_OFFSETS from a truly truncated prefix (last
+# MO_MAX_CONTEXT steps) re-encoded and re-normalized on its own by the same encoder, predictor
+# and head: the head is shared and conditioned on the offset through the future query positions.
+MO_ORIGINS = 2
+MO_OFFSETS = (1, 4, 16)  # in patches: blocks [o + (d-1) p, o + d p)
+MO_MIN_HISTORY = 32
+MO_MAX_CONTEXT = 512
 
 
 def patch_tokens(x: Tensor, observed: Tensor, real: Tensor, p: int) -> tuple[Tensor, Tensor]:
@@ -172,6 +188,9 @@ class JepaForecaster(SeriesForecaster):
         self.head = ResidualMLP(cfg.d_model, cfg.head_hidden, cfg.patch_size * self.n_outputs)
         if cfg.dense_weight > 0 and not cfg.causal_encoder:
             raise ValueError("dense_weight needs causal_encoder: a bidirectional encoder sees the next patch")
+        if cfg.multi_origin_weight > 0 and self.norm_kind == "median_mad":
+            raise ValueError("multi_origin_weight needs a prefix-only normalization: the batch median/MAD "
+                             "scaler uses the history after the auxiliary origins")
         self.dense_head = nn.Linear(cfg.d_model, cfg.patch_size) if cfg.dense_weight > 0 else None
         self._dense: tuple[Tensor, Tensor, Tensor] | None = None
         if cfg.anchor_mix:  # per future patch weights over N_ANCHORS; starts close to the last value
@@ -193,6 +212,18 @@ class JepaForecaster(SeriesForecaster):
     def forecast_series(self, x: Tensor, observed: Tensor, real: Tensor, horizon: int | None = None) -> Tensor:
         """One pass: [N, T] history -> [N, K * patch_size, Q], K = ceil(horizon / patch_size)
         (at most max_horizon / patch_size)."""
+        q, loc, scale = self._forecast(x, observed, real, horizon)
+        if not self.renormalizes:
+            return q
+        if self.training and self._model_space is None:  # first pass: the loss is computed in this space
+            self._model_space = (q, loc, scale)
+        u = torch.sinh(q.clamp(-ASINH_CLAMP, ASINH_CLAMP)) if self.norm_asinh else q
+        return u * scale[:, None, None].to(u.dtype) + loc[:, None, None].to(u.dtype)
+
+    def _forecast(self, x: Tensor, observed: Tensor, real: Tensor,
+                  horizon: int | None) -> tuple[Tensor, Tensor | None, Tensor | None]:
+        """``forecast_series`` in the model space: quantiles [N, K * patch_size, Q] and the per-row
+        (loc, scale) of the re-normalization (None without one)."""
         p = self.cfg.patch_size
         loc = scale = None
         if self.renormalizes:
@@ -225,23 +256,75 @@ class JepaForecaster(SeriesForecaster):
             median = median + last_observed(x, observed & real)[:, None].to(raw.dtype)
         lower = median[..., None] - F.softplus(raw[..., :m]).flip(-1).cumsum(-1)  # levels m-1 .. 0
         upper = median[..., None] + F.softplus(raw[..., m + 1 :]).cumsum(-1)  # levels m+1 .. Q-1
-        q = torch.cat([lower.flip(-1), median[..., None], upper], -1)
-        if not self.renormalizes:
-            return q
-        if self.training and self._model_space is None:  # first pass: the loss is computed in this space
-            self._model_space = (q, loc, scale)
-        u = torch.sinh(q.clamp(-ASINH_CLAMP, ASINH_CLAMP)) if self.norm_asinh else q
-        return u * scale[:, None, None].to(u.dtype) + loc[:, None, None].to(u.dtype)
+        return torch.cat([lower.flip(-1), median[..., None], upper], -1), loc, scale
 
     def to_model_space(self, z: Tensor, loc: Tensor, scale: Tensor) -> Tensor:
         """Median/MAD-normalized values [N, T] -> model space, with per-row ``loc`` / ``scale`` [N]."""
         u = (z - loc[:, None]) / scale[:, None]
         return torch.asinh(u) if self.norm_asinh else u
 
+    # ------------------------------------------------------------------ multi-origin supervision
+    def sample_origins(self, real: Tensor) -> Tensor:
+        """[N, T] history -> [N, MO_ORIGINS] auxiliary origins (the prefix is the steps < o), with
+        >= MO_MIN_HISTORY real steps before o and the first future patch [o, o + p) inside the
+        history; -1 when the history is too short."""
+        N, T = real.shape
+        first = torch.where(real.any(-1), real.to(torch.int8).argmax(-1).long(), torch.full_like(real[:, 0], T, dtype=torch.long))
+        lo, hi = first + MO_MIN_HISTORY, T - self.cfg.patch_size
+        u = torch.rand(N, MO_ORIGINS, device=real.device)
+        o = (lo[:, None] + (u * (hi - lo + 1).clamp_min(0)[:, None]).long()).clamp(max=max(hi, 0))
+        return torch.where((lo <= hi)[:, None], o, torch.full_like(o, -1))
+
+    def multi_origin_batch(self, x: Tensor, observed: Tensor, real: Tensor, origins: Tensor) -> tuple[Tensor, ...]:
+        """Truncated prefixes and targets of the valid (series, origin) pairs of ``origins`` [N, n]:
+        series index [M], prefix values / observed / real [M, C] (the last C <= MO_MAX_CONTEXT steps
+        before o, left-padded; no step >= o is ever gathered), targets and their mask [M, S] and
+        the S target steps counted from o (the MO_OFFSETS blocks)."""
+        p, T = self.cfg.patch_size, x.shape[1]
+        row, j = (origins >= 0).nonzero(as_tuple=True)
+        o = origins[row, j]
+        first = real.to(torch.int8).argmax(-1).long()[row]
+        C = max(1, min(MO_MAX_CONTEXT, int((o - first).max()) if len(o) else 1))
+        idx = o[:, None] - C + torch.arange(C, device=x.device)
+        inside = idx >= first[:, None]
+        idx = idx.clamp_min(0)
+        xs, obs, rl = (t[row].gather(1, idx) for t in (x, observed, real))
+        xs = torch.where(inside, xs, torch.zeros_like(xs))
+        steps = torch.cat([torch.arange((d - 1) * p, d * p) for d in MO_OFFSETS]).to(x.device)
+        tidx = o[:, None] + steps
+        ymask = tidx < T
+        tidx = tidx.clamp(max=T - 1)
+        ymask = ymask & observed[row].gather(1, tidx) & real[row].gather(1, tidx)
+        y = x[row].gather(1, tidx)
+        return row, xs, obs & inside, rl & inside, torch.where(ymask, y, torch.zeros_like(y)), ymask, steps
+
+    def multi_origin_loss(self, x: Tensor, observed: Tensor, real: Tensor, origins: Tensor | None = None) -> Tensor:
+        """Auxiliary pinball loss of the forecasts from past origins, each in the model space of its
+        own prefix: mean over the valid target points of a series (all its origins and offsets),
+        then over the series that have at least one."""
+        origins = self.sample_origins(real) if origins is None else origins
+        row, xs, obs, rl, y, ymask, steps = self.multi_origin_batch(x, observed, real, origins)
+        if len(row) == 0:
+            return x.new_zeros(())
+        q, loc, scale = self._forecast(xs, obs, rl, int(steps[-1]) + 1)
+        q = q[:, steps].float()  # [M, S, Q]
+        ym = self.to_model_space(y, loc, scale).float() if self.renormalizes else y.float()
+        levels = torch.tensor(self.quantile_levels, device=q.device)
+        diff = ym[..., None] - q
+        pinball = torch.maximum(levels * diff, (levels - 1) * diff).mean(-1)
+        w = ymask.float()
+        num = q.new_zeros(x.shape[0]).index_add_(0, row, (pinball * w).sum(-1))
+        den = q.new_zeros(x.shape[0]).index_add_(0, row, w.sum(-1))
+        has = (den > 0).float()  # no boolean indexing: no host sync
+        return (num / den.clamp_min(1.0) * has).sum() / has.sum().clamp_min(1.0)
+
     def forward(self, *args, **kwargs) -> dict[str, Tensor]:
         self._model_space = None
         self._dense = None
         out = super().forward(*args, **kwargs)
+        if self.training and self.cfg.multi_origin_weight > 0:  # after the main pass: _dense is already set
+            hist = {k: v for k, v in kwargs.items() if k != "horizon"}
+            out["multi_origin_loss"] = self.multi_origin_loss(*self.target_history(*args[:5], **hist))
         if self._dense is not None:
             out["dense_loss"] = self.dense_loss(*self._dense)
             self._dense = None

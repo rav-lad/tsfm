@@ -14,6 +14,8 @@
   ``MAX_CONSECUTIVE_SKIPS`` in a row abort the run with ``crash.pt``.
 - Periodic evaluation on frozen suites, ``last.pt`` / ``best.pt`` checkpoints.
 - ``init_from``: post-training stage (weights only, new optimizer and schedule).
+- Multi-origin models (``multi_origin_weight`` > 0): that weight x the auxiliary pinball loss
+  from past origins (``out["multi_origin_loss"]``) added to the forecast loss.
 - Dense models (``dense_weight`` > 0 in the model config): that weight x the auxiliary
   next-patch MAE (``out["dense_loss"]``) added to the forecast loss.
 """
@@ -189,6 +191,10 @@ class Trainer:
             dense = out["dense_loss"]
             self.loss_parts = {"pinball": loss.detach(), "dense": dense.detach()}
             loss = loss + self.model.cfg.dense_weight * dense
+        if "multi_origin_loss" in out:  # auxiliary forecasts from past origins (multi_origin_weight)
+            aux = out["multi_origin_loss"]
+            self.loss_parts = {"pinball": loss.detach(), "multi_origin": aux.detach()}
+            loss = loss + self.model.cfg.multi_origin_weight * aux
         return loss
 
     def evaluate(self, suites: list[str], max_batches: int | None) -> dict[str, dict[str, Any]]:

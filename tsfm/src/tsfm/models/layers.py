@@ -125,6 +125,15 @@ class SeriesForecaster(nn.Module):
     def forecast_series(self, x: Tensor, observed: Tensor, real: Tensor, horizon: int | None = None) -> Tensor:
         raise NotImplementedError
 
+    @staticmethod
+    def target_history(input_values: Tensor, input_mask: Tensor, padding_mask: Tensor, channel_roles: Tensor,
+                       lengths: Tensor, **_unused: Tensor) -> tuple[Tensor, Tensor, Tensor]:
+        """History of the TARGET channels, up to the forecast origin: values, observed, real [N, T]."""
+        origin = forecast_origin(padding_mask, lengths)
+        targets = channel_roles == Role.TARGET
+        return (input_values[..., :origin][targets], input_mask[..., :origin][targets],
+                padding_mask[..., :origin][targets])
+
     def forward(
         self,
         input_values: Tensor,
@@ -146,9 +155,7 @@ class SeriesForecaster(nn.Module):
             horizon = input_values.shape[-1] - origin
 
         targets = channel_roles == Role.TARGET
-        x = input_values[..., :origin][targets]
-        observed = input_mask[..., :origin][targets]
-        real = padding_mask[..., :origin][targets]
+        x, observed, real = self.target_history(input_values, input_mask, padding_mask, channel_roles, lengths)
 
         steps: list[Tensor] = []
         done = 0

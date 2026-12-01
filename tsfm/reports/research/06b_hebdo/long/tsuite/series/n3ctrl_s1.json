@@ -1,0 +1,12 @@
+{
+  "arm": "n3ctrl",
+  "seed": 1,
+  "checkpoint": "runs/approach1/jepa_e0_n3_ctrl_long_s1/best.pt",
+  "sha256": "0d3b128195a2291041905f0630f6e84f95e1f7a4751fe4235b055bd283256524",
+  "n_parameters": 4247904,
+  "root": "data/holdouts/holdout_weekly",
+  "suites": [
+    "val3_weekly_5t"
+  ],
+  "inference": "full-horizon queries, single pass, context <= 2048"
+}

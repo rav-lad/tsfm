@@ -1,0 +1,203 @@
+{
+  "sha256_teacher_s0_holdout_v2": true,
+  "sha256_teacher_s0_holdout_v2b": true,
+  "sha256_teacher_s1_holdout_v2": true,
+  "sha256_teacher_s1_holdout_v2b": true,
+  "reproduces_06b_series_s0": {
+    "same_series": true,
+    "n": 11000,
+    "max_rel_diff": 0.0,
+    "passed": true
+  },
+  "reproduces_06b_series_s1": {
+    "same_series": true,
+    "n": 11000,
+    "max_rel_diff": 0.0,
+    "passed": true
+  },
+  "independent_draws": {
+    "val2_ar": {
+      "split": [
+        "val_ood/v2_ar",
+        "val_ood/v2b_ar"
+      ],
+      "content": [
+        "b05af8fdff84",
+        "40c4eb6b324c"
+      ],
+      "n": [
+        1000,
+        1000
+      ],
+      "passed": true
+    },
+    "val2_external": {
+      "split": [
+        "val_ood/v2_external",
+        "val_ood/v2b_external"
+      ],
+      "content": [
+        "4d301eafe2bf",
+        "4f1baa9fc969"
+      ],
+      "n": [
+        1000,
+        1000
+      ],
+      "passed": true
+    },
+    "val2_heavy_tailed": {
+      "split": [
+        "val_ood/v2_heavy_tailed",
+        "val_ood/v2b_heavy_tailed"
+      ],
+      "content": [
+        "ac75bf9988e4",
+        "8f9788374156"
+      ],
+      "n": [
+        1000,
+        1000
+      ],
+      "passed": true
+    },
+    "val2_intermittent": {
+      "split": [
+        "val_ood/v2_intermittent",
+        "val_ood/v2b_intermittent"
+      ],
+      "content": [
+        "37febc63587e",
+        "e94853b8acf6"
+      ],
+      "n": [
+        1000,
+        1000
+      ],
+      "passed": true
+    },
+    "val2_long_context": {
+      "split": [
+        "val_ood/v2_long_context",
+        "val_ood/v2b_long_context"
+      ],
+      "content": [
+        "aff4562a7fe9",
+        "ab63445118c9"
+      ],
+      "n": [
+        500,
+        500
+      ],
+      "passed": true
+    },
+    "val2_long_horizon": {
+      "split": [
+        "val_ood/v2_long_horizon",
+        "val_ood/v2b_long_horizon"
+      ],
+      "content": [
+        "3ed75cb2258f",
+        "0f5b47ba0ac4"
+      ],
+      "n": [
+        500,
+        500
+      ],
+      "passed": true
+    },
+    "val2_multi_seasonal": {
+      "split": [
+        "val_ood/v2_multi_seasonal",
+        "val_ood/v2b_multi_seasonal"
+      ],
+      "content": [
+        "1297a4dd5b7f",
+        "15ed454381fb"
+      ],
+      "n": [
+        1000,
+        1000
+      ],
+      "passed": true
+    },
+    "val2_random_walk": {
+      "split": [
+        "val_ood/v2_random_walk",
+        "val_ood/v2b_random_walk"
+      ],
+      "content": [
+        "340cf90a97f8",
+        "4cecde5bfc55"
+      ],
+      "n": [
+        1000,
+        1000
+      ],
+      "passed": true
+    },
+    "val2_regime_shift": {
+      "split": [
+        "val_ood/v2_regime_shift",
+        "val_ood/v2b_regime_shift"
+      ],
+      "content": [
+        "3e3bded56a12",
+        "dda452627e7c"
+      ],
+      "n": [
+        1000,
+        1000
+      ],
+      "passed": true
+    },
+    "val2_seasonal": {
+      "split": [
+        "val_ood/v2_seasonal",
+        "val_ood/v2b_seasonal"
+      ],
+      "content": [
+        "baeec1efaa86",
+        "e99e4f179abc"
+      ],
+      "n": [
+        1000,
+        1000
+      ],
+      "passed": true
+    },
+    "val2_short_context": {
+      "split": [
+        "val_ood/v2_short_context",
+        "val_ood/v2b_short_context"
+      ],
+      "content": [
+        "24bb3da4fa5a",
+        "2f463ff92786"
+      ],
+      "n": [
+        1000,
+        1000
+      ],
+      "passed": true
+    },
+    "val2_short_horizon": {
+      "split": [
+        "val_ood/v2_short_horizon",
+        "val_ood/v2b_short_horizon"
+      ],
+      "content": [
+        "e2fb8ed5178e",
+        "340902e9d93f"
+      ],
+      "n": [
+        1000,
+        1000
+      ],
+      "passed": true
+    }
+  },
+  "series_holdout_v2": 11000,
+  "series_holdout_v2b": 11000,
+  "all_passed": true
+}

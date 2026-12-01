@@ -1,0 +1,4 @@
+boot Tue Dec  1 13:59:22 UTC 2026
+start [ -f runs/DONE_07a ] || { bash reports/research/07_distillation/run_07a.sh && touch runs/DONE_07a; } Tue Dec  1 13:59:23 UTC 2026
+end rc=0 Tue Dec  1 14:00:38 UTC 2026
+start touch runs/READY_TO_PULL; for i in $(seq 1 90); do [ -f runs/PULLED ] && break; sleep 20; done Tue Dec  1 14:00:38 UTC 2026

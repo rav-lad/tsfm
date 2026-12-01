@@ -1,6 +1,6 @@
 {
   "experiment": "07_distillation",
-  "status": "07a thresholds fixed 2026-12-01, before any computation",
+  "status": "07a thresholds fixed 2026-12-01 before any computation; 07a done, gate failed, 07b not run",
   "date_fixed": "2026-12-01",
   "protocol": "docs/experience-07.md (commit a92d7b0). 07a measures the practical ceiling of a two-teacher forecast ensemble, without training. 07b (distillation into one N3) only runs after the numeric 07a verdict, and only if gate 07a passes. Synthetic only.",
   "hypothesis": "Two independently trained N3-long networks make partly different errors on the same series; the arithmetic mean of their quantile forecasts carries a continuous level and shape signal usable across families. Neither its presence nor its size is assumed.",
@@ -37,6 +37,7 @@
   "diagnostic_if_07a_fails": "From the saved predictions: per suite and horizon, teachers' disagreement D = mean |m0 - m1| / 2 / scale vs their common error (ensemble MASE); common error vs the seasonal-naive and naive baselines on both draws; the two capabilities with the highest common error vs seasonal naive on both draws (min over draws of the ratio). No new sweep of the weekly mix.",
   "plan_07b_if_07a_passes": "see docs/experience-07.md: student N3 4.25M initialized from teacher s0, arm A supervised quantile loss, arm B 0.75 supervised + 0.25 normalized-space MAE imitation of the frozen teachers' mean quantiles, 100,000 episodes per arm, batch 64, peak LR 1e-4, warmup 100; thresholds to be fixed in this manifest before the 07b run",
   "pipeline": "reports/research/07_distillation/run_07a.sh on one preemptible L40S VM",
-  "commit": "filled at launch",
-  "costs": "filled after the runs"
+  "commit": "280c208 (code rsynced to the VM from this commit)",
+  "costs": "07a: about 0.15 L40S-hour on one preemptible VM (running 13:56-14:05 UTC 2026-12-01, pipeline 75 s); 07b not run",
+  "result": "gate 07a failed on both draws (ensemble / teacher mean 0.9906 and 0.9916 > 0.98; vs teacher s0 1.0006 on holdout_v2b); see verdict.md"
 }

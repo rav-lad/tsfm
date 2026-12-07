@@ -54,6 +54,19 @@ def test_tafsut_context_shorter_than_min_and_long_series():
         check_record(rec)
 
 
+@pytest.mark.parametrize("ctx", [32, 64, 128])
+def test_tafsut_short_contexts_never_crash(ctx):
+    """train_v6 uses 32- and 64-point contexts; some Tafsut components (latent calendars) raise
+    ValueError there and must fall back to another component instead of killing the worker."""
+    g = TafsutGenerator()
+    fallbacks = 0
+    for s in range(150):
+        rec = g.sample(np.random.default_rng(s), ctx + 48 + 10, ctx)
+        check_record(rec)
+        fallbacks += len(rec.metadata["latent_parameters"]["component_fallbacks"]) > 0
+    assert fallbacks < 0.5 * 150
+
+
 def test_fill_nan():
     y, f = fill_nan(np.array([np.nan, 1.0, np.nan, 3.0, np.nan]))
     assert f == pytest.approx(0.6)

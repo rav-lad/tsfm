@@ -14,7 +14,10 @@ Per sample:
    ``H = length - C`` (one window), so every length-relative prior of Tafsut (visible cycles,
    calibration on the context only) refers to the history the model actually sees;
 3. call the white-box pipeline with our record RNG, retrying on Tafsut's own structural
-   rejections / validation failures exactly as its batch producer does (``max_retries``);
+   rejections / validation failures as its batch producer does (``max_retries`` = 12). Some
+   components raise ValueError at contexts far below the >= 1K Tafsut was built for (latent
+   calendars at C = 32): after two such errors the component is redrawn (logged as
+   ``component_fallbacks``), so very short contexts slightly reweight the preset;
 4. Tafsut marks missing observations with NaN. Our records must be finite (missingness is
    drawn later by the episode sampler), so NaNs are filled by linear interpolation
    (constant at the edges) and their fraction is logged.
@@ -44,6 +47,8 @@ _INT_KEYS = ("seasonal_component_count_weights", "schedule_typed_n_types_weights
 _META_KEYS = ("probabilistic_law", "probabilistic_subtype", "trend_type", "observation_profile",
               "observation_noise_family", "intermittency_mode", "canonical_period_band", "canonical_reset_mode")
 MIN_CONTEXT = 16
+MAX_RETRIES = 12  # Tafsut's preset value (base.max_retries)
+MAX_COMPONENT_DRAWS = 6
 
 
 def _settings(base: dict, entry: dict) -> dict:
@@ -106,29 +111,48 @@ class TafsutGenerator(Generator):
     def _generator(self, name: str, C: int, H: int) -> SyntheticTimeSeriesGenerator:
         return SyntheticTimeSeriesGenerator(GeneratorConfig(**self.components[name], C=C, H=H, N_samples=1))
 
-    def _sample(self, rng, length, context_length):
-        name = self.names[int(rng.choice(len(self.names), p=self.p))]
-        C = int(min(max(context_length, MIN_CONTEXT), length - 1))
-        gen = self._generator(name, C, length - C)
-        y, meta, reasons = None, {}, []
-        for _ in range(gen.config.max_retries):
-            meta = {}
+    def _try(self, rng, name: str, C: int, H: int, attempts: int):
+        """Tafsut's retry loop for one component. Besides its structural rejections, some
+        components raise ValueError when the context is far shorter than the >= 1K contexts
+        Tafsut was built for (e.g. latent calendars at C = 32): counted as rejections."""
+        gen = self._generator(name, C, H)
+        reasons: list[str] = []
+        for _ in range(min(attempts, gen.config.max_retries)):
+            meta: dict = {}
             try:
                 cand = gen.generate_single(rng, meta)
             except _StructuralGenerationReject as exc:
                 reasons.append(exc.reason)
                 continue
+            except (ValueError, ZeroDivisionError, IndexError, FloatingPointError) as exc:
+                reasons.append(f"error:{type(exc).__name__}")
+                if len(reasons) >= 2 and all(r.startswith("error:") for r in reasons):
+                    break  # deterministic failure at this geometry: give up on this component
+                continue
             ok, reason = gen._validate_with_reason(cand)
             if ok:
-                y = cand
-                break
+                return cand, meta, reasons
             reasons.append(reason)
-        if y is None:  # Tafsut's own producer raises here too (strict mode)
-            raise RuntimeError(f"tafsut/{name}: no valid series after {len(reasons)} attempts ({reasons[-3:]})")
+        return None, {}, reasons
+
+    def _sample(self, rng, length, context_length):
+        C = int(min(max(context_length, MIN_CONTEXT), length - 1))
+        H = length - C
+        fallbacks: list[str] = []
+        reasons: list[str] = []
+        for _ in range(MAX_COMPONENT_DRAWS):
+            name = self.names[int(rng.choice(len(self.names), p=self.p))]
+            y, meta, r = self._try(rng, name, C, H, MAX_RETRIES)
+            reasons += r
+            if y is not None:
+                break
+            fallbacks.append(name)  # component unusable here: redraw a component (logged)
+        else:
+            raise RuntimeError(f"tafsut: no valid series at C={C}, H={H} ({fallbacks}, {reasons[-3:]})")
         y, nan_frac = fill_nan(np.asarray(y, dtype=np.float64))
         latent = {k: meta[k] for k in _META_KEYS if k in meta and isinstance(meta[k], (str, int, float, bool))}
         latent.update(component=name, preset=self.preset_name, nan_filled_fraction=nan_frac,
-                      rejections=len(reasons), C=C, H=length - C)
+                      rejections=len(reasons), component_fallbacks=fallbacks, C=C, H=H)
         return y, {
             "kind": name,
             "support": Support.REAL,

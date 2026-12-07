@@ -1,0 +1,53 @@
+start [ -f runs/r08/smoke/OK ] || { .venv/bin/python -u scripts/train.py --model tsfm --data-config configs/train_gen_e6_all.yaml --run-dir runs/r08/smoke --total-episodes 2000000 --batch-size 64 --num-workers 44 --stop-after-steps 300 --no-final-eval > runs/r08/smoke.log 2>&1 && touch runs/r08/smoke/OK; } Mon Dec  7 16:48:14 UTC 2026
+end rc=1 Mon Dec  7 16:48:22 UTC 2026
+start [ -f reports/research/08_synthetic_generators/gift/seasonal_naive_dev.csv ] || .venv/bin/python -u scripts/eval_gift.py --model seasonal_naive --split dev --out-dir reports/research/08_synthetic_generators/gift > runs/r08/snaive_dev.log 2>&1 Mon Dec  7 16:48:22 UTC 2026
+end rc=0 Mon Dec  7 16:50:18 UTC 2026
+start [ -f runs/r08/e0/DONE ] || bash scripts/run_research08.sh e0 configs/train_v6.yaml 2000000 0 Mon Dec  7 16:50:18 UTC 2026
+end rc=0 Mon Dec  7 17:05:28 UTC 2026
+start [ -f runs/r08/e1/DONE ] || bash scripts/run_research08.sh e1 configs/train_gen_e1_tafsut.yaml 2000000 0 Mon Dec  7 17:05:28 UTC 2026
+end rc=0 Mon Dec  7 17:20:21 UTC 2026
+start [ -f runs/r08/e3/DONE ] || bash scripts/run_research08.sh e3 configs/train_gen_e3_base_tafsut.yaml 2000000 0 Mon Dec  7 17:20:21 UTC 2026
+end rc=0 Mon Dec  7 17:35:27 UTC 2026
+start [ -f runs/r08/e2/DONE ] || bash scripts/run_research08.sh e2 configs/train_gen_e2_cauker.yaml 2000000 0 Mon Dec  7 17:35:27 UTC 2026
+end rc=0 Mon Dec  7 17:50:18 UTC 2026
+start [ -f runs/r08/e4/DONE ] || bash scripts/run_research08.sh e4 configs/train_gen_e4_base_cauker.yaml 2000000 0 Mon Dec  7 17:50:18 UTC 2026
+end rc=0 Mon Dec  7 18:05:29 UTC 2026
+start [ -f runs/r08/e5/DONE ] || bash scripts/run_research08.sh e5 configs/train_gen_e5_tafsut_cauker.yaml 2000000 0 Mon Dec  7 18:05:29 UTC 2026
+boot Mon Dec  7 18:12:22 UTC 2026
+start [ -f runs/r08/smoke/OK ] || { .venv/bin/python -u scripts/train.py --model tsfm --data-config configs/train_gen_e6_all.yaml --run-dir runs/r08/smoke --total-episodes 2000000 --batch-size 64 --num-workers 44 --stop-after-steps 300 --no-final-eval > runs/r08/smoke.log 2>&1 && touch runs/r08/smoke/OK; } Mon Dec  7 18:12:22 UTC 2026
+end rc=0 Mon Dec  7 18:12:52 UTC 2026
+start [ -f reports/research/08_synthetic_generators/gift/seasonal_naive_dev.csv ] || .venv/bin/python -u scripts/eval_gift.py --model seasonal_naive --split dev --out-dir reports/research/08_synthetic_generators/gift > runs/r08/snaive_dev.log 2>&1 Mon Dec  7 18:12:52 UTC 2026
+end rc=0 Mon Dec  7 18:12:52 UTC 2026
+start [ -f runs/r08/e0/DONE ] || bash scripts/run_research08.sh e0 configs/train_v6.yaml 2000000 0 Mon Dec  7 18:12:52 UTC 2026
+end rc=0 Mon Dec  7 18:12:52 UTC 2026
+start [ -f runs/r08/e1/DONE ] || bash scripts/run_research08.sh e1 configs/train_gen_e1_tafsut.yaml 2000000 0 Mon Dec  7 18:12:52 UTC 2026
+end rc=0 Mon Dec  7 18:12:52 UTC 2026
+start [ -f runs/r08/e3/DONE ] || bash scripts/run_research08.sh e3 configs/train_gen_e3_base_tafsut.yaml 2000000 0 Mon Dec  7 18:12:52 UTC 2026
+end rc=0 Mon Dec  7 18:12:52 UTC 2026
+start [ -f runs/r08/e2/DONE ] || bash scripts/run_research08.sh e2 configs/train_gen_e2_cauker.yaml 2000000 0 Mon Dec  7 18:12:52 UTC 2026
+end rc=0 Mon Dec  7 18:12:52 UTC 2026
+start [ -f runs/r08/e4/DONE ] || bash scripts/run_research08.sh e4 configs/train_gen_e4_base_cauker.yaml 2000000 0 Mon Dec  7 18:12:52 UTC 2026
+end rc=0 Mon Dec  7 18:12:52 UTC 2026
+start [ -f runs/r08/e5/DONE ] || bash scripts/run_research08.sh e5 configs/train_gen_e5_tafsut_cauker.yaml 2000000 0 Mon Dec  7 18:12:52 UTC 2026
+end rc=0 Mon Dec  7 18:24:50 UTC 2026
+start [ -f runs/r08/e6/DONE ] || bash scripts/run_research08.sh e6 configs/train_gen_e6_all.yaml 2000000 0 Mon Dec  7 18:24:50 UTC 2026
+boot Mon Dec  7 18:40:21 UTC 2026
+start [ -f runs/r08/smoke/OK ] || { .venv/bin/python -u scripts/train.py --model tsfm --data-config configs/train_gen_e6_all.yaml --run-dir runs/r08/smoke --total-episodes 2000000 --batch-size 64 --num-workers 44 --stop-after-steps 300 --no-final-eval > runs/r08/smoke.log 2>&1 && touch runs/r08/smoke/OK; } Mon Dec  7 18:40:21 UTC 2026
+end rc=0 Mon Dec  7 18:40:21 UTC 2026
+start [ -f reports/research/08_synthetic_generators/gift/seasonal_naive_dev.csv ] || .venv/bin/python -u scripts/eval_gift.py --model seasonal_naive --split dev --out-dir reports/research/08_synthetic_generators/gift > runs/r08/snaive_dev.log 2>&1 Mon Dec  7 18:40:21 UTC 2026
+end rc=0 Mon Dec  7 18:40:21 UTC 2026
+start [ -f runs/r08/e0/DONE ] || bash scripts/run_research08.sh e0 configs/train_v6.yaml 2000000 0 Mon Dec  7 18:40:21 UTC 2026
+end rc=0 Mon Dec  7 18:40:21 UTC 2026
+start [ -f runs/r08/e1/DONE ] || bash scripts/run_research08.sh e1 configs/train_gen_e1_tafsut.yaml 2000000 0 Mon Dec  7 18:40:21 UTC 2026
+end rc=0 Mon Dec  7 18:40:21 UTC 2026
+start [ -f runs/r08/e3/DONE ] || bash scripts/run_research08.sh e3 configs/train_gen_e3_base_tafsut.yaml 2000000 0 Mon Dec  7 18:40:21 UTC 2026
+end rc=0 Mon Dec  7 18:40:21 UTC 2026
+start [ -f runs/r08/e2/DONE ] || bash scripts/run_research08.sh e2 configs/train_gen_e2_cauker.yaml 2000000 0 Mon Dec  7 18:40:21 UTC 2026
+end rc=0 Mon Dec  7 18:40:21 UTC 2026
+start [ -f runs/r08/e4/DONE ] || bash scripts/run_research08.sh e4 configs/train_gen_e4_base_cauker.yaml 2000000 0 Mon Dec  7 18:40:21 UTC 2026
+end rc=0 Mon Dec  7 18:40:21 UTC 2026
+start [ -f runs/r08/e5/DONE ] || bash scripts/run_research08.sh e5 configs/train_gen_e5_tafsut_cauker.yaml 2000000 0 Mon Dec  7 18:40:21 UTC 2026
+end rc=0 Mon Dec  7 18:40:21 UTC 2026
+start [ -f runs/r08/e6/DONE ] || bash scripts/run_research08.sh e6 configs/train_gen_e6_all.yaml 2000000 0 Mon Dec  7 18:40:21 UTC 2026
+end rc=0 Mon Dec  7 18:43:02 UTC 2026
+start touch runs/READY_TO_PULL; for i in $(seq 1 90); do [ -f runs/PULLED ] && break; sleep 20; done Mon Dec  7 18:43:02 UTC 2026

@@ -148,8 +148,61 @@ def main() -> None:
         md += ["", f"## rel. MASE by {g}", "", "| run | " + " | ".join(labs) + " |", "|---|" + "---:|" * len(labs)]
         for n, e in res["runs"].items():
             md.append(f"| {n} | " + " | ".join(f"{e['MASE'][g].get(lab, float('nan')):.3f}" for lab in labs) + " |")
+    md += seed_section(rat, res)
+    (R08 / f"results_{args.split}.json").write_text(json.dumps(res, indent=2), encoding="utf-8")
     (R08 / f"results_{args.split}.md").write_text("\n".join(md) + "\n", encoding="utf-8")
-    print("\n".join(md[:6 + len(res["runs"])]))
+    print("\n".join(md[:7 + len(res["runs"])]))
+    print("\n".join(md[md.index("## Seeds") :]))
+
+
+def seed_of(name: str) -> tuple[str, int]:
+    m = re.match(r"^(.*)_s(\d+)$", name)
+    return (m.group(1), int(m.group(2))) if m else (name, 0)
+
+
+def seed_section(rat: dict, res: dict) -> list[str]:
+    """Two uncertainty sources, kept apart: across training seeds (initialization; the data stream
+    is fixed by the data config) and across benchmark configs (bootstrap)."""
+    groups: dict[str, dict[int, str]] = {}
+    for n in rat:
+        b, s = seed_of(n)
+        groups.setdefault(b, {})[s] = n
+    refs = [r for r in ("e0", "e4", "c_e0", "c_e0_long", "c_e4", "c_e4_long") if r in groups]
+    out = ["", "## Seeds", "",
+           "Mean over seeds of rel. MASE; spread = max - min over seeds. `Δ vs X (per seed)` = rel. MASE "
+           "difference to X trained with the same seed (same initialization). `ratio vs X` = gmean over "
+           "configs of the seed-averaged per-config MASE ratio, 95 % bootstrap interval over configs.", "",
+           "| config | seeds | rel. MASE mean | spread | short | medium | long | rel. WQL mean | "
+           + " | ".join(f"Δ vs {r} (per seed) | ratio vs {r} [95 % CI]" for r in refs) + " |",
+           "|---|---:|---:|---:|---:|---:|---:|---:|" + "---|---|" * len(refs)]
+    agg = {}
+    for b, members in sorted(groups.items()):
+        vals = [res["runs"][n]["MASE"]["all"] for n in members.values()]
+        wq = [res["runs"][n]["WQL"]["all"] for n in members.values()]
+        terms = {t: np.mean([res["runs"][n]["MASE"]["term"].get(t, np.nan) for n in members.values()])
+                 for t in ("short", "medium", "long")}
+        cells = []
+        for r in refs:
+            if r == b or b.endswith("_long") != r.endswith("_long") or b.startswith("c_") != r.startswith("c_"):
+                cells += ["—", "—"]
+                continue
+            shared = sorted(set(members) & set(groups[r]))
+            if not shared:
+                cells += ["—", "—"]
+                continue
+            d = [res["runs"][members[s]]["MASE"]["all"] - res["runs"][groups[r][s]]["MASE"]["all"] for s in shared]
+            keys = set.intersection(*[set(rat[members[s]]["MASE"]) & set(rat[groups[r][s]]["MASE"]) for s in shared])
+            lr = np.array([np.mean([math.log(rat[members[s]]["MASE"][k] / rat[groups[r][s]]["MASE"][k]) for s in shared])
+                           for k in sorted(keys)])
+            boots = np.exp(lr[np.random.default_rng(0).integers(0, len(lr), (4000, len(lr)))].mean(axis=1))
+            cells += [" / ".join(f"{x:+.3f}" for x in d),
+                      f"{math.exp(lr.mean()):.3f} [{np.quantile(boots, .025):.3f}, {np.quantile(boots, .975):.3f}]"]
+        agg[b] = {"seeds": sorted(members), "mean": float(np.mean(vals)), "spread": float(np.ptp(vals)),
+                  "terms": terms, "wql_mean": float(np.mean(wq))}
+        out.append(f"| {b} | {len(members)} | {np.mean(vals):.3f} | {np.ptp(vals):.3f} | {terms['short']:.3f} | "
+                   f"{terms['medium']:.3f} | {terms['long']:.3f} | {np.mean(wq):.3f} | " + " | ".join(cells) + " |")
+    res["seed_groups"] = agg
+    return out
 
 
 if __name__ == "__main__":

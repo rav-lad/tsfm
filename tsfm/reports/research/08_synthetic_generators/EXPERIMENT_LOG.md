@@ -43,3 +43,29 @@ Stage A on one preemptible L40S after approval of the compute estimate (≈ 3.5 
   0.957 [0.941, 0.971], 72/96 configs, all horizons. E1 (Tafsut alone) 1.006, eliminated. E3 = E0.
   H3 (my prediction that CauKer would not help) is refuted.
 - Stopped before stage B / C as agreed: awaiting approval.
+
+## 2026-12-07 — stages B + C launched (approved, ceiling ≈ 10.5 L40S-h)
+
+- Pre-registered addendum (EXPERIMENT_PLAN §7) committed before any run (`db7bced`).
+- VM `tsfm-r08-b` (same recipe), queue started 19:06 UTC: e0_s1, e4_s1, six component ablations,
+  three mixtures, then the frozen stage C runs (E0, E4 × seeds 0, 1, 4M + long post-training).
+- **Preemption audit (stage A):** resume restores weights, optimizer, scheduler and step; the loader
+  restarts at batch `step` and episodes are a deterministic function of their index, so exposure is
+  identical; the model has no dropout. Empirically the replayed steps reproduce the original losses
+  and LR to the logged precision (E5 steps 8,050-9,000: max |Δ loss| 0.0004). Comparability intact.
+- **Training seed = initialization only**: the data stream is fixed by the data config's seed, so
+  seed-0 runs of different configs share their initialization (paired design).
+- **Seed noise is larger than assumed:** E0 0.838 / 0.818, E4 0.802 / 0.809 (dev, 2M). E4 − E0:
+  −0.036 (seed 0), −0.009 (seed 1), mean −0.022. With a ~0.02 seed spread, single-seed ablation
+  differences < 0.02 cannot be resolved → following the budget priority (seeds > B2 > B1 > third
+  config), a seed-1 run is added for each of the six component ablations (`queue_c`, after the
+  frozen stage C runs).
+- **Tafsut audit (CPU, training path, 3,000 episodes):** component frequencies match the preset
+  weights, 0 % constant contexts, 1.9 % trivial futures, normalized target scale like the baseline's,
+  NaN filling ≈ 0 %, fallbacks 0.23 %. The context/horizon window misalignment (record generated with
+  C = L, episode origin shifted by up to the slack) has no measurable effect (zero-slack rerun:
+  identical statistics). No implementation fault found; see RESULTS for the distributional reading.
+- **FEV-Bench protocol check:** our Seasonal Naive (univariate protocol, local CPU, 834 s) equals the
+  official Seasonal Naive MASE on 86 / 100 tasks (median ratio 1.000); 14 tasks differ (missing
+  values / short histories handled differently from statsforecast). Model scores are reported
+  relative to our Seasonal Naive on identical windows.

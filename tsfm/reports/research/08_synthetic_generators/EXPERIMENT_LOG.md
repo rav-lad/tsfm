@@ -28,6 +28,23 @@ Branch `research/synthetic-generators` (from `main` @ `416792d`). Times in UTC+1
 - **Not done:** no comparison of feature distributions with GIFT-Eval / FEV-Bench (deliberate).
 - User instruction (2026-12-07): use Nebius only when a GPU is needed; CPU work runs locally.
 
-## Next
+## 2026-12-07 — stage A launched (approved: stage A only, ≈ 3.5 L40S-hours)
 
-Stage A on one preemptible L40S after approval of the compute estimate (≈ 3.5 L40S-hours).
+- VM `tsfm-r08-a` (gpu-l40s-d, 1 GPU / 48 vCPU, preemptible, spot price), created 16:3x UTC,
+  only instance in the project. Queue: `scratchpad/neb/queue_a.txt` (smoke, Seasonal Naive dev,
+  E0, E1, E3, E2, E4, E5, E6 at 2M episodes, seed 0); systemd unit resumes the queue after a
+  preemption; local watchdog restarts the VM; auto-pull verifies SHA-256 before releasing it.
+- **Preempted during setup** (~5 min after creation). The half-installed venv *and* uv's wheel
+  cache were corrupted (invalid `WHEEL` metadata): every queue line failed instantly. Repaired by
+  stopping the queue, `uv cache clean`, reinstalling, restarting the queue. Lesson: after a
+  preemption during installation, rebuild the venv from a clean cache.
+- **Bug caught by the smoke run:** Tafsut latent-calendar components raise `ValueError` at
+  32-64-point contexts (Tafsut is built for ≥ 1K). Fixed (component redraw, logged; commit
+  `106628c`), stress-tested locally on 6,000 episodes (0 errors, 3 fallbacks / 2,000 Tafsut
+  episodes), pushed to the VM while E0 (baseline only, unaffected) was training. E1-E6 run with
+  the fix. The smoke itself was not rerun; E1 serves as the Tafsut smoke.
+- Dev split sanity: Seasonal Naive = 1.000 on 96 configs (one config has no dev window).
+- E0 trains at ~2,500 ep/s, data wait ~1 %, GPU ~80 % — same as the previous campaign.
+- Prepared for stage C: `scripts/eval_fev.py` (fev 0.10, univariate protocol: covariates ignored,
+  multivariate targets per column), smoke-tested locally with Seasonal Naive on 3 tasks;
+  `scripts/summarize_research08.py` (breakdowns, paired bootstrap vs E0, training stats).

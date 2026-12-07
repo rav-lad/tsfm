@@ -153,7 +153,17 @@ class GiftTask:
     item_ids: list[str]
 
 
-def load_task(root: str | Path, cfg: GiftConfig) -> GiftTask:
+DEV_MAX_WINDOW, DEV_MIN_CONTEXT = 5, 32
+
+
+def load_task(root: str | Path, cfg: GiftConfig, split: str = "test") -> GiftTask:
+    """``split="test"``: the official windows. ``split="dev"``: a development split for model /
+    data decisions that never touches test labels: each series is first cut before its test
+    region (``windows * pl`` last points), then up to ``DEV_MAX_WINDOW`` windows are taken at the
+    end of what remains, with the same rule (M4: one window). Series left with fewer than
+    ``DEV_MIN_CONTEXT`` context points are dropped; a config may end up empty (caller skips it)."""
+    if split not in ("test", "dev"):
+        raise ValueError(split)
     path = Path(root) / cfg.name
     files = sorted(path.glob("data-*.arrow"))
     if not files:
@@ -179,6 +189,13 @@ def load_task(root: str | Path, cfg: GiftConfig) -> GiftTask:
                 series.append(row)
                 series_ids.append(f"{item}_dim{d}")
 
+    if split == "dev":
+        series = [y[: len(y) - pl * windows] for y in series]
+        dev_min = min(len(y) for y in series)
+        windows = 1 if "m4" in cfg.name else min(max(1, math.ceil(TEST_SPLIT * dev_min / pl)), DEV_MAX_WINDOW)
+        keep = [i for i, y in enumerate(series) if len(y) - pl * windows >= DEV_MIN_CONTEXT]
+        series, series_ids = [series[i] for i in keep], [series_ids[i] for i in keep]
+
     contexts, labels, inst_ids = [], [], []
     for item, y in zip(series_ids, series):
         T = len(y)
@@ -187,7 +204,8 @@ def load_task(root: str | Path, cfg: GiftConfig) -> GiftTask:
             contexts.append(y[:cut])
             labels.append(y[cut : cut + pl])
             inst_ids.append(f"{item}@{cut}")
-    return GiftTask(cfg, freq, pl, get_seasonality(freq), windows, contexts, np.stack(labels), inst_ids)
+    labels_arr = np.stack(labels) if labels else np.zeros((0, pl))
+    return GiftTask(cfg, freq, pl, get_seasonality(freq), windows, contexts, labels_arr, inst_ids)
 
 
 # ---------------------------------------------------------------------- metrics
@@ -266,14 +284,22 @@ BASELINES: dict[str, Predictor] = {"naive": naive, "seasonal_naive": seasonal_na
 
 # ---------------------------------------------------------------------- run + report
 def run(root: str | Path, predictor: Predictor, configs: list[GiftConfig] | None = None,
-        log: Callable[[str], None] = print) -> Iterator[dict]:
+        log: Callable[[str], None] = print, split: str = "test") -> Iterator[dict]:
+    """On the dev split there is no official reference, so every row also carries the
+    Seasonal Naive scores of the same windows (``snaive_MASE``, ``snaive_WQL``)."""
     for cfg in configs or all_configs():
-        task = load_task(root, cfg)
+        task = load_task(root, cfg, split)
+        if not task.contexts:
+            log(f"{cfg.config_name:<40} skipped: no {split} window")
+            continue
         fc = predictor(task.contexts, task.prediction_length, task.seasonality)
         fc, fq = fc if isinstance(fc, tuple) else (fc, None)
         res = {"dataset": cfg.config_name, **score(task, fc, fq), "n_instances": len(task.contexts),
                "prediction_length": task.prediction_length, "domain": cfg.domain,
                "num_variates": cfg.num_variates}
+        if split == "dev":
+            sn = score(task, seasonal_naive(task.contexts, task.prediction_length, task.seasonality))
+            res.update(snaive_MASE=sn["MASE"], snaive_WQL=sn["WQL"])
         log(f"{cfg.config_name:<40} n={len(task.contexts):<7} pl={task.prediction_length:<5} "
             f"MASE {res['MASE']:.3f}  ND {res['ND']:.3f}")
         yield res

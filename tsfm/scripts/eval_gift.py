@@ -27,7 +27,8 @@ from pathlib import Path
 from tsfm.benchmarks.gift_eval import BASELINES, all_configs, load_reference, relative_gmean, run
 
 REFERENCES = ("Seasonal_Naive", "Naive", "chronos_bolt_small", "Timestral-5M", "Timestral-28M")
-FIELDS = ("dataset", "MASE", "ND", "WQL", "MAE", "n_instances", "prediction_length", "domain", "num_variates")
+FIELDS = ("dataset", "MASE", "ND", "WQL", "MAE", "n_instances", "prediction_length", "domain", "num_variates",
+          "snaive_MASE", "snaive_WQL")
 
 
 def _predictor(args):
@@ -75,6 +76,29 @@ def _report(name: str, rows: list[dict], partial: bool) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _dev_report(name: str, rows: list[dict]) -> str:
+    """Dev split: geometric mean over configs of MASE (WQL) / Seasonal Naive MASE (WQL) on the
+    same dev windows. Configs where Seasonal Naive scores 0 or NaN are left out."""
+    import math
+
+    def agg(metric: str, term: str | None) -> str:
+        r = [math.log(x[metric] / x[f"snaive_{metric}"]) for x in rows
+             if (term is None or x["dataset"].endswith("/" + term))
+             and x[f"snaive_{metric}"] > 0 and math.isfinite(x[f"snaive_{metric}"]) and math.isfinite(x[metric])]
+        return f"{math.exp(sum(r) / len(r)):.3f} ({len(r)})" if r else "-"
+
+    lines = [f"# GIFT-Eval dev split — {name}", "",
+             "Windows just before each config's test region (no test label is used). Geometric mean of",
+             "metric / Seasonal-Naive metric on the same windows (number of configs in brackets).", "",
+             "| metric | all | short | medium | long |", "|---|---:|---:|---:|---:|"]
+    for metric in ("MASE", "WQL"):
+        lines.append(f"| rel. {metric} | " + " | ".join(agg(metric, t) for t in (None, "short", "medium", "long")) + " |")
+    lines += ["", "| config | pl | n | MASE | snaive MASE | WQL | snaive WQL |", "|---|---:|---:|---:|---:|---:|---:|"]
+    lines += [f"| {r['dataset']} | {r['prediction_length']} | {r['n_instances']} | {r['MASE']:.3f} | {r['snaive_MASE']:.3f} "
+              f"| {r['WQL']:.3f} | {r['snaive_WQL']:.3f} |" for r in rows]
+    return "\n".join(lines) + "\n"
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default="seasonal_naive", help="seasonal_naive | naive | path to a checkpoint")
@@ -82,6 +106,8 @@ def main() -> None:
     ap.add_argument("--download", action="store_true", help="download Salesforce/GiftEval to --root and exit")
     ap.add_argument("--datasets", nargs="*", help="keep configs whose name contains one of these strings")
     ap.add_argument("--terms", nargs="*", choices=["short", "medium", "long"])
+    ap.add_argument("--split", choices=["test", "dev"], default="test",
+                    help="dev: windows just before the test region (development decisions; report suffixed _dev)")
     ap.add_argument("--name")
     ap.add_argument("--out-dir", default="reports/gift_eval")
     ap.add_argument("--device", default="auto")
@@ -107,7 +133,9 @@ def main() -> None:
                and (not args.terms or c.term in args.terms)]
     predictor, name = _predictor(args)
     t0 = time.perf_counter()
-    rows = list(run(args.root, predictor, configs))
+    if args.split == "dev":
+        name += "_dev"
+    rows = list(run(args.root, predictor, configs, split=args.split))
     print(f"{len(rows)} configs in {time.perf_counter() - t0:.0f}s")
 
     out = Path(args.out_dir)
@@ -116,7 +144,7 @@ def main() -> None:
         w = csv.DictWriter(f, fieldnames=FIELDS, extrasaction="ignore")
         w.writeheader()
         w.writerows(rows)
-    report = _report(name, rows, partial=len(rows) < 97)
+    report = _dev_report(name, rows) if args.split == "dev" else _report(name, rows, partial=len(rows) < 97)
     (out / f"{name}.md").write_text(report, encoding="utf-8")
     print("\n".join(report.splitlines()[:12]))
     print(f"-> {out / (name + '.csv')}, {out / (name + '.md')}")

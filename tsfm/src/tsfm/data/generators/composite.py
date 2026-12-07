@@ -28,6 +28,7 @@ from ..episode import Support
 from .base import Generator, choose, log_uniform
 
 COMBINATIONS = {"additive": 0.3, "modulated": 0.25, "heteroscedastic": 0.15, "trend_noise": 0.1, "time_warp": 0.2}
+EXTERNAL_FAMILIES = ("tafsut", "cauker")
 TRANSFORMS = {"saturation": 0.25, "soft_clip": 0.2, "softplus": 0.2, "signed_power": 0.2, "local_clip": 0.15}
 
 
@@ -50,7 +51,11 @@ class CompositeGenerator(Generator):
             from . import REGISTRY
 
             components = {f: cls() for f, cls in REGISTRY.items() if f != self.family}
-        self.components = {f: g for f, g in components.items() if f != self.family}
+        # External priors (Tafsut, CauKer) are separate mixture components: they enter a
+        # composite only when component_mix names them, so the baseline composite is unchanged.
+        explicit = set(component_mix or ())
+        self.components = {f: g for f, g in components.items()
+                           if f != self.family and (f not in EXTERNAL_FAMILIES or f in explicit)}
         mix = component_mix or {f: 1.0 for f in self.components}
         mix = {f: w for f, w in mix.items() if f in self.components}
         total = sum(mix.values())

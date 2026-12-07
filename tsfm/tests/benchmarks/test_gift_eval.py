@@ -80,6 +80,22 @@ def test_windows_and_multivariate_split(tmp_path):
     np.testing.assert_array_equal(task.labels[4], 2 * np.arange(T - 120, T - 90, dtype=np.float32))
 
 
+def test_dev_split_ends_before_the_test_region(tmp_path):
+    # test: 4 windows of 30 -> last 120 points; dev: series cut at T - 120 = 880,
+    # then ceil(0.1 * 880 / 30) = 3 windows ending at 880; the 40-point series is dropped
+    T = 1000
+    _write_dataset(tmp_path, "toy", "D", [[float(t) for t in range(T)], [float(t) for t in range(T)]])
+    task = load_task(tmp_path, GiftConfig("toy", "short", "toy", "D", "dev", 1), split="dev")
+    assert task.windows == 3 and len(task.contexts) == 6
+    assert [len(c) for c in task.contexts[:3]] == [790, 820, 850]
+    assert task.labels.max() < T - 120  # never a test label
+    np.testing.assert_array_equal(task.labels[2], np.arange(850, 880, dtype=np.float32))
+    _write_dataset(tmp_path, "short", "D", [[float(t) for t in range(1000)], [float(t) for t in range(150)]])
+    task = load_task(tmp_path, GiftConfig("short", "short", "short", "D", "dev", 1), split="dev")
+    assert {len(c) + 30 for c in task.contexts} <= set(range(0, 1000))
+    assert all(len(c) >= 32 for c in task.contexts)
+
+
 def test_mase_masks_constant_contexts_and_missing_labels(tmp_path):
     _write_dataset(tmp_path, "toy", "D", [[float(t) for t in range(400)], [5.0] * 400])
     task = load_task(tmp_path, GiftConfig("toy", "short", "toy", "D", "test", 1))

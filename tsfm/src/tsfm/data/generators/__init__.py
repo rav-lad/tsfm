@@ -1,12 +1,14 @@
 from .autoregressive import AutoregressiveGenerator
 from .base import Generator
 from .calendar_seasonal import CalendarSeasonalGenerator
+from .cauker import CauKerGenerator
 from .composite import CompositeGenerator
 from .events_counts import EventsCountsGenerator
 from .gaussian_process import GaussianProcessGenerator
 from .periodic import ComplexPeriodicGenerator
 from .regime_sde import RegimeSDEGenerator
 from .sarima import SarimaGenerator
+from .tafsut import TafsutGenerator
 from .trend_seasonal import TrendSeasonalGenerator
 
 # The seven families of the reference prior (G1..G7), plus calendar seasonality (G8) and SARIMA (G9).
@@ -23,6 +25,10 @@ REGISTRY: dict[str, type[Generator]] = {
     CompositeGenerator.family: CompositeGenerator,  # G7 (built from the others)
     CalendarSeasonalGenerator.family: CalendarSeasonalGenerator,  # G8 (nested calendar cycles)
     SarimaGenerator.family: SarimaGenerator,  # G9 (stochastic seasonality, SARIMA-2)
+    # external priors (reports/research/08_synthetic_generators): official Tafsut generator,
+    # forecasting-adapted CauKer
+    TafsutGenerator.family: TafsutGenerator,
+    CauKerGenerator.family: CauKerGenerator,
 }
 
 __all__ = [

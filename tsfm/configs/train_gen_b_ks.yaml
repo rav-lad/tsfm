@@ -1,0 +1,6 @@
+# Research 08 stage B (CauKer ablation, 50 % mix as E4): pure KernelSynth: no SCM, no mean functions (composed GP kernels only)
+extends: train_gen_e4_base_cauker.yaml
+overrides:
+  stage: gen_b_ks
+  univariate_generators:
+    cauker: {use_scm: false, use_mean: false}

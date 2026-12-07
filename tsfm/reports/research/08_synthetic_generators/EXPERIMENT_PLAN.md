@@ -106,3 +106,43 @@ between stages once its artifacts are pulled and checked (SHA-256).
 Every run records: git commit, config file (resolved config hash in `run.json`), training seed,
 data seed, episodes, wall-clock, ep/s, GPU-hours, and the dev / test CSVs (one row per config) under
 `gift/`. Generator versions: Tafsut `044ccca` (vendored), CauKer `cauker.py` v0.1.0.
+
+## 7. Addendum (2026-12-07, written after stage A, before any stage B run)
+
+Approved: stages B + C, ceiling ≈ 10.5 L40S-hours. Stage A showed E4 (50 % baseline + 50 % CauKer)
+at 0.802 vs E0 0.838 (dev). Stage B is now targeted on *why* E4 helps. Tafsut training is
+deprioritized (its pipeline is audited on CPU instead).
+
+**B1 — mixture share** (2M, seed 0, dev): CauKer 10 / 25 / 75 % (`train_gen_m{10,25,75}_base_cauker`);
+50 % = E4 (reused, identical config).
+
+**B2 — CauKer components** (2M, seed 0, dev, all at the 50 % share of E4, one switch each):
+
+| run | switch | question |
+|---|---|---|
+| `b_noscm` | `use_scm: false` (means + composed GP roots only) | does the causal graph / nonlinear mixing matter? |
+| `b_ks` | `use_scm: false, use_mean: false` (pure KernelSynth) | is the kernel bank alone enough? (with `b_noscm`, `b_nomean`, E4: 2 × 2 SCM × mean interaction) |
+| `b_nomean` | `use_mean: false` | do linear / exponential / spike mean functions (trends) matter? |
+| `b_nocomp` | `composition: false` (one kernel per root) | do sums / products of kernels matter? |
+| `b_linear` | `activations: [linear]` | do the nonlinear transformations matter, beyond linear mixing? |
+| `b_gp` | 50 % to our own G3 GP generator instead of CauKer | is it "more GP-like smooth series" or CauKer's specific kernel bank? |
+
+**B3 — seeds:** seed 1 for E0 and E4 at 2M. Seed spread s = |E(seed 0) − E(seed 1)| per config;
+reported next to the config-bootstrap interval (two different sources of uncertainty).
+
+**Interpretation rules.** A component *contributes* if removing it costs ≥ max(0.010, measured
+seed spread) dev rel. MASE vs E4; smaller differences are "not resolved". Every effect is also
+reported by term, frequency and domain.
+
+**Freeze rule for stage C (fixed now).** Stage C trains E0 and E4. A third configuration (the best
+B1 / B2 run) is added only if its dev rel. MASE ≤ E4 − 0.010 at seed 0 **and** a seed-1 run keeps
+its 2-seed mean ≤ E4's 2-seed mean − 0.005. Configurations are frozen before any GIFT test or
+FEV-Bench result exists; no test result feeds back into a choice.
+
+**Stage C.** E0, E4 (+ third): 4M episodes + long post-training (1M episodes, contexts up to 8192,
+lr 3e-4, warmup 200: the `tsfm_long` recipe; E4 uses `train_gen_e4_base_cauker_long.yaml`), seeds 0
+and 1. GIFT dev + test for the base and long models; primary result = long model, GIFT test,
+2-seed mean, called better only with ≥ 0.010 and the same sign on dev. FEV-Bench on the long
+models, univariate protocol (no covariates), inference on local CPU (no GPU needed).
+
+**Budget order** (if the ceiling binds): seeds of E0/E4 > B2 > B1 > stage C third config.

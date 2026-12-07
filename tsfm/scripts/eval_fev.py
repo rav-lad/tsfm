@@ -73,6 +73,7 @@ def main() -> None:
     ap.add_argument("--batch-size", type=int, default=256)
     ap.add_argument("--max-context", type=int, default=2048)
     ap.add_argument("--limit", type=int, help="first N tasks only (smoke test)")
+    ap.add_argument("--only", nargs="+", help="task names to run (smoke test)")
     args = ap.parse_args()
 
     import datasets
@@ -81,6 +82,8 @@ def main() -> None:
     name = args.name or Path(args.model).parent.name or args.model
     bench = fev.Benchmark.from_yaml(args.tasks)
     tasks = bench.tasks[: args.limit] if args.limit else bench.tasks
+    if args.only:
+        tasks = [t for t in tasks if t.task_name in set(args.only)]
     predict = _predictor(args)
     summaries = []
     t0 = time.perf_counter()

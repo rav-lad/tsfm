@@ -63,10 +63,74 @@ episodes + dev evaluation) ≈ 15 min. Nebius left with 0 instances, 0 disks, 0 
 dev split only (no GIFT test result was looked at). The dev scores are not comparable to the
 0.790 / 0.796 test-split numbers.
 
-## Stage B — ablations
+## Seed check (2M, dev)
 
-Not started (awaits approval).
+| | seed 0 | seed 1 | mean |
+|---|---:|---:|---:|
+| E0 | 0.838 | 0.818 | 0.828 |
+| E4 | 0.802 | 0.809 | 0.805 |
 
-## Stage C — full training
+E4 − E0: −0.036 / −0.010 (mean −0.022, paired ratio 0.972 [0.959, 0.986]). Seed spread up to 0.02,
+so single-seed differences < 0.02 are not resolved; the six component ablations got a seed-1 run.
 
-Not started (awaits approval).
+## Stage B — ablations (2M episodes, GIFT dev, `results_dev.md` "Seeds" table)
+
+**B2 — CauKer components** (each at E4's 50 % share, one switch, seeds 0 and 1):
+
+| run | change | s0 | s1 | mean | Δ vs E4 (per seed) | ratio vs E4 [95 % CI] |
+|---|---|---:|---:|---:|---|---|
+| E4 | full CauKer | 0.802 | 0.809 | 0.805 | — | — |
+| `b_noscm` | no SCM (every series a root) | 0.801 | 0.803 | 0.802 | −0.000 / −0.006 | 0.996 [0.985, 1.005] |
+| `b_linear` | linear activations only | 0.805 | 0.806 | 0.805 | +0.003 / −0.003 | 1.000 [0.993, 1.007] |
+| `b_nomean` | no mean functions | 0.802 | 0.810 | 0.806 | +0.000 / +0.001 | 1.001 [0.995, 1.007] |
+| `b_ks` | no SCM, no means (pure KernelSynth) | 0.814 | 0.817 | 0.815 | +0.012 / +0.008 | 1.013 [1.003, 1.022] |
+| `b_nocomp` | one kernel per root (no sums / products) | 0.822 | 0.812 | 0.817 | +0.020 / +0.003 | 1.015 [1.003, 1.027] |
+| `b_gp` | 50 % to our own G3 GP generator instead | 0.846 | 0.856 | 0.851 | +0.044 / +0.047 | 1.056 [1.040, 1.073] |
+
+Reading:
+- **The SCM and the nonlinear activations do not matter** (`b_noscm`, `b_linear` = E4).
+- **Means and SCM are substitutes**: removing either alone is neutral, removing both (`b_ks`) costs
+  +0.010. Both give the series a non-stationary / trend component on top of the GP; one source is
+  enough.
+- **Kernel composition matters** (`b_nocomp` +0.011, CI excludes 1).
+- **It is CauKer's kernel bank, not "more GP-like series"**: our own GP generator in the same slot
+  is worse than the baseline alone (0.851 vs E0 0.828).
+- No ablation passes the pre-registered bar for a stage-C third config (≤ E4 − 0.010 at seed 0).
+
+**B1 — CauKer share** (seed 0 only): 10 % 0.806 · 25 % 0.810 · 50 % (E4) 0.802 · 75 % 0.804.
+Flat within seed noise: 10 % CauKer already gives the whole gain; no share passes the bar.
+
+## Stage C — full training (4M episodes + long post-training, seeds 0 and 1)
+
+Recipe of `tsfm_long`: 4M episodes, then 1M episodes of long-context post-training (contexts up
+to 8192, lr 3e-4, warmup 200). E0 = baseline prior (`train_v6` → `train_long`), E4 = 50 % baseline +
+50 % CauKer (`train_gen_e4_base_cauker` → `_long`). GIFT test vs official Seasonal Naive
+(`results_test.md`), dev as in stage A.
+
+| model | test s0 | test s1 | **test mean** | test WQL mean | dev s0 | dev s1 | dev mean |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| E0 4M | 0.801 | 0.796 | 0.799 | 0.558 | 0.797 | 0.798 | 0.798 |
+| E4 4M | 0.783 | 0.789 | 0.786 | 0.545 | 0.794 | 0.799 | 0.797 |
+| E0 long | 0.789 | 0.787 | **0.788** | 0.550 | 0.786 | 0.783 | 0.785 |
+| E4 long | **0.774** | 0.781 | **0.778** | **0.540** | 0.774 | 0.776 | 0.775 |
+
+- **Primary result (long, test, 2-seed mean): E4 − E0 = −0.0105**, dev −0.0095 (same sign) → by the
+  pre-registered rule (≥ 0.010 and same sign on dev) **E4 is better, at the margin**. Both E4 seeds
+  beat both E0 seeds on test and on dev. Paired ratio vs `c_e0_s0`: E4 long s0 0.967
+  [0.949, 0.981], E0 long s0 0.986 [0.981, 0.991].
+- **E0 long reproduces the reference** (0.789 / 0.787 vs `tsfm_long` 0.790): the setup is sound.
+- **E4 long s0, 0.774, is the best GIFT test rel. MASE of the project**; rel. WQL 0.539.
+- The gain shrinks with training: −0.022 (dev, 2M) → −0.013 / −0.011 (test, 4M / long). At 4M the
+  dev split shows no gain (0.797 vs 0.798) while test does; after long post-training both agree.
+- Where (test, long, 2-seed): Healthcare 0.63 / 0.67 vs 0.71 / 0.68, Econ/Fin 0.85 vs 0.88, Energy 0.89 vs 0.91, M and Q
+  frequencies gain; 10S loses (0.83–0.85 vs 0.80).
+
+**FEV-Bench** (univariate protocol, local CPU, `fev/`): only E0 long seed 0 was evaluated (rel. MASE 0.796, rel. WQL 0.633 over 100 tasks vs our Seasonal Naive); the runs were stopped on request (≈ 50 min CPU per model). No E0 / E4 comparison on FEV, so the result rests on GIFT alone.
+
+**Cost (stages B + C).** One preemptible L40S VM, ≈ 13.5 L40S-h of uptime against the 10.5 h
+ceiling. Overruns: `b_ks` stage hung 3 h on a lost DataLoader batch (`/dev/shm` removed by
+systemd-logind RemoveIPC; fixed with RemoveIPC=no and the stall guard in `run_research08.sh`), and
+≈ 1.7 h idle at the end (the queue waited for an optional `queue_d`, and my watcher's busy check
+matched its own SSH command). Several preemptions, all resumed from checkpoints; an overnight one
+left the VM stopped 11 h (not billed). Checkpoints pulled and SHA-256 verified
+(`runs/r08/sha256_vm_b.txt`), VM and disk deleted 2026-12-08.

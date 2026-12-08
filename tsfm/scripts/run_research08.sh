@@ -22,10 +22,26 @@ DIR=runs/r08/$NAME
 OUT=reports/research/08_synthetic_generators/gift
 mkdir -p "$DIR" "$OUT"
 
-if [ ! -f "$DIR/eval.json" ]; then
-    $PY -u scripts/train.py --model tsfm --data-config "$DATA" --run-dir "$DIR" --total-episodes "$EPISODES" \
-        --batch-size 64 --num-workers "$WORKERS" --seed "$SEED" --resume 2>&1 | tee -a "$DIR/train.log"
-fi
+guarded() {  # run_dir cmd... : retry (with --resume) up to 3 times; kill the trainer if its log is silent > 10 min
+    local d=$1; shift
+    for attempt in 1 2 3; do
+        [ -f "$d/eval.json" ] && return 0
+        ( while sleep 60; do
+              [ -f "$d/train.log" ] && [ $(( $(date +%s) - $(stat -c %Y "$d/train.log") )) -gt 600 ] || continue
+              echo "stall guard: no log output for 10 min, killing trainer ($(date -u))" >> "$d/train.log"
+              pkill -f -- "--run-dir $d " || true
+          done ) &
+        local g=$!
+        if "$@" 2>&1 | tee -a "$d/train.log"; then kill $g 2>/dev/null || true; return 0; fi
+        kill $g 2>/dev/null || true
+        echo "train attempt $attempt failed ($(date -u)), resuming" >> "$d/train.log"
+    done
+    return 1
+}
+# A DataLoader worker that loses a batch (e.g. its /dev/shm file removed under it) makes the main
+# process wait forever: the guard turns that into a resume from the last checkpoint.
+[ -f "$DIR/eval.json" ] || guarded "$DIR" $PY -u scripts/train.py --model tsfm --data-config "$DATA" --run-dir "$DIR" \
+    --total-episodes "$EPISODES" --batch-size 64 --num-workers "$WORKERS" --seed "$SEED" --resume
 gift() {  # ckpt name split
     local f=$2; [ "$3" = dev ] && f=${2}_dev
     [ -f "$OUT/$f.csv" ] || $PY -u scripts/eval_gift.py --model "$1" --name "$2" --split "$3" --out-dir "$OUT" \
@@ -37,11 +53,10 @@ if [ "${FINAL:-0}" = 1 ]; then
     gift "$DIR/last.pt" "$NAME" test
     LDIR=runs/r08/${NAME}_long
     LDATA=${LONG_DATA:-${DATA%.yaml}_long.yaml}
-    if [ ! -f "$LDIR/eval.json" ]; then
-        $PY -u scripts/train.py --model tsfm --data-config "$LDATA" --run-dir "$LDIR" --total-episodes 1000000 \
-            --batch-size 64 --num-workers "$WORKERS" --seed "$SEED" --init-from "$DIR/last.pt" --lr 3e-4 \
-            --warmup-steps 200 --resume 2>&1 | tee -a "$LDIR/train.log"
-    fi
+    mkdir -p "$LDIR"
+    [ -f "$LDIR/eval.json" ] || guarded "$LDIR" $PY -u scripts/train.py --model tsfm --data-config "$LDATA" \
+        --run-dir "$LDIR" --total-episodes 1000000 --batch-size 64 --num-workers "$WORKERS" --seed "$SEED" \
+        --init-from "$DIR/last.pt" --lr 3e-4 --warmup-steps 200 --resume
     gift "$LDIR/last.pt" "${NAME}_long" dev
     gift "$LDIR/last.pt" "${NAME}_long" test
 fi

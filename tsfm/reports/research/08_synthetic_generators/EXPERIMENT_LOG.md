@@ -69,3 +69,23 @@ Stage A on one preemptible L40S after approval of the compute estimate (≈ 3.5 
   official Seasonal Naive MASE on 86 / 100 tasks (median ratio 1.000); 14 tasks differ (missing
   values / short histories handled differently from statsforecast). Model scores are reported
   relative to our Seasonal Naive on identical windows.
+
+## 2026-12-08 — stages B + C finished, VM deleted
+
+- Queue complete: 6 component ablations × 2 seeds, 3 mixture shares, E0 / E4 × seeds 0, 1 at 4M +
+  long post-training (GIFT dev + test). Results in RESULTS.md.
+- Incidents: `b_ks` (seed 0) hung 3 h on a lost DataLoader batch before the RemoveIPC fix and the
+  stall guard (`run_research08.sh`, committed now); an overnight preemption left the VM stopped
+  00:11-11:25 UTC; four more preemptions on 2026-12-08, all resumed from checkpoints (resume is
+  exact, see the stage A audit). My end-of-queue watcher checked "busy" with `pgrep -f` inside the
+  SSH command, which matched itself: the VM idled ≈ 1.7 h waiting for the optional `queue_d`
+  before I noticed. Total ≈ 13.5 L40S-h vs the 10.5 h ceiling.
+- Pull: `runs/r08/` (all checkpoints), GIFT CSVs, queue logs (`vm_logs/r08-b-*`); SHA-256 of all
+  `.pt` verified ("hashes OK"); VM and its disk deleted (0 instances, 0 disks).
+- **Primary result**: long models, GIFT test, 2-seed mean: E4 0.778 vs E0 0.788 (−0.0105; dev
+  −0.0095, same sign) → E4 better by the pre-registered rule, at the margin. E4 long seed 0 = 0.774,
+  best of the project. E0 long reproduces `tsfm_long` (0.789 / 0.787 vs 0.790).
+- **Ablations**: SCM and nonlinearities irrelevant; means and SCM substitutes (both removed:
+  +0.010); kernel composition matters (+0.011); our own GP generator in CauKer's slot is worse than
+  the baseline (0.851 vs 0.828). Share 10-75 % flat (seed 0).
+- FEV-Bench: c_e0_s0_long only (rel. MASE 0.796, rel. WQL 0.633, 100 tasks, 50 min local CPU); the other three long models were stopped on request, so there is no E0 / E4 comparison on FEV.

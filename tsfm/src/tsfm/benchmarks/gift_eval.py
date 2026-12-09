@@ -284,19 +284,32 @@ BASELINES: dict[str, Predictor] = {"naive": naive, "seasonal_naive": seasonal_na
 
 # ---------------------------------------------------------------------- run + report
 def run(root: str | Path, predictor: Predictor, configs: list[GiftConfig] | None = None,
-        log: Callable[[str], None] = print, split: str = "test") -> Iterator[dict]:
+        log: Callable[[str], None] = print, split: str = "test", save_dir: str | Path | None = None) -> Iterator[dict]:
     """On the dev split there is no official reference, so every row also carries the
-    Seasonal Naive scores of the same windows (``snaive_MASE``, ``snaive_WQL``)."""
+    Seasonal Naive scores of the same windows (``snaive_MASE``, ``snaive_WQL``).
+    ``save_dir``: also write each config's forecasts (``<config with / -> __>.npz``: instance ids
+    ``item@cut``, median ``point`` [n, pl], ``quantiles`` [n, pl, 9]) for external re-scoring.
+    Each row carries ``infer_s``, the wall-clock time of the predictor call."""
+    import time
+
     for cfg in configs or all_configs():
         task = load_task(root, cfg, split)
         if not task.contexts:
             log(f"{cfg.config_name:<40} skipped: no {split} window")
             continue
+        t0 = time.perf_counter()
         fc = predictor(task.contexts, task.prediction_length, task.seasonality)
+        infer_s = time.perf_counter() - t0
         fc, fq = fc if isinstance(fc, tuple) else (fc, None)
+        if save_dir is not None:
+            Path(save_dir).mkdir(parents=True, exist_ok=True)
+            arrays = {"ids": np.array(task.item_ids), "point": np.asarray(fc, np.float32)}
+            if fq is not None:
+                arrays["quantiles"] = np.asarray(fq, np.float32)
+            np.savez_compressed(Path(save_dir) / (cfg.config_name.replace("/", "__") + ".npz"), **arrays)
         res = {"dataset": cfg.config_name, **score(task, fc, fq), "n_instances": len(task.contexts),
                "prediction_length": task.prediction_length, "domain": cfg.domain,
-               "num_variates": cfg.num_variates}
+               "num_variates": cfg.num_variates, "infer_s": round(infer_s, 3)}
         if split == "dev":
             sn = score(task, seasonal_naive(task.contexts, task.prediction_length, task.seasonality))
             res.update(snaive_MASE=sn["MASE"], snaive_WQL=sn["WQL"])

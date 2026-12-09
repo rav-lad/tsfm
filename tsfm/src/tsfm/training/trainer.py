@@ -36,6 +36,7 @@ from tsfm.models import MODEL_PRESETS, ModelConfig, build_model, config_from_dic
 from .evaluate import evaluate_suite
 from .loader import make_train_loader, split_batch, to_torch
 from .losses import masked_pinball
+from tsfm.models.forecaster import ASINH_CLAMP
 
 MAX_CONSECUTIVE_SKIPS = 20  # non-finite steps in a row before giving up
 
@@ -65,6 +66,10 @@ class TrainConfig:
     best_metric_suite: str = "val_id"
     loss_reduction: str = "series"  # series (mean per series first, then over series) | position
     init_from: str | None = None  # start from these weights (same model config), new optimizer / schedule
+    # pinball space for re-normalizing models: "model" = after the model's transform (asinh for
+    # *_asinh); "affine" = after its affine step only, i.e. sinh of the model-space quantiles against
+    # (y - loc) / scale: errors on large deviations are not compressed (cycle-10 objective test C)
+    loss_space: str = "model"
 
 
 def resolve_device(device: str) -> torch.device:
@@ -110,6 +115,8 @@ class Trainer:
         if model_cfg is None and cfg.model not in MODEL_PRESETS:
             raise ValueError(f"unknown model preset {cfg.model!r}: {sorted(MODEL_PRESETS)}")
         self.model_cfg = model_cfg or MODEL_PRESETS[cfg.model]
+        if cfg.loss_space not in ("model", "affine"):
+            raise ValueError(f"unknown loss_space {cfg.loss_space!r}: model | affine")
         if cfg.loss_reduction not in ("position", "series"):
             raise ValueError(f"unknown loss_reduction {cfg.loss_reduction!r}: position | series")
         self.model = build_model(self.model_cfg).to(self.device)
@@ -181,8 +188,12 @@ class Trainer:
         q = out["quantiles"]
         if "quantiles_model" in out:  # the model re-normalizes: pinball loss in its own space
             q, (B, C, H) = out["quantiles_model"], y.shape
-            y = self.model.to_model_space(y.reshape(B * C, H), out["space_loc"].reshape(-1),
-                                          out["space_scale"].reshape(-1)).reshape(B, C, H)
+            loc, scale = out["space_loc"].reshape(-1), out["space_scale"].reshape(-1)
+            if self.cfg.loss_space == "affine" and getattr(self.model, "norm_asinh", False):
+                q = torch.sinh(q.float().clamp(-ASINH_CLAMP, ASINH_CLAMP))
+                y = ((y.reshape(B * C, H) - loc[:, None]) / scale[:, None]).reshape(B, C, H)
+            else:
+                y = self.model.to_model_space(y.reshape(B * C, H), loc, scale).reshape(B, C, H)
         loss = masked_pinball(q.float(), y, mask, self.model.quantile_levels,
                               per_series=self.cfg.loss_reduction == "series")
         if "dense_loss" in out:  # auxiliary next-patch supervision (model config dense_weight)

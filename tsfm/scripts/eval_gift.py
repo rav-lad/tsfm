@@ -28,7 +28,7 @@ from tsfm.benchmarks.gift_eval import BASELINES, all_configs, load_reference, re
 
 REFERENCES = ("Seasonal_Naive", "Naive", "chronos_bolt_small", "Timestral-5M", "Timestral-28M")
 FIELDS = ("dataset", "MASE", "ND", "WQL", "MAE", "n_instances", "prediction_length", "domain", "num_variates",
-          "snaive_MASE", "snaive_WQL")
+          "snaive_MASE", "snaive_WQL", "infer_s")
 
 
 def _predictor(args):
@@ -120,6 +120,7 @@ def main() -> None:
     ap.add_argument("--full-horizon", action="store_true",
                     help="always ask the model for max_horizon steps and keep the first prediction_length "
                          "(the number of future queries seen in training; report suffixed _fh)")
+    ap.add_argument("--save-preds", help="directory for each config's forecasts (.npz), for external re-scoring")
     args = ap.parse_args()
 
     if args.download:
@@ -135,8 +136,17 @@ def main() -> None:
     t0 = time.perf_counter()
     if args.split == "dev":
         name += "_dev"
-    rows = list(run(args.root, predictor, configs, split=args.split))
-    print(f"{len(rows)} configs in {time.perf_counter() - t0:.0f}s")
+    try:
+        import torch
+        if torch.cuda.is_available():
+            torch.cuda.reset_peak_memory_stats()
+    except ImportError:  # pragma: no cover
+        torch = None
+    rows = list(run(args.root, predictor, configs, split=args.split, save_dir=args.save_preds))
+    total = time.perf_counter() - t0
+    peak = torch.cuda.max_memory_allocated() / 2**20 if torch is not None and torch.cuda.is_available() else float("nan")
+    print(f"{len(rows)} configs in {total:.0f}s | predictor time {sum(r['infer_s'] for r in rows):.0f}s"
+          f" | peak GPU memory {peak:.0f} MiB")
 
     out = Path(args.out_dir)
     out.mkdir(parents=True, exist_ok=True)

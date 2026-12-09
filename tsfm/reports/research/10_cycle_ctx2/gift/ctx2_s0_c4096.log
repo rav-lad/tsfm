@@ -1,0 +1,5 @@
+runs/r09/r09_ctx2_s0_long/last.pt: 4,247,904 params on cuda | symmetric averaging True | context ensemble - | full horizon True
+m4_yearly/A/short                        n=22974   pl=6     MASE 3.594  ND 0.154
+m4_quarterly/Q/short                     n=24000   pl=8     MASE 1.245  ND 0.098
+m4_monthly/M/short                       n=48000   pl=18    MASE 0.985  ND 0.122
+m4_weekly/W/short                        n=359     pl=13    MASE 2.188  ND 0.050

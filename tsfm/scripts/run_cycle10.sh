@@ -13,9 +13,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 PY=${PY:-.venv/bin/python}
 WORKERS=${WORKERS:-44}
-OUT=reports/research/10_cycle_ctx2/gift
-PRED=runs/c10/preds
-mkdir -p "$OUT" "$PRED" runs/c10
+# OUT / RUNS may be overridden (cycle 11 reuses this driver with its own output folders)
+RUNS=${RUNS:-runs/c10}
+OUT=${OUT:-reports/research/10_cycle_ctx2/gift}
+PRED=${PRED:-$RUNS/preds}
+mkdir -p "$OUT" "$PRED" "$RUNS"
 
 case "$1" in
 eval)
@@ -29,7 +31,7 @@ eval)
     ;;
 cont)
     name=$2; data=$3; seed=$4; init=$5; shift 5
-    d=runs/c10/$name
+    d=$RUNS/$name
     mkdir -p "$d"
     for attempt in 1 2 3; do
         [ -f "$d/eval.json" ] && break

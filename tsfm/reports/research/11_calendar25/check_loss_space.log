@@ -1,0 +1,21 @@
+batch 0: targets finite True | identity err 7.3e-08 | decode err 0.0e+00 | masked-target change 0.0e+00 | loss model 0.1605 affine 0.2242 | grad norm model 0.151 affine 0.258
+batch 1: targets finite True | identity err 6.8e-08 | decode err 0.0e+00 | masked-target change 0.0e+00 | loss model 0.1440 affine 0.1899 | grad norm model 0.199 affine 0.366
+batch 2: targets finite True | identity err 7.9e-08 | decode err 0.0e+00 | masked-target change 0.0e+00 | loss model 0.1493 affine 0.1986 | grad norm model 0.151 affine 0.223
+batch 3: targets finite True | identity err 1.0e-07 | decode err 0.0e+00 | masked-target change 0.0e+00 | loss model 0.1419 affine 0.1910 | grad norm model 0.167 affine 0.270
+batch 4: targets finite True | identity err 1.8e-07 | decode err 0.0e+00 | masked-target change 0.0e+00 | loss model 0.1892 affine 0.2834 | grad norm model 0.144 affine 0.342
+batch 5: targets finite True | identity err 8.1e-08 | decode err 0.0e+00 | masked-target change 0.0e+00 | loss model 0.1498 affine 0.2042 | grad norm model 0.108 affine 0.161
+batch 6: targets finite True | identity err 6.6e-08 | decode err 0.0e+00 | masked-target change 0.0e+00 | loss model 0.1422 affine 0.1983 | grad norm model 0.116 affine 0.186
+batch 7: targets finite True | identity err 1.4e-07 | decode err 0.0e+00 | masked-target change 0.0e+00 | loss model 0.1293 affine 0.1790 | grad norm model 0.127 affine 0.196
+batch 8: targets finite True | identity err 1.6e-07 | decode err 0.0e+00 | masked-target change 0.0e+00 | loss model 0.1406 affine 0.1939 | grad norm model 0.140 affine 0.276
+batch 9: targets finite True | identity err 1.4e-07 | decode err 0.0e+00 | masked-target change 0.0e+00 | loss model 0.1891 affine 0.2901 | grad norm model 0.148 affine 0.331
+batch 10: targets finite True | identity err 1.7e-07 | decode err 0.0e+00 | masked-target change 0.0e+00 | loss model 0.1253 affine 0.1744 | grad norm model 0.132 affine 0.211
+batch 11: targets finite True | identity err 1.6e-07 | decode err 0.0e+00 | masked-target change 0.0e+00 | loss model 0.1422 affine 0.2215 | grad norm model 0.134 affine 0.330
+batch 12: targets finite True | identity err 1.1e-07 | decode err 0.0e+00 | masked-target change 0.0e+00 | loss model 0.1204 affine 0.1558 | grad norm model 0.115 affine 0.167
+batch 13: targets finite True | identity err 1.6e-07 | decode err 0.0e+00 | masked-target change 0.0e+00 | loss model 0.1364 affine 0.1956 | grad norm model 0.112 affine 0.412
+batch 14: targets finite True | identity err 8.4e-08 | decode err 0.0e+00 | masked-target change 0.0e+00 | loss model 0.1739 affine 0.2840 | grad norm model 0.147 affine 0.290
+batch 15: targets finite True | identity err 1.8e-07 | decode err 0.0e+00 | masked-target change 0.0e+00 | loss model 0.1652 affine 0.2362 | grad norm model 0.139 affine 0.201
+|u| targets: n=354504 median 0.845 p99 5.75 max 23.4 | > 1e2: 0.00e+00 | > 1e4: 0.00e+00
+model-space quantiles at the ±20.0 clamp: 0.00e+00
+ps_model: 1024 series, top 1 % carry 3.6% of the loss, top 10 % 23.3%
+ps_aff: 1024 series, top 1 % carry 7.0% of the loss, top 10 % 27.9%
+ALL CHECKS OK

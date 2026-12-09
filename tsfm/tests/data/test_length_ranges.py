@@ -65,3 +65,54 @@ def test_per_batch_context_buckets_keep_the_marginal_distribution():
         L = ds.batch(k)["lengths"][:, 0]
         assert ((L >= lo) & (L <= hi)).all()
     assert batch_context_bucket(SyntheticEpisodeSource(load_config(CONFIGS / "train_v6.yaml")), 0) is None
+
+
+def test_capped_distribution_drops_and_cuts_buckets():
+    from tsfm.data.dataset import _capped
+
+    keys, p = _dist({24: 0.2, "40-100": 0.3, 192: 0.5})
+    k, q = _capped(keys, p, 64)
+    assert k.tolist() == [[24, 24], [40, 64]]
+    np.testing.assert_allclose(q, [0.4, 0.6])
+    k, q = _capped(keys, p, 10)  # nothing fits: shortest bucket only
+    assert k.tolist() == [[24, 24]] and q.tolist() == [1.0]
+
+
+@pytest.mark.parametrize("name,cap", [("train_r09_ctx2.yaml", 2), ("train_r09_cap2.yaml", 2),
+                                      ("train_r09_cap2_long.yaml", 2), ("train_r09_ctx2_long.yaml", 2)])
+def test_horizon_ratio_cap_holds(name, cap):
+    src = SyntheticEpisodeSource(load_config(CONFIGS / name), split="debug")
+    assert src.max_horizon_ratio == cap
+    for i in range(150):
+        ep = src.episode(i)
+        L, H = ep.context_length, ep.prediction_length
+        assert H <= max(cap * L, 24)  # 24 = shortest horizon, kept when nothing fits
+        assert ep.values.shape[1] == L + H
+
+
+def test_no_cap_keeps_the_random_stream():
+    base = SyntheticEpisodeSource(load_config(CONFIGS / "train_gen_e4_base_cauker.yaml"), split="debug")
+    assert base.max_horizon_ratio is None
+    capped = SyntheticEpisodeSource(load_config(CONFIGS / "train_r09_cap2.yaml"), split="debug")
+    same = 0
+    for i in range(60):
+        a, b = base.episode(i), capped.episode(i)
+        assert a.context_length == b.context_length  # the context draw comes first, unchanged
+        same += a.prediction_length == b.prediction_length
+    assert same > 30  # only episodes with H > 2L differ
+
+
+def test_floored_distribution_and_context_mode_keeps_horizons():
+    from tsfm.data.dataset import _floored
+
+    keys, p = _dist({32: 0.2, "40-100": 0.3, 2048: 0.5})
+    k, q = _floored(keys, p, 64)
+    assert k.tolist() == [[64, 100], [2048, 2048]]
+    np.testing.assert_allclose(q, [0.375, 0.625])
+    assert _floored(keys, p, 4096)[0].tolist() == [[2048, 2048]]
+    base = SyntheticEpisodeSource(load_config(CONFIGS / "train_gen_e4_base_cauker.yaml"), split="debug")
+    ctx = SyntheticEpisodeSource(load_config(CONFIGS / "train_r09_ctx2.yaml"), split="debug")
+    for i in range(60):  # without batch buckets the horizon is never touched, only the context
+        a, b = base.episode(i), ctx.episode(i)
+        assert a.prediction_length == b.prediction_length
+        assert b.context_length >= a.context_length

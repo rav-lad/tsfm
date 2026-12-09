@@ -71,6 +71,34 @@ def _draw(rng: np.random.Generator, keys: np.ndarray, p: np.ndarray) -> int:
     return int(lo) if lo == hi else int(rng.integers(lo, hi + 1))
 
 
+def _capped(keys: np.ndarray, p: np.ndarray, cap: int) -> tuple[np.ndarray, np.ndarray]:
+    """Length distribution restricted to lengths <= ``cap``: buckets above it are dropped and a
+    range crossing it is cut at ``cap``; the kept probabilities are renormalized. If no bucket
+    starts below ``cap``, the shortest bucket is kept alone (a forecast is always possible)."""
+    keep = keys[:, 0] <= cap
+    if not keep.any():
+        i = int(np.argmin(keys[:, 0]))
+        return keys[i : i + 1], np.ones(1)
+    k = keys[keep].copy()
+    k[:, 1] = np.minimum(k[:, 1], cap)
+    q = p[keep]
+    return k, q / q.sum()
+
+
+def _floored(keys: np.ndarray, p: np.ndarray, floor: int) -> tuple[np.ndarray, np.ndarray]:
+    """Length distribution restricted to lengths >= ``floor`` (mirror of ``_capped``): buckets
+    below it are dropped and a range crossing it starts at ``floor``. If no bucket reaches
+    ``floor``, the longest bucket is kept alone."""
+    keep = keys[:, 1] >= floor
+    if not keep.any():
+        i = int(np.argmax(keys[:, 1]))
+        return keys[i : i + 1], np.ones(1)
+    k = keys[keep].copy()
+    k[:, 0] = np.maximum(k[:, 0], floor)
+    q = p[keep]
+    return k, q / q.sum()
+
+
 class SyntheticEpisodeSource:
     def __init__(self, config: dict[str, Any], split: str = "train", seed: int | None = None) -> None:
         self.config = config
@@ -109,6 +137,16 @@ class SyntheticEpisodeSource:
         self._L, self._pL = _dist(seq["context_lengths"])
         self._H, self._pH = _dist(seq["horizons"])
         self.slack_fraction = float(seq.get("origin_slack_fraction", 0.25))
+        # experiment 09 (roadmap §8.2): horizon <= max_horizon_ratio * context. The horizon is
+        # drawn from the configured distribution restricted to that cap, so tasks with far more
+        # future than history (e.g. 1024 points from a 32-point context) are not sampled.
+        ratio = seq.get("max_horizon_ratio")
+        self.max_horizon_ratio = float(ratio) if ratio is not None else None
+        # "horizon": cap the horizon (shifts horizons shorter); "context": keep the horizon and
+        # redraw a longer context (keeps the horizon distribution, shifts contexts longer).
+        self.ratio_mode = str(seq.get("ratio_mode", "horizon"))
+        if self.ratio_mode not in ("horizon", "context"):
+            raise ValueError(f"ratio_mode must be 'horizon' or 'context', got {self.ratio_mode!r}")
         # one context bucket per training batch: less left padding with long-context mixes
         self.bucket_contexts_per_batch = bool(seq.get("bucket_contexts_per_batch", False))
         self.sampler = EpisodeSampler(
@@ -161,7 +199,23 @@ class SyntheticEpisodeSource:
             L = _draw(r_ep, self._L, self._pL)
         else:  # batch-level bucket (bucket_contexts_per_batch): length drawn inside it
             L = _draw(r_ep, self._L[context_bucket : context_bucket + 1], np.ones(1))
-        H = _draw(r_ep, self._H, self._pH)
+        if self.max_horizon_ratio is None:
+            H = _draw(r_ep, self._H, self._pH)
+        elif self.ratio_mode == "horizon":
+            H = _draw(r_ep, *_capped(self._H, self._pH, int(self.max_horizon_ratio * L)))
+        else:
+            H = _draw(r_ep, self._H, self._pH)
+            floor = int(np.ceil(H / self.max_horizon_ratio))
+            if L < floor:  # redraw the context above the floor, inside the batch bucket if any
+                if context_bucket is None:
+                    keys, p = self._L, self._pL
+                else:
+                    keys, p = self._L[context_bucket : context_bucket + 1], np.ones(1)
+                if keys[:, 1].max() >= floor:
+                    L = _draw(r_ep, *_floored(keys, p, floor))
+                else:  # the bucket is too short for this horizon: cap the horizon instead
+                    L = _draw(r_ep, keys, p)
+                    H = _draw(r_ep, *_capped(self._H, self._pH, int(self.max_horizon_ratio * L)))
         slack = int(r_ep.integers(0, int(self.slack_fraction * (L + H)) + 1))
         length = self.sampler.required_length(L, H, slack)
 

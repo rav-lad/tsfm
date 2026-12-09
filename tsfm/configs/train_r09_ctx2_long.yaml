@@ -1,0 +1,8 @@
+# Experiment 09: long-context post-training of train_r09_ctx2.yaml (E4 long distribution) with the
+# same constraint; inside a per-batch context bucket too short for the horizon, the horizon is capped.
+extends: train_gen_e4_base_cauker_long.yaml
+overrides:
+  stage: r09_ctx2_long
+  sequence:
+    max_horizon_ratio: 2
+    ratio_mode: context

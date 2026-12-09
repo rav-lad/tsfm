@@ -3,6 +3,7 @@
 #
 #     bash scripts/run_research08.sh <name> <data-config> [episodes] [seed]
 #     FINAL=1 bash scripts/run_research08.sh ...   # stage C: + long post-training + GIFT test
+#     RUN_ROOT=runs/r09 OUT_DIR=reports/research/09_ratio_horizon_contexte/gift ...   # other experiment
 #
 # Same model (tsfm preset, 4.25M), objective, optimizer, schedule and batch size as the
 # baseline recipe (scripts/run_experiment.sh); only the data config changes. Every comparison
@@ -18,8 +19,9 @@ NAME=${1:?run name}
 DATA=${2:?data config}
 EPISODES=${3:-2000000}
 SEED=${4:-0}
-DIR=runs/r08/$NAME
-OUT=reports/research/08_synthetic_generators/gift
+RUN_ROOT=${RUN_ROOT:-runs/r08}
+DIR=$RUN_ROOT/$NAME
+OUT=${OUT_DIR:-reports/research/08_synthetic_generators/gift}
 mkdir -p "$DIR" "$OUT"
 
 guarded() {  # run_dir cmd... : retry (with --resume) up to 3 times; kill the trainer if its log is silent > 10 min
@@ -51,7 +53,7 @@ gift "$DIR/last.pt" "$NAME" dev
 
 if [ "${FINAL:-0}" = 1 ]; then
     gift "$DIR/last.pt" "$NAME" test
-    LDIR=runs/r08/${NAME}_long
+    LDIR=$RUN_ROOT/${NAME}_long
     LDATA=${LONG_DATA:-${DATA%.yaml}_long.yaml}
     mkdir -p "$LDIR"
     [ -f "$LDIR/eval.json" ] || guarded "$LDIR" $PY -u scripts/train.py --model tsfm --data-config "$LDATA" \

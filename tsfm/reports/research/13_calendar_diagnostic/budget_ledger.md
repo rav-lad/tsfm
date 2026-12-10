@@ -34,3 +34,13 @@ left for cycle 13. VM cap 28 min from the create request.
 | tsfm-c13-a (cycle 13) | 19:43:07 (create request; preempted during creation, restarted 19:47) – 20:03:49 (delete finished) | 20.7 |
 
 Cycle 13: 0.345 L40S-h (upper bound, create request to delete end). **Cumulative 3.993 L40S-h** (≤ 4; the authorized 4.125 not reached).
+
+## Cycle 13, arm M
+
+Authorized by the user (2026-12-10, option (c)): at most 40 VM minutes, cumulative ceiling **4.660 L40S-h**.
+Every attempt, creation, preemption, install, evaluation and recovery operation counts. VM power-off at
+38 min, watcher cut at 36 min.
+
+| VM | running interval (UTC, 2026-12-10) | minutes |
+|---|---|---:|
+| tsfm-c13m-a (arm M) | to be filled after the run | |

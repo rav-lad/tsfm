@@ -81,9 +81,9 @@ M is not a continuation of B: like B, it starts from the ctx2 long checkpoint. S
 
 ## 5. Decision rules (`scripts/gate_cycle13M.py`, fixed now, dry-run on stand-in files)
 
-- **Pilot (M0):** seed 1 only if M0 dev rel. MASE ≤ B0 − 0.0015 = **0.7549** and dev rel. WQL ≤ B0 + 0.001 = **0.6029**. Otherwise stop: M is not a candidate.
-- **Confirmation (M0 + M1):** "replace" if, on both seeds, dev rel. MASE ≤ B_s − 0.003 (**0.7534 / 0.7537**) and dev rel. WQL ≤ B_s (0.6019 / 0.6042). Otherwise B is kept.
-- **Test** (only after "replace"): M0 and M1 are retained if the test seed mean is **< 0.7671**.
+- **Pilot (M0), amended before launch:** seed 1 only if M0 dev rel. MASE ≤ B0 − 0.003 and dev rel. WQL ≤ B0, with B0 exact (0.756375 / 0.601883), i.e. MASE ≤ **0.753375** and WQL ≤ **0.601883**. Otherwise the campaign stops and B is kept; M1 is never run to compensate a failed M0. *(Initial wording: B0 − 0.0015 and WQL ≤ B0 + 0.001; replaced because the confirmation already requires the 0.003 gain on each seed.)*
+- **Confirmation (M1, same start as B1, same budget and settings):** "replace" if M1 dev rel. MASE ≤ B1 − 0.003 = **0.753739** and dev rel. WQL ≤ B1 = **0.604219** (B1 exact: 0.756739 / 0.604219). M0 has already met its condition at the pilot. Otherwise B is kept.
+- **Test** (only if both seeds pass): M0 and M1 on the full test. Retained if the seed-mean test rel. MASE is **strictly below B's exact mean 0.767116** (B0 0.765980, B1 0.768252) **and** the seed-mean test rel. WQL is **not above B's 0.536648** (B0 0.535226, B1 0.538071). Each seed is reported, with horizon / family groups, 10S and the configs where B regressed against T (m4_hourly/H/short among them).
 - **Reported, not decisive (mechanism check):**
   - paired M/B on the 33 intraday dev configs of the drift datasets (ett1, ett2, jena_weather, kdd_cup_2018, sz_taxi, bitbrains ×2), defined above from the dev histories;
   - the same on 10S (generator unchanged there) and on the other configs;
@@ -125,7 +125,7 @@ Expected cost is lower than the ceiling, because the gates stop early.
 
 **Recommendation: (c).** Each step only runs if the previous one passed, and a candidate that passes the confirmation would otherwise need a second VM: +4.8 min of setup and pull, and a second chance of preemption.
 
-## 7. Launch (ready, not run)
+## 7. Launch
 
 From `tsfm/` in WSL, after `git` is committed:
 - The cloud ids are read from `~/.tsfm_nebius.env`.
@@ -136,9 +136,9 @@ From `tsfm/` in WSL, after `git` is committed:
 R=reports/research/13_calendar_diagnostic
 CTL="reports/research/11_calendar25/gift/c11_B_s0_dev.csv reports/research/11_calendar25/gift/c11_B_s1_dev.csv \
      reports/research/11_calendar25/gift/c11_B_s0.csv reports/research/11_calendar25/gift/c11_B_s1.csv"
-# option (c); for (a): SEED1=0, CAP_MIN=20, CUT_MIN=18; for (b): TEST=0, CAP_MIN=31, CUT_MIN=29
-SKIP_PYTEST=1 CAP_MIN=40 bash scripts/nebius/launch.sh c13m-a "SEED1=1 TEST=1 bash scripts/cycle13M.sh" $R $CTL
-CAP_MIN=40 CUT_MIN=38 bash scripts/nebius/watch.sh c13m-a runs/c13M $R     # in the background
+# option (c), authorized: VM power-off at 38 min, watcher cut at 36 min, pull + delete within the 40 min
+SKIP_PYTEST=1 CAP_MIN=38 bash scripts/nebius/launch.sh c13m-a "SEED1=1 TEST=1 bash scripts/cycle13M.sh" $R $CTL
+CAP_MIN=38 CUT_MIN=36 bash scripts/nebius/watch.sh c13m-a runs/c13M $R     # in the background
 ```
 
 How the launch is protected (as cycle 13):
@@ -147,3 +147,23 @@ How the launch is protected (as cycle 13):
 - In `cycle13M.sh`, seed 1 starts only if ≥ 14 min remain, and the test only if ≥ 11 min remain (2 × 4.3 + 2.1).
 - The watcher restarts the VM after a preemption. At CUT_MIN it stops, pulls, verifies the sha256 and deletes the VM, then checks that no instance or disk is left.
 - After the run: ledger from the Nebius audit trail, results in `results_M.md`, decisions in DECISIONS.md.
+
+## Amendment (2026-12-10, before launch, no M result known)
+
+**Authorization.** The user authorized option (c): pilot, confirmation and test, all conditional.
+- **Envelope:** at most 40 VM minutes, cumulative ceiling **4.660 L40S-h**.
+- **What counts:** every attempt, creation, preemption, installation, evaluation and recovery operation counts against the 40 min, measured from the create request to the end of the delete.
+
+**How the envelope is kept:**
+- **VM deadline `CAP_MIN=38`.** The VM powers off at create + 38 min, also after a preemption restart. The queue guards measure against this deadline: seed 1 only if ≥ 14 min remain, the test only if ≥ 11 min remain.
+- **Watcher cut `CUT_MIN=36`.** It stops the queue, pulls what exists, verifies the sha256 and deletes the VM, which takes ≈ 2.1 min. The last ≈ 2 min up to 40 are the reserve for recovery and deletion.
+- **Expected full path** ≈ 35.8 min. pytest runs locally beforehand: 255 tests passed on the committed code.
+
+**If the cut or a preemption interrupts a step**, the conclusion is reported as incomplete, with the missing step named.
+
+**Criteria aligned** (§5, `scripts/gate_cycle13M.py`, dry-run):
+- **pilot** = the per-seed confirmation condition on seed 0 (B0 exact);
+- **confirmation** on seed 1 (B1 exact);
+- **test:** mean MASE strictly better and mean WQL not worse than B's exact means.
+
+No parameter or criterion changes after results.

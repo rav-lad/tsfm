@@ -72,3 +72,9 @@
     - **The resume was interrupted once (22:06, during loop_seattle/5T/short).** A foreign WSL workload (uid 2000, `localds` cgroups capped at 13 GB, OOM-killed at 21:57 and 22:08) took vmmemWSL to 13 GB and the host to 1.7 GB free, and my watchdog stopped our processes. The foreign workload was not touched.
     - **Then:** one WSL worker per config, started only with ≥ 6 GB free on the host. No wait was needed, and loop_seattle ran at < 0.5 GB.
     - The in-driver host probe failed mid-run (WSL interop to powershell.exe broke) and was replaced by the Windows-side loop.
+14. **Arm M authorized: option (c), ≤ 40 VM min, ceiling 4.660 L40S-h.** Criteria aligned before launch (PLAN_M.md amendment, gate dry-run, no M result known):
+    - **pilot:** MASE ≤ B0 − 0.003 (0.753375) and WQL ≤ B0 (0.601883); on failure, stop and keep B;
+    - **confirmation:** M1 MASE ≤ B1 − 0.003 (0.753739) and WQL ≤ B1 (0.604219);
+    - **test:** mean MASE < 0.767116 and mean WQL ≤ 0.536648.
+
+    VM power-off at 38 min, watcher cut at 36 min.

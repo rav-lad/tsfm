@@ -9,11 +9,14 @@ procedure, evaluation; B's training stream is bit-identical with the current cod
     python scripts/gate_cycle13M.py retain    # M test seed mean vs B (0.7671) -> "retained" / "rejected"
 
 Rules (selection on dev only; test only for a confirmed candidate):
-- pilot (seed 0): seed 1 only if M0 dev rel. MASE <= B0 - 0.0015 (half the replacement margin) and
-  M0 dev rel. WQL <= B0 + 0.001; otherwise "stop" (M is not a candidate at this budget);
+- pilot (seed 0): seed 1 only if M0 dev rel. MASE <= B0 dev rel. MASE - 0.003 and M0 dev rel. WQL <=
+  B0 dev rel. WQL (B0 scores exact, recomputed from its dev csv, not rounded); otherwise "stop": the
+  campaign ends and B is kept (amendment of 2026-12-10, before any M result: the pilot must meet the
+  same per-seed condition as the confirmation);
 - confirmation (both seeds): "replace" if M_s dev rel. MASE <= B_s - 0.003 and dev rel. WQL <= B_s
   on both seeds (same rule as cycles 10-13), else "keep";
-- retain: test of M0 and M1, retained if the test seed mean < 0.7671 (B's).
+- retain: test of M0 and M1, retained if the seed-mean test rel. MASE is strictly below B's exact
+  seed mean (from B's test csv files, 0.7671 rounded) and the seed-mean test rel. WQL is not above B's.
 Reported, not decisive (mechanism check): paired dev MASE ratio M/B on the DRIFT group (datasets whose
 dev histories mostly show a decaying daily-cycle correlation, DIAGNOSTIC.md §7: ett1, ett2,
 jena_weather, kdd_cup_2018, sz_taxi, bitbrains_fast_storage, bitbrains_rnd; their intraday configs only), on 10S (generator
@@ -33,7 +36,7 @@ import gate_cycle13 as G  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 G.DIRS["M"] = (Path(os.environ.get("GATE13M_DIR", G.R / "13_calendar_diagnostic/gift")), "c13")  # env: dry runs
 DRIFT = ("ett1/", "ett2/", "jena_weather/", "kdd_cup_2018/", "sz_taxi/", "bitbrains_fast_storage/", "bitbrains_rnd/")
-PILOT_MARGIN, MARGIN, WQL_TOL, B_TEST_MEAN = 0.0015, 0.003, 0.001, 0.7671
+MARGIN = 0.003
 
 
 def drift(c: str) -> bool:
@@ -57,9 +60,9 @@ def main() -> None:
         st, lines = groups(0)
         G.say(f"pilot M: M0 dev MASE {st['M'][0]:.4f} WQL {st['M'][1]:.4f} | B0 {st['B'][0]:.4f} / {st['B'][1]:.4f}")
         G.say("pilot M: " + "; ".join(lines))
-        go = st["M"][0] <= st["B"][0] - PILOT_MARGIN and st["M"][1] <= st["B"][1] + WQL_TOL
-        G.say(f"pilot M: rule MASE <= B0 - {PILOT_MARGIN} ({st['B'][0] - PILOT_MARGIN:.4f}) and WQL <= B0 + {WQL_TOL} "
-              f"-> {'seed 1 next' if go else 'stop (not a candidate)'}")
+        go = st["M"][0] <= st["B"][0] - MARGIN and st["M"][1] <= st["B"][1]
+        G.say(f"pilot M: rule MASE <= B0 - {MARGIN} ({st['B'][0] - MARGIN:.6f}) and WQL <= B0 ({st['B'][1]:.6f}): "
+              f"M0 {st['M'][0]:.6f} / {st['M'][1]:.6f} -> {'seed 1 next' if go else 'stop, B kept'}")
         print("seed1" if go else "stop")
     elif step == "confirm":
         s0, l0 = groups(0)
@@ -76,10 +79,14 @@ def main() -> None:
               f"(WQL {s0['B'][1]:.4f} / {s1['B'][1]:.4f}) -> {'test M' if rep else 'keep B'}")
         print("replace" if rep else "keep")
     elif step == "retain":
-        vm = [G.scores("M", s, "test")[0] for s in (0, 1)]
-        ok = sum(vm) / 2 < B_TEST_MEAN
-        G.say(f"retain M: test {vm[0]:.4f} / {vm[1]:.4f} (mean {sum(vm) / 2:.4f}) vs B mean {B_TEST_MEAN} -> "
-              f"{'retained' if ok else 'rejected'}")
+        m = [G.scores("M", s, "test")[:2] for s in (0, 1)]
+        b = [G.scores("B", s, "test")[:2] for s in (0, 1)]
+        mm, mw = (m[0][0] + m[1][0]) / 2, (m[0][1] + m[1][1]) / 2
+        bm, bw = (b[0][0] + b[1][0]) / 2, (b[0][1] + b[1][1]) / 2
+        ok = mm < bm and mw <= bw
+        G.say(f"retain M: test MASE {m[0][0]:.6f} / {m[1][0]:.6f} (mean {mm:.6f}) vs B {b[0][0]:.6f} / {b[1][0]:.6f} "
+              f"(mean {bm:.6f}); WQL {m[0][1]:.6f} / {m[1][1]:.6f} (mean {mw:.6f}) vs B {b[0][1]:.6f} / {b[1][1]:.6f} "
+              f"(mean {bw:.6f}) -> {'retained' if ok else 'rejected'}")
         print("retained" if ok else "rejected")
     else:
         raise SystemExit(__doc__)

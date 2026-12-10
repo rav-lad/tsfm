@@ -143,3 +143,19 @@ How the launch is protected:
   1. update the ledger from the Nebius audit trail;
   2. run `scripts/summarize_cycle13.py`, still to write once the outputs exist (it mirrors `summarize_cycle12.py` with the tables of §5);
   3. update DECISIONS.md.
+
+## Amendment (2026-12-10, before launch, no cycle-13 GPU result known)
+
+The user authorized path P2 ("oui j'autorise"), i.e. +0.125 L40S-h beyond the 4 L40S-h: total ≤ 4.125
+L40S-h, so this VM may bill at most (4.125 − 3.648) × 60 = **28.6 min**.
+- VM deadline `CAP_MIN=28` (powers off at creation + 28 min, also after a preemption restart);
+  watcher cut `CUT_MIN=26` (stops the queue, pulls what exists, sha256, deletes).
+- To fit, pytest runs locally before launch instead of on the VM (`SKIP_PYTEST=1`, saves ≈ 1.4 min):
+  254 tests passed on the committed code (WSL, CPU). Expected path ≈ 2.7 + 2 × 11.2 + 2.1 ≈ 27.2 min.
+- If the cut is reached before N1's dev evaluation, the classification is reported as pending with
+  the missing step and its cost; no test is run (P3 not authorized). Decision rules unchanged.
+
+```bash
+SKIP_PYTEST=1 CAP_MIN=28 bash scripts/nebius/launch.sh c13-a "SEED1=1 bash scripts/cycle13.sh" $R $CTL
+CAP_MIN=28 CUT_MIN=26 bash scripts/nebius/watch.sh c13-a runs/c13 $R
+```

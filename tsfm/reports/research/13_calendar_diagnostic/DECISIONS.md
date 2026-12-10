@@ -27,3 +27,6 @@
    - No other authorization is documented; the cycle-12 overrun acceptance is not carried over.
    - Only the pilot fits (≈ 0.29 h), and it cannot classify alone. The recommended path, pilot + seed 1, needs ≈ 0.48 h, i.e. +0.125 L40S-h beyond the 4.
    - **No GPU launched**, as asked. Launch commands are ready (PLAN.md §7, `scripts/nebius/`).
+6. **Budget authorization (user, before launch): "oui j'autorise"** → path P2 (pilot N0 + seed 1 N1,
+   no test), total ≤ 4.125 L40S-h → VM cap 28 min, watcher cut 26 min, pytest run locally (254
+   passed) instead of on the VM. Rules unchanged (PLAN.md amendment).

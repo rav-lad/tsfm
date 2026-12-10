@@ -22,14 +22,14 @@ for f in "$@"; do $SSH arnov@$IP "mkdir -p tsfm/$(dirname $f)"; rsync -az -e "$S
 for s0 in 0 1; do $SSH arnov@$IP "mkdir -p tsfm/runs/r09/r09_ctx2_s${s0}_long"; rsync -az -e "$SSH" $L/runs/r09/r09_ctx2_s${s0}_long/last.pt $L/runs/r09/r09_ctx2_s${s0}_long/run.json arnov@$IP:tsfm/runs/r09/r09_ctx2_s${s0}_long/; done
 $SSH arnov@$IP 'cd tsfm && sha256sum runs/r09/*/last.pt'
 (cd $L && sha256sum runs/r09/r09_ctx2_s*_long/last.pt)
-$SSH arnov@$IP 'set -e
+$SSH arnov@$IP "export SKIP_PYTEST=${SKIP_PYTEST:-0};"'set -e
 sudo mkdir -p /etc/systemd/logind.conf.d
 printf "[Login]\nRemoveIPC=no\n" | sudo tee /etc/systemd/logind.conf.d/10-keep-ipc.conf >/dev/null
 sudo systemctl restart systemd-logind
 curl -LsSf https://astral.sh/uv/install.sh | sh >/dev/null 2>&1; export PATH=$HOME/.local/bin:$PATH; cd tsfm
 uv venv -q --python 3.13 .venv && uv pip install -q -e . pytest
 .venv/bin/python scripts/eval_gift.py --download > runs/download.log 2>&1 || { tail -20 runs/download.log; exit 1; }
-.venv/bin/python -m pytest tests -q -p no:cacheprovider > runs/pytest.log 2>&1 || { tail -40 runs/pytest.log; exit 1; }
+if [ "${SKIP_PYTEST:-0}" = 1 ]; then echo "pytest skipped (run locally before launch)" > runs/pytest.log; else .venv/bin/python -m pytest tests -q -p no:cacheprovider > runs/pytest.log 2>&1 || { tail -40 runs/pytest.log; exit 1; }; fi
 tail -1 runs/pytest.log; nvidia-smi --query-gpu=name --format=csv,noheader'
 $SSH arnov@$IP "cd tsfm; echo $(( $(cat ~/tsfm_${t}_created) + CAP_MIN * 60 )) > runs/DEADLINE; cat runs/DEADLINE"
 $SSH arnov@$IP "cd tsfm; printf '%s\n' \"$Q\" 'touch runs/READY_TO_PULL' 'for i in \$(seq 1 120); do [ -f runs/PULLED ] && break; sleep 20; done' > runs_queue.txt; cat runs_queue.txt"

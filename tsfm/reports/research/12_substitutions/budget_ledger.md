@@ -12,3 +12,14 @@ guest shutdown) / DELETE (conservative: includes boot and deletion). One preempt
 | **left for cycle 12** | | **49.5 min = 0.825 L40S-h** |
 
 (Earlier write-ups said "~2.2 h" for cycle 10 and "~0.75 h" for cycle 11; the audit gives 2.516 h and 0.660 h.)
+
+## Cycle 12
+
+| VM | running interval (UTC, 2026-12-10) | minutes |
+|---|---|---:|
+| tsfm-c12-a (cycle 12) | 14:16:58-14:45:22 (create request → delete done, no preemption) | 28.4 = 0.473 L40S-h |
+| **cycles 10 + 11 + 12** | | **218.9 min = 3.648 L40S-h** (of 4; 21.1 min left) |
+
+Breakdown: setup 4.1 min (create 14:16:58 → queue 14:21:05, incl. pytest 84 s); queue 22.2 min
+(D0 train + dev, E0 train + dev, gate; 14:21:05-14:43:18); pull + sha256 + delete 2.1 min.
+Estimate in PLAN.md for this path: ≈ 32 min.

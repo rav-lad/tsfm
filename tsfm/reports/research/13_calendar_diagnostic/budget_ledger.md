@@ -31,4 +31,6 @@ left for cycle 13. VM cap 28 min from the create request.
 
 | VM | running interval (UTC, 2026-12-10) | minutes |
 |---|---|---:|
-| tsfm-c13-a (cycle 13) | to be filled from the Nebius audit trail | |
+| tsfm-c13-a (cycle 13) | 19:43:07 (create request; preempted during creation, restarted 19:47) – 20:03:49 (delete finished) | 20.7 |
+
+Cycle 13: 0.345 L40S-h (upper bound, create request to delete end). **Cumulative 3.993 L40S-h** (≤ 4; the authorized 4.125 not reached).

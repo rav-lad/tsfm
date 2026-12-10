@@ -34,3 +34,9 @@
    was restarted at 19:47 (budget clock still counted from the 19:43 create request, cap unchanged).
    Budget guard added to `scripts/cycle13.sh` before the queue started (no result known): N1 runs only
    if >= 14 min remain before runs/DEADLINE; otherwise seed 1 is reported pending. Rules unchanged.
+8. **Pilot N0 result (20:00 UTC).**
+   - Dev MASE 0.7686, worse than T0 by more than 0.003, so the pre-registered stop fired.
+   - Cause: the 10S medium/long configs only (N0/B0 1.34). The 90 other configs come out at 0.998, so the run is not broken.
+   - Indicative classification: "10S-carried"; seed 1 not run (pilot stop, and the budget guard).
+   - B stays the reference, and the calendar lever is closed as dataset-specific coverage (indicative, one seed).
+   - VM deleted at 20:03:49; cumulative budget 3.993 L40S-h.

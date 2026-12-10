@@ -1,0 +1,40 @@
+m4_yearly/A/short                          SNaive MASE official 3.965955 gluonts 3.965955 | WQL official 0.137146 gluonts(point) 0.161580
+  B0                                       MASE ours 3.638153 gluonts 3.638153 | WQL ours 0.126766 gluonts 0.126766 | rel.diff 3.8e-10 / 3.2e-09
+  B1                                       MASE ours 3.932574 gluonts 3.932574 | WQL ours 0.135963 gluonts 0.135963 | rel.diff 3.7e-10 / 3.2e-09
+  T0                                       MASE ours 3.675956 gluonts 3.675956 | WQL ours 0.126879 gluonts 0.126879 | rel.diff 3.4e-10 / 3.2e-09
+  T1                                       MASE ours 3.935335 gluonts 3.935335 | WQL ours 0.137185 gluonts 0.137185 | rel.diff 3.7e-10 / 3.2e-09
+m4_quarterly/Q/short                       SNaive MASE official 1.602247 gluonts 1.602247 | WQL official 0.098054 gluonts(point) 0.118648
+  B0                                       MASE ours 1.249696 gluonts 1.249696 | WQL ours 0.078950 gluonts 0.078950 | rel.diff 5.9e-11 / 2.9e-09
+  B1                                       MASE ours 1.251790 gluonts 1.251790 | WQL ours 0.079083 gluonts 0.079083 | rel.diff 7.8e-11 / 2.9e-09
+  T0                                       MASE ours 1.248094 gluonts 1.248094 | WQL ours 0.079134 gluonts 0.079134 | rel.diff 5.8e-11 / 2.9e-09
+  T1                                       MASE ours 1.248186 gluonts 1.248186 | WQL ours 0.079072 gluonts 0.079072 | rel.diff 5.0e-11 / 2.9e-09
+m4_monthly/M/short                         SNaive MASE official 1.259717 gluonts 1.259717 | WQL official 0.121921 gluonts(point) 0.145533
+  B0                                       MASE ours 0.983171 gluonts 0.983171 | WQL ours 0.096982 gluonts 0.096982 | rel.diff 2.0e-10 / 3.1e-09
+  B1                                       MASE ours 0.980847 gluonts 0.980847 | WQL ours 0.096676 gluonts 0.096676 | rel.diff 1.9e-10 / 3.1e-09
+  T0                                       MASE ours 0.983935 gluonts 0.983935 | WQL ours 0.097441 gluonts 0.097441 | rel.diff 2.1e-10 / 3.1e-09
+  T1                                       MASE ours 0.981186 gluonts 0.981186 | WQL ours 0.096806 gluonts 0.096806 | rel.diff 1.9e-10 / 3.1e-09
+m4_weekly/W/short                          SNaive MASE official 2.777295 gluonts 2.777295 | WQL official 0.060870 gluonts(point) 0.063399
+  B0                                       MASE ours 2.205550 gluonts 2.205550 | WQL ours 0.040089 gluonts 0.040089 | rel.diff 2.4e-09 / 2.1e-08
+  B1                                       MASE ours 2.210462 gluonts 2.210462 | WQL ours 0.039360 gluonts 0.039360 | rel.diff 2.6e-09 / 2.1e-08
+  T0                                       MASE ours 2.194630 gluonts 2.194630 | WQL ours 0.039936 gluonts 0.039936 | rel.diff 2.5e-09 / 2.1e-08
+  T1                                       MASE ours 2.184663 gluonts 2.184663 | WQL ours 0.039215 gluonts 0.039215 | rel.diff 2.5e-09 / 2.1e-08
+m4_daily/D/short                           SNaive MASE official 3.278424 gluonts 3.278424 | WQL official 0.024356 gluonts(point) 0.027933
+  B0                                       MASE ours 3.290246 gluonts 3.290246 | WQL ours 0.021999 gluonts 0.021999 | rel.diff 1.1e-09 / 6.0e-09
+  B1                                       MASE ours 3.253444 gluonts 3.253444 | WQL ours 0.021545 gluonts 0.021545 | rel.diff 1.1e-09 / 6.0e-09
+  T0                                       MASE ours 3.313999 gluonts 3.313999 | WQL ours 0.022208 gluonts 0.022208 | rel.diff 1.0e-09 / 6.0e-09
+  T1                                       MASE ours 3.234148 gluonts 3.234148 | WQL ours 0.021416 gluonts 0.021416 | rel.diff 1.1e-09 / 6.0e-09
+m4_hourly/H/short                          SNaive MASE official 1.193210 gluonts 1.193210 | WQL official 0.037573 gluonts(point) 0.048309
+  B0                                       MASE ours 0.983310 gluonts 0.983310 | WQL ours 0.025224 gluonts 0.025224 | rel.diff 4.5e-11 / 4.1e-08
+  B1                                       MASE ours 0.968200 gluonts 0.968200 | WQL ours 0.024996 gluonts 0.024996 | rel.diff 2.0e-10 / 4.1e-08
+  T0                                       MASE ours 0.927243 gluonts 0.927243 | WQL ours 0.024814 gluonts 0.024814 | rel.diff 3.4e-10 / 4.1e-08
+  T1                                       MASE ours 0.954158 gluonts 0.954158 | WQL ours 0.022583 gluonts 0.022583 | rel.diff 4.2e-10 / 4.1e-08
+electricity/15T/short                      SNaive MASE official 1.717060 gluonts 1.717060 | WQL official 0.164893 gluonts(point) 0.185715
+  B0                                       MASE ours 1.135866 gluonts 1.135866 | WQL ours 0.100713 gluonts 0.100713 | rel.diff 5.4e-09 / 1.3e-08
+  B1                                       MASE ours 1.100901 gluonts 1.100901 | WQL ours 0.094901 gluonts 0.094901 | rel.diff 5.4e-09 / 1.3e-08
+  T0                                       MASE ours 1.158641 gluonts 1.158641 | WQL ours 0.103010 gluonts 0.103010 | rel.diff 5.5e-09 / 1.3e-08
+  T1                                       MASE ours 1.111103 gluonts 1.111103 | WQL ours 0.096051 gluonts 0.096051 | rel.diff 5.4e-09 / 1.3e-08
+electricity/15T/medium                     SNaive MASE official 1.150788 gluonts 1.150788 | WQL official 0.112755 gluonts(point) 0.121965
+  B0                                       MASE ours 0.868773 gluonts 0.868773 | WQL ours 0.079619 gluonts 0.079619 | rel.diff 4.0e-09 / 6.3e-09
+  B1                                       MASE ours 0.878704 gluonts 0.878704 | WQL ours 0.079996 gluonts 0.079996 | rel.diff 4.1e-09 / 6.3e-09
+  T0                                       MASE ours 0.879434 gluonts 0.879434 | WQL ours 0.081676 gluonts 0.081676 | rel.diff 4.1e-09 / 6.3e-09
+  T1                                       MASE ours 0.885042 gluonts 0.885042 | WQL ours 0.080608 gluonts 0.080608 | rel.diff 4.1e-09 / 6.3e-09

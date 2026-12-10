@@ -1,0 +1,26 @@
+T0 vs B0: 6 differing keys, unexpected: none
+    data_config.generator_mix.calendar_seasonal: 0.1 | 0.25
+    data_config.generator_mix.cauker: 0.5 | 0.35
+    data_config.stage: r09_ctx2_long | c10_cal25
+    data_config_sha256: b5da30c1bde67ef973a854c4ee1c77a37308db7d351c092b8836c8ba72599446 | 82d48eefdb7d3b588ec40c61873642ddfde8d60df71093238d40c59a8dc16e6a
+    train_config.data_config: configs/train_r09_ctx2_long.yaml | configs/train_c10_cal25.yaml
+    train_config.run_dir: runs/c10/c10_T_s0 | runs/c11/c11_B_s0
+T1 vs B1: 6 differing keys, unexpected: none
+    data_config.generator_mix.calendar_seasonal: 0.1 | 0.25
+    data_config.generator_mix.cauker: 0.5 | 0.35
+    data_config.stage: r09_ctx2_long | c10_cal25
+    data_config_sha256: b5da30c1bde67ef973a854c4ee1c77a37308db7d351c092b8836c8ba72599446 | 82d48eefdb7d3b588ec40c61873642ddfde8d60df71093238d40c59a8dc16e6a
+    train_config.data_config: configs/train_r09_ctx2_long.yaml | configs/train_c10_cal25.yaml
+    train_config.run_dir: runs/c10/c10_T_s1 | runs/c11/c11_B_s1
+T0 vs T1: 3 differing keys, unexpected: none
+    train_config.init_from: runs/r09/r09_ctx2_s0_long/last.pt | runs/r09/r09_ctx2_s1_long/last.pt
+    train_config.run_dir: runs/c10/c10_T_s0 | runs/c10/c10_T_s1
+    train_config.seed: 0 | 1
+B0 vs B1: 3 differing keys, unexpected: none
+    train_config.init_from: runs/r09/r09_ctx2_s0_long/last.pt | runs/r09/r09_ctx2_s1_long/last.pt
+    train_config.run_dir: runs/c11/c11_B_s0 | runs/c11/c11_B_s1
+    train_config.seed: 0 | 1
+seed 0 init runs/r09/r09_ctx2_s0_long/last.pt sha256 fec6dbafa1779a055f24edb37197393bbcc13a01e1695fb8d19b51cdc6723bc2
+seed 1 init runs/r09/r09_ctx2_s1_long/last.pt sha256 dc64a60a64a266dcbf8d5236b4eeebf5df595f2c61dcbf983174869c789867ac
+shared settings: total_episodes=1000000, batch_size=64, lr=0.0003, min_lr_ratio=0.1, warmup_steps=200, weight_decay=0.1, grad_clip=1.0, loss_space=model, loss_reduction=series, n_parameters=4247904, total_steps=15625, torch=2.15.0+cu132
+T / B reusable as controls: True

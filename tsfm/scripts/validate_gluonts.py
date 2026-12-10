@@ -197,9 +197,104 @@ def preds(root: str, pred_dir: str, our_csv: str) -> None:
     print(f"\n{n} configs re-scored by GluonTS; max rel. diff MASE {worst[0]:.1e}, WQL {worst[1]:.1e}")
 
 
+def _official_snaive() -> dict[str, dict[str, float]]:
+    return ours.load_reference("Seasonal_Naive")
+
+
+def _gluonts_snaive(test_data, m: int) -> tuple[float, float]:
+    """GluonTS's own SeasonalNaivePredictor on the official windows (point forecast used as every
+    quantile), to check the denominator of the leaderboard aggregate independently of our code."""
+    from gluonts.model.seasonal_naive import SeasonalNaivePredictor
+
+    inp = list(test_data.input)
+    pl = len(next(iter(test_data.label))["target"])
+    pred = SeasonalNaivePredictor(prediction_length=pl, season_length=m)
+    qs = []
+    for i in inp:
+        fc = pred.predict_item(i)
+        p = np.asarray(fc.mean, np.float64)
+        qs.append(np.repeat(p[:, None], len(LEVELS), axis=1))
+    return gluonts_scores(test_data, qs, m)
+
+
+def preds_multi(root: str, sets: list[str], out_csv: str | None, only: list[str] | None = None) -> None:
+    """Several saved forecast sets in one pass over the official datasets.
+
+    ``sets``: ``name=<npz dir>=<our csv>``. For every config and set: GluonTS MASE / WQL on the
+    official windows vs our CSV; saved ``point`` vs saved ``quantiles[..., 4]`` (our MASE scores the
+    point, GluonTS MASE[0.5] the 0.5 quantile); share of crossing quantiles; the official
+    Seasonal-Naive reference vs GluonTS's SeasonalNaivePredictor on the same windows. Then the
+    97-config aggregate (geometric mean of score / Seasonal-Naive score) from our numbers and from
+    GluonTS's, with the official denominator and with the recomputed one."""
+    parsed = []
+    for s in sets:
+        name, d, c = s.split("=", 2)
+        with open(c, encoding="utf-8") as f:
+            parsed.append((name, Path(d), {r["dataset"]: r for r in csv.DictReader(f)}))
+    ref = _official_snaive()
+    rows = []
+    worst = {n: [0.0, 0.0, 0.0] for n, _, _ in parsed}  # MASE, WQL, |point - q50|
+    for cfg in ours.all_configs():
+        if only and not any(o in cfg.config_name for o in only):
+            continue
+        ds, test, m = official_task(cfg)
+        sn_g = _gluonts_snaive(test, m)
+        r_ref = ref[cfg.config_name]
+        print(f"{cfg.config_name:42s} SNaive MASE official {r_ref['MASE']:.6f} gluonts {sn_g[0]:.6f} | "
+              f"WQL official {r_ref['WQL']:.6f} gluonts(point) {sn_g[1]:.6f}")
+        keys = [f"{i['item_id']}@{len(i['target'])}" for i in test.input]
+        for name, d, mine in parsed:
+            z = np.load(d / (cfg.config_name.replace("/", "__") + ".npz"))
+            idx = {k: j for j, k in enumerate(z["ids"].tolist())}
+            if sorted(idx) != sorted(keys):
+                raise SystemExit(f"{name} {cfg.config_name}: saved ids differ from the official windows")
+            q = z["quantiles"].astype(np.float64)
+            pt_gap = float(np.max(np.abs(z["point"].astype(np.float64) - q[..., 4])))
+            cross = float(np.mean(np.diff(q, axis=-1) < 0))
+            g = gluonts_scores(test, [q[idx[k]] for k in keys], m)
+            o = (float(mine[cfg.config_name]["MASE"]), float(mine[cfg.config_name]["WQL"]))
+            dm, dw = compare(f"  {name}", o, g)
+            w = worst[name]
+            w[0], w[1], w[2] = max(w[0], dm), max(w[1], dw), max(w[2], pt_gap)
+            rows.append({"set": name, "config": cfg.config_name, "n": len(keys), "ours_MASE": o[0],
+                         "gluonts_MASE": g[0], "ours_WQL": o[1], "gluonts_WQL": g[1],
+                         "point_minus_q50_maxabs": pt_gap, "crossing_share": cross,
+                         "snaive_official_MASE": r_ref["MASE"], "snaive_gluonts_MASE": sn_g[0],
+                         "snaive_official_WQL": r_ref["WQL"], "snaive_gluonts_point_WQL": sn_g[1]})
+    if out_csv:
+        with open(out_csv, "w", newline="", encoding="utf-8") as f:
+            wr = csv.DictWriter(f, fieldnames=list(rows[0]))
+            wr.writeheader()
+            wr.writerows(rows)
+
+    def gm(v):
+        return float(np.exp(np.mean(np.log(v))))
+
+    print("\nPer set: max rel. diff per config, max |point - q50|, aggregate over configs")
+    for name, _, _ in parsed:
+        r = [x for x in rows if x["set"] == name]
+        agg = {
+            "ours/official": (gm([x["ours_MASE"] / x["snaive_official_MASE"] for x in r]),
+                              gm([x["ours_WQL"] / x["snaive_official_WQL"] for x in r])),
+            "gluonts/official": (gm([x["gluonts_MASE"] / x["snaive_official_MASE"] for x in r]),
+                                 gm([x["gluonts_WQL"] / x["snaive_official_WQL"] for x in r])),
+            "gluonts/gluonts-snaive": (gm([x["gluonts_MASE"] / x["snaive_gluonts_MASE"] for x in r]), float("nan")),
+        }
+        w = worst[name]
+        print(f"{name}: {len(r)} configs | max rel. diff MASE {w[0]:.1e} WQL {w[1]:.1e} | max |point-q50| {w[2]:.1e}"
+              f" | crossing quantiles {np.mean([x['crossing_share'] for x in r]):.2e}")
+        for k, (a, b) in agg.items():
+            print(f"    rel. MASE {a:.6f}  rel. WQL {b:.6f}   ({k})")
+    sn = [x for x in rows if x["set"] == parsed[0][0]]
+    d = [abs(x["snaive_gluonts_MASE"] / x["snaive_official_MASE"] - 1) for x in sn]
+    print(f"\nSeasonal-Naive denominator: official vs GluonTS SeasonalNaivePredictor MASE, max rel. diff "
+          f"{max(d):.1e}, configs > 1e-6: {sum(v > 1e-6 for v in d)}")
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", choices=["controlled", "windows", "preds"])
+    ap.add_argument("mode", choices=["controlled", "windows", "preds", "preds-multi"])
+    ap.add_argument("--out-csv")
     ap.add_argument("args", nargs="*")
     ap.add_argument("--root", default=str(ROOT / "data/gift_eval"))
     ap.add_argument("--configs", nargs="*")
@@ -208,5 +303,7 @@ if __name__ == "__main__":
         print(f"\nworst relative difference: {controlled():.1e}")
     elif a.mode == "windows":
         windows(a.root, a.configs)
-    else:
+    elif a.mode == "preds":
         preds(a.root, *a.args)
+    else:
+        preds_multi(a.root, a.args, a.out_csv, a.configs)

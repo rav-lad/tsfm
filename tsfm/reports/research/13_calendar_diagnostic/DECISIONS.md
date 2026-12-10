@@ -78,3 +78,8 @@
     - **test:** mean MASE < 0.767116 and mean WQL ≤ 0.536648.
 
     VM power-off at 38 min, watcher cut at 36 min.
+15. **Arm M pilot (22:18 UTC): M0 dev 0.759297 / 0.602894 vs thresholds 0.753375 / 0.601883 → stop, B kept.**
+    - M1, the confirmation and the test were not run (pre-registered).
+    - DRIFT group 1.0032 [0.9995, 1.0076]: no gain where intended.
+    - One preemption, recovered; training completed 15,625 steps from the step-8000 checkpoint; sha256 verified; VM deleted, 0 instances / 0 disks.
+    - Cost 0.319 L40S-h; cumulative 4.312 of 4.660.

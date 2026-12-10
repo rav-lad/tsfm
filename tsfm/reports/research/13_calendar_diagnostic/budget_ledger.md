@@ -43,4 +43,6 @@ Every attempt, creation, preemption, install, evaluation and recovery operation 
 
 | VM | running interval (UTC, 2026-12-10) | minutes |
 |---|---|---:|
-| tsfm-c13m-a (arm M) | to be filled after the run | |
+| tsfm-c13m-a (arm M) | 22:00:47 (create request) – 22:19:56 (delete finished); preempted 22:10, restarted by the watcher | 19.2 |
+
+Arm M: 0.319 L40S-h (upper bound). **Cumulative 4.312 L40S-h** (ceiling 4.660; 20.8 of the 40 VM min unused).

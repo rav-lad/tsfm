@@ -1,0 +1,8 @@
+boot Thu Dec 10 22:03:33 UTC 2026
+start SEED1=1 TEST=1 bash scripts/cycle13M.sh Thu Dec 10 22:03:33 UTC 2026
+boot Thu Dec 10 22:10:54 UTC 2026
+start SEED1=1 TEST=1 bash scripts/cycle13M.sh Thu Dec 10 22:10:54 UTC 2026
+end rc=0 Thu Dec 10 22:17:57 UTC 2026
+start touch runs/READY_TO_PULL Thu Dec 10 22:17:57 UTC 2026
+end rc=0 Thu Dec 10 22:17:57 UTC 2026
+start for i in $(seq 1 120); do [ -f runs/PULLED ] && break; sleep 20; done Thu Dec 10 22:17:57 UTC 2026

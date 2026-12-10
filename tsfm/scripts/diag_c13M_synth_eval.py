@@ -41,7 +41,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 OUT = ROOT / "reports/research/13_calendar_diagnostic/m_eval"
-MODELS = {"B0": "runs/c11/c11_B_s0/last.pt", "M0": "runs/c13M/c13_M_s0/last.pt",
+MODELS = {"B0": "runs/c11/c11_B_s0/last.pt", "M0": "runs/c13M/c13_M_s0/last.pt", "V0": "runs/c13V/c13_V_s0/last.pt",
           "init0": "runs/r09/r09_ctx2_s0_long/last.pt"}
 FREQS = ["5T", "10T", "15T", "H"]
 LS, HS = [1024, 4096], [48, 480, 720]
@@ -158,7 +158,9 @@ def evaluate(name: str, batch_size: int, limit: int | None) -> None:
               f"{resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 2**20:.2f} GB", flush=True)
 
 
-def report() -> None:
+def report(cand: str = "M0") -> None:
+    """Tables B0 vs ``cand`` (M0, or V0 for arm V -> report_V0.md / .json); the columns carry the M0
+    label internally and are renamed at the end."""
     import pandas as pd
 
     rows = pd.DataFrame(json.loads((OUT / "manifest.json").read_text())).set_index("id")
@@ -168,6 +170,8 @@ def report() -> None:
         if d.exists():
             recs = [x for f in sorted(d.glob("*.json")) for x in json.loads(f.read_text())]
             sc[m] = pd.DataFrame(recs).set_index("id")
+    if cand != "M0":
+        sc["M0"] = sc.pop(cand)
     df = rows.join(sc["B0"][["mae", "pinball"]].add_suffix("_B0")).join(sc["M0"][["mae", "pinball"]].add_suffix("_M0"))
     if "init0" in sc:
         df = df.join(sc["init0"][["mae", "pinball"]].add_suffix("_init0"))
@@ -210,6 +214,12 @@ def report() -> None:
     tabs["CAL_DRIFT by drift strength (rho)"] = [line(d[d.rho_bin == b], b) for b in ["rho < 0.65", "rho >= 0.65"]]
     tabs["CAL_DRIFT strong drift (tau < 5, rho >= 0.65) by horizon"] = [
         line(d[(d.tau < 5) & (d.rho >= 0.65) & (d.H == h)], f"H={h}") for h in HS]
+    # POST-HOC (added after the pre-registered tables were read): drift identifiable from the history,
+    # i.e. the context holds >= 2 anchors (L / P >= 2 tau), the condition arm V trains on
+    per = {"5T": 288, "10T": 144, "15T": 96, "H": 24}
+    vis = d.L / d.freq.map(per) >= 2 * d.tau
+    tabs["POST-HOC: CAL_DRIFT by visibility (>= 2 anchors in context)"] = [
+        line(d[vis], ">= 2 anchors (visible)"), line(d[~vis], "< 2 anchors (hardly visible)")]
     # cost of the drift for each model: same seed, CAL_DRIFT vs its CAL_B twin
     pair = df[df.group == "CAL_DRIFT"].reset_index().merge(
         df[df.group == "CAL_B"].reset_index(), on=["seed"], suffixes=("_d", "_b"))
@@ -234,8 +244,13 @@ def report() -> None:
         for _, r in tt.iterrows():
             L.append("| " + " | ".join(f"{v:.4f}" if isinstance(v, float) else str(v) for v in r) + " |")
         L.append("")
-    (OUT / "report.md").write_text("\n".join(L) + "\n", encoding="utf-8")
-    (OUT / "report.json").write_text(json.dumps(tabs, indent=1, default=str), encoding="utf-8")
+    sfx = "" if cand == "M0" else f"_{cand}"
+    txt, js = "\n".join(L) + "\n", json.dumps(tabs, indent=1, default=str)
+    if cand != "M0":
+        txt = txt.replace("arm M — ", "").replace("M0", cand)
+        js = js.replace("M0", cand)
+    (OUT / f"report{sfx}.md").write_text(txt, encoding="utf-8")
+    (OUT / f"report{sfx}.json").write_text(js, encoding="utf-8")
     print("\n".join(L))
 
 
@@ -244,6 +259,7 @@ def main() -> None:
     ap.add_argument("step", choices=["build", "eval", "report"])
     ap.add_argument("--model", choices=list(MODELS))
     ap.add_argument("--batch-size", type=int, default=32)
+    ap.add_argument("--cand", default="M0", help="report: candidate compared with B0 (M0 or V0)")
     ap.add_argument("--limit", type=int, default=None, help="timing probe on the first N episodes (nothing saved)")
     a = ap.parse_args()
     if a.step == "build":
@@ -251,7 +267,7 @@ def main() -> None:
     elif a.step == "eval":
         evaluate(a.model, a.batch_size, a.limit)
     else:
-        report()
+        report(a.cand)
 
 
 if __name__ == "__main__":

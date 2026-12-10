@@ -1,0 +1,14 @@
+== M
+drift episodes 991
+cycles in context: median 18.3, q10 3.4 q90 129.6
+share with <2 anchors in context (tau > C/P/2): 0.453
+share with <1 anchor change in context (tau > C/P): 0.306
+share where an anchor change falls in the horizon but none is fully in context (tau>C/P and tau<C/P+H/P): 0.079
+tau median 7.45, q25 4.11, q75 14.92
+== V
+drift episodes 542
+cycles in context: median 50.5, q10 12.9 q90 165.9
+share with <2 anchors in context (tau > C/P/2): 0.000
+share with <1 anchor change in context (tau > C/P): 0.000
+share where an anchor change falls in the horizon but none is fully in context (tau>C/P and tau<C/P+H/P): 0.000
+tau median 5.29, q25 3.35, q75 9.28

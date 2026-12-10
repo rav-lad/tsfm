@@ -83,3 +83,13 @@
     - DRIFT group 1.0032 [0.9995, 1.0076]: no gain where intended.
     - One preemption, recovered; training completed 15,625 steps from the step-8000 checkpoint; sha256 verified; VM deleted, 0 instances / 0 disks.
     - Cost 0.319 L40S-h; cumulative 4.312 of 4.660.
+16. **M diagnostic (2026-12-11, CPU only, DIAG_M.md).**
+    - Resumption of M0 is sound: lr identical to B0 at all 328 logged steps; the 750 replayed steps reproduce the first pass (loss rel. diff ≤ 2.1e-5); 15,625 updates; no RNG or curriculum state involved.
+    - On the fixed synthetic set (committed in a267a93 before any checkpoint ran), M0/B0 pinball: CAL_DRIFT 0.983, CAL_B 1.025, controls 0.998.
+    - So M learned part of its mechanism and paid for it on stationary calendar series. No transfer to the real dev DRIFT group (1.0032).
+    - Post-hoc signature of hedging rather than detection: equal gain for visible and invisible drift; intervals widened 5-6 % whether or not the series drifts.
+    - One seed only.
+17. **Next experiment prepared, not run: arm V (PLAN_V.md).**
+    - M's drift kept only where the history holds ≥ 2 anchors: a bit-identical subset of M's drifting episodes, 55 % of them. B and M streams verified unchanged.
+    - Same decisive rules as M; a secondary synthetic readout is fixed in advance to separate "identifiability" from "dose".
+    - Cost: pilot 0.267 h nominal (fits the 0.348 h left), full 0.597 h. Needs a new authorization.

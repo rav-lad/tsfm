@@ -46,3 +46,5 @@ Every attempt, creation, preemption, install, evaluation and recovery operation 
 | tsfm-c13m-a (arm M) | 22:00:47 (create request) – 22:19:56 (delete finished); preempted 22:10, restarted by the watcher | 19.2 |
 
 Arm M: 0.319 L40S-h (upper bound). **Cumulative 4.312 L40S-h** (ceiling 4.660; 20.8 of the 40 VM min unused).
+
+M diagnostic (2026-12-11): CPU only, no VM. 0 L40S-h; cumulative unchanged at **4.312**.

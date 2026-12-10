@@ -183,3 +183,38 @@ def test_cycle13_motif_drift():
             (em.meta["family"], em.context_length, em.prediction_length)
         if eb.meta["family"] not in ("calendar_seasonal", "composite"):
             np.testing.assert_array_equal(eb.values, em.values)
+
+
+def test_cycle13_motif_drift_visible():
+    """configs/train_c13_V.yaml (arm V): M's drift kept only where the generator context holds >= 2
+    anchors (tau <= C / (2 P)); kept episodes bit-identical to M's, dropped ones identical to no drift."""
+    from pathlib import Path
+
+    from tsfm.data.config import load_config
+    from tsfm.data.dataset import SyntheticEpisodeSource
+
+    root = Path(__file__).resolve().parents[2] / "configs"
+    v_src = SyntheticEpisodeSource(load_config(root / "train_c13_V.yaml"))
+    m_src = SyntheticEpisodeSource(load_config(root / "train_c13_M.yaml"))
+    assert v_src.mix == m_src.mix
+    gv, gm = v_src.generators["calendar_seasonal"], m_src.generators["calendar_seasonal"]
+    assert gv.params["motif_drift"]["visible"] is True and "visible" not in gm.params["motif_drift"]
+    n_v = n_m = 0
+    for s in range(400):
+        C = int(np.random.default_rng(10_000 + s).integers(200, 5000))
+        yv = gv.sample(np.random.default_rng(s), C + 500, C)
+        ym = gm.sample(np.random.default_rng(s), C + 500, C)
+        lv, lm = yv.metadata["latent_parameters"], ym.metadata["latent_parameters"]
+        assert (lv["frequency"], lv["profile"], lv["level"]) == (lm["frequency"], lm["profile"], lm["level"])
+        n_m += "motif_drift_tau" in lm
+        if "motif_drift_tau" in lv:
+            n_v += 1
+            assert lv["motif_drift_tau"] == lm["motif_drift_tau"] <= C / (2 * lv["period"])
+            np.testing.assert_array_equal(yv.values, ym.values)  # kept: identical to M
+        elif "motif_drift_tau" in lm:
+            assert lm["motif_drift_tau"] > C / (2 * lm["period"])  # dropped only when not visible
+            g0 = type(gv)(**{k: v for k, v in gv.params.items() if k != "motif_drift"})
+            np.testing.assert_array_equal(yv.values, g0.sample(np.random.default_rng(s), C + 500, C).values)
+        else:
+            np.testing.assert_array_equal(yv.values, ym.values)
+    assert 0.2 * n_m < n_v < n_m

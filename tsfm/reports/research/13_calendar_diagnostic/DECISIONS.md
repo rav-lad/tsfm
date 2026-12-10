@@ -1,0 +1,29 @@
+# Cycle 13 — decision log (in order, each written before the results it governs)
+
+1. **2026-12-10 — GluonTS check, bounded memory.** A new `validate_gluonts.py stream` mode:
+   - one worker process per config, one (config, set) pair at a time;
+   - npz members streamed to a temporary memory-mapped .npy;
+   - forecasts generated one by one and consumed by GluonTS's own `evaluate_forecasts`, batch size configurable;
+   - resumable JSON per pair;
+   - counts and ids checked.
+
+   Batch-size invariance verified on restaurant/D/short and bitbrains_rnd/H/short, both with NaN labels (spread ≤ 9e-8). Peak worker RSS 0.68 GB.
+
+   Result: **61 of 97 configs** complete, no divergence (MASE ≤ 4.6e-8, WQL ≤ 1.2e-7, Seasonal-Naive denominator ≤ 3.6e-9, no instance problem).
+
+   Then Claude Code stopped the drivers on *host* memory pressure. vmmemWSL held 13 GB that Linux no longer used, and the same mechanism most likely explains the two stops of cycle 12. Not restarted without the user's request: the remaining 36 configs and the 97-config aggregate are pending (resume command in GLUONTS.md). No earlier conclusion is changed.
+2. **Diagnostic (DIAGNOSTIC.md).**
+   - **10S carries most of B's gain over T:** 83 % / 64 % of the dev gap (seeds 0 / 1). The other 90 configs move by 0.2 / 0.5 %.
+   - **Longer history is not the limit:** 8192 vs 4096 is neutral on dev.
+   - **The real cycle counts and acf values lie inside the synthetic distributions.** The one exception is bizitobs 10S, more regular than 80 % of synthetic 10S.
+   - **No general calendar gap is supported.** The 10S frequency is a component modelled after bizitobs, and its share of training goes from 0.55 % (T) to 1.39 % (B).
+3. **One hypothesis, one change (PLAN.md §3).** H13: the gain is carried by calendar's 10S component. Arm N (`configs/train_c13_N.yaml`) is B without 10S in the calendar generator, a config-only change.
+   - Verified on the replay: family draw identical, 10S share 0, only calendar and calendar-inside-composite episodes change.
+   - A unit test was added; 53 generator tests pass.
+   - B is a valid control as-is (`compat.log`).
+4. **Rules fixed before any GPU run** (PLAN.md §5, `scripts/gate_cycle13.py`, dry-run on stand-in files): classification thresholds 1.0443 / 1.0222 on the two-seed 10S ratio; replacement only with the 0.003 margin on both seeds plus test.
+5. **Budget.**
+   - 3.648 of 4 L40S-h used; 0.352 h left.
+   - No other authorization is documented; the cycle-12 overrun acceptance is not carried over.
+   - Only the pilot fits (≈ 0.29 h), and it cannot classify alone. The recommended path, pilot + seed 1, needs ≈ 0.48 h, i.e. +0.125 L40S-h beyond the 4.
+   - **No GPU launched**, as asked. Launch commands are ready (PLAN.md §7, `scripts/nebius/`).

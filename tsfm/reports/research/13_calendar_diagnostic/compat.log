@@ -1,0 +1,8 @@
+1. config N vs B: 2 differing keys, unexpected: none
+    stage: c10_cal25 | c13_N
+    univariate_generators.calendar_seasonal.frequencies: None | {'5T': 0.12, '10T': 0.1, '15T': 0.13, '30T': 0.05, 'H': 0.26, 'D': 0.14, 'W': 0.06, 'M': 0.06}
+   effective generator mix identical: True
+2. code / config chain changed since 7857d33 (B trained from it): no; uncommitted: none
+3. seed 0: B init runs/r09/r09_ctx2_s0_long/last.pt sha256 fec6dbafa1779a055f24edb37197393bbcc13a01e1695fb8d19b51cdc6723bc2 (cycle 12 record: same); total_episodes=1000000, batch_size=64, lr=0.0003, min_lr_ratio=0.1, warmup_steps=200, weight_decay=0.1, grad_clip=1.0, loss_space=model, loss_reduction=series, n_parameters=4247904, total_steps=15625, torch=2.15.0+cu132
+3. seed 1: B init runs/r09/r09_ctx2_s1_long/last.pt sha256 dc64a60a64a266dcbf8d5236b4eeebf5df595f2c61dcbf983174869c789867ac (cycle 12 record: same); total_episodes=1000000, batch_size=64, lr=0.0003, min_lr_ratio=0.1, warmup_steps=200, weight_decay=0.1, grad_clip=1.0, loss_space=model, loss_reduction=series, n_parameters=4247904, total_steps=15625, torch=2.15.0+cu132
+B reusable as the control of N: True

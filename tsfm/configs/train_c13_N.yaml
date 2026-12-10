@@ -1,0 +1,13 @@
+# Cycle 13 arm N (reports/research/13_calendar_diagnostic/PLAN.md): the reference B
+# (train_c10_cal25.yaml: calendar 25 %, CauKer 35 %, others 40 %) with ONE change inside the calendar
+# generator: its 10S frequency (primary period 360 steps, the hourly job windows modelled after
+# bizitobs) is no longer drawn. Its mass is spread over the other frequencies in proportion to their
+# default weights (calendar_seasonal.FREQ_P without "10S"; choose() renormalizes, and the
+# context-length filter of _frequency is unchanged). Family shares, every other generator, lengths,
+# augmentations, model, loss, budget and evaluation are those of B.
+extends: train_c10_cal25.yaml
+overrides:
+  stage: c13_N
+  univariate_generators:
+    calendar_seasonal:
+      frequencies: {"5T": 0.12, "10T": 0.10, "15T": 0.13, "30T": 0.05, "H": 0.26, "D": 0.14, "W": 0.06, "M": 0.06}

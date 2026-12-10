@@ -124,3 +124,24 @@ def test_calendar_solar_is_nonnegative_with_night_zeros():
         assert rec.metadata["support"] == Support.NONNEGATIVE
         assert (rec.values >= 0).all() and (rec.values == 0).mean() > 0.2
     assert n_solar >= 10
+
+
+def test_cycle13_config_without_10s():
+    """configs/train_c13_N.yaml: the calendar generator (alone or inside composite) never draws 10S;
+    the family shares are those of B (the change is internal to the calendar generator)."""
+    from pathlib import Path
+
+    from tsfm.data.config import load_config
+    from tsfm.data.dataset import SyntheticEpisodeSource
+
+    root = Path(__file__).resolve().parents[2] / "configs"
+    n_src = SyntheticEpisodeSource(load_config(root / "train_c13_N.yaml"))
+    b_src = SyntheticEpisodeSource(load_config(root / "train_c10_cal25.yaml"))
+    assert n_src.mix == b_src.mix
+    gen = n_src.generators["calendar_seasonal"]
+    assert "10S" not in gen.params["frequencies"]
+    freqs = {gen.sample(np.random.default_rng(s), 6000, 4096).metadata["latent_parameters"]["frequency"]
+             for s in range(400)}
+    assert "10S" not in freqs and {"5T", "H"} <= freqs
+    for i in range(300):  # same family draw per sample id in both configs
+        assert n_src.episode(i).meta["family"] == b_src.episode(i).meta["family"]

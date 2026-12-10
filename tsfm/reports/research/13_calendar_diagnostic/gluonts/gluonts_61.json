@@ -1,0 +1,90 @@
+{
+ "configs": 61,
+ "count_or_id_problems": [],
+ "sets": {
+  "B0": {
+   "n": 61,
+   "max_rel_diff_MASE": 4.57035946865858e-08,
+   "max_rel_diff_WQL": 1.1510663533442766e-07,
+   "worst_MASE_config": "ett1/W/short",
+   "worst_WQL_config": "ett2/W/short",
+   "max_point_minus_q50": 0.0,
+   "mean_crossing_share": 0.0,
+   "aggregate": {
+    "ours_over_official_snaive": [
+     0.8164307032610527,
+     0.529691980690603
+    ],
+    "gluonts_over_official_snaive": [
+     0.8164307068298778,
+     0.5296919839179818
+    ],
+    "gluonts_over_gluonts_snaive_MASE": 0.8164307069021346
+   }
+  },
+  "B1": {
+   "n": 61,
+   "max_rel_diff_MASE": 4.4604121285374276e-08,
+   "max_rel_diff_WQL": 1.1510663533442766e-07,
+   "worst_MASE_config": "ett1/W/short",
+   "worst_WQL_config": "ett2/W/short",
+   "max_point_minus_q50": 0.0,
+   "mean_crossing_share": 0.0,
+   "aggregate": {
+    "ours_over_official_snaive": [
+     0.8195997395930055,
+     0.5337924921008125
+    ],
+    "gluonts_over_official_snaive": [
+     0.8195997431910577,
+     0.5337924953531746
+    ],
+    "gluonts_over_gluonts_snaive_MASE": 0.8195997432635949
+   }
+  },
+  "T0": {
+   "n": 61,
+   "max_rel_diff_MASE": 4.324678526401726e-08,
+   "max_rel_diff_WQL": 1.1510663533442766e-07,
+   "worst_MASE_config": "ett1/W/short",
+   "worst_WQL_config": "ett2/W/short",
+   "max_point_minus_q50": 0.0,
+   "mean_crossing_share": 0.0,
+   "aggregate": {
+    "ours_over_official_snaive": [
+     0.8146053145706039,
+     0.5292913365628648
+    ],
+    "gluonts_over_official_snaive": [
+     0.8146053180336894,
+     0.5292913397878031
+    ],
+    "gluonts_over_gluonts_snaive_MASE": 0.8146053181057846
+   }
+  },
+  "T1": {
+   "n": 61,
+   "max_rel_diff_MASE": 4.473449788378048e-08,
+   "max_rel_diff_WQL": 1.1510663555647227e-07,
+   "worst_MASE_config": "ett1/W/short",
+   "worst_WQL_config": "ett2/W/short",
+   "max_point_minus_q50": 0.0,
+   "mean_crossing_share": 0.0,
+   "aggregate": {
+    "ours_over_official_snaive": [
+     0.823038402641896,
+     0.5343193312577978
+    ],
+    "gluonts_over_official_snaive": [
+     0.8230384062853041,
+     0.5343193345133702
+    ],
+    "gluonts_over_gluonts_snaive_MASE": 0.8230384063581456
+   }
+  }
+ },
+ "snaive_MASE_max_rel_diff": 3.6126907021483134e-09,
+ "snaive_MASE_configs_gt_1e-6": [],
+ "peak_rss_gb": 0.68476,
+ "peak_rss_config": "bitbrains_fast_storage/5T/long"
+}

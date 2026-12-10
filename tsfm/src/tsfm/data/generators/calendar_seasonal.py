@@ -17,6 +17,8 @@ zero at night (support NONNEGATIVE).
 
 from __future__ import annotations
 
+import copy
+
 import numpy as np
 from scipy.signal import lfilter
 
@@ -100,6 +102,47 @@ def _profile(rng: np.random.Generator, x: np.ndarray, kind: str, period: float) 
     return vals[np.floor(x * n).astype(int) % n] / vals.max(), {"values": vals.tolist()}
 
 
+def _motif_drift(rng_base: np.random.Generator, rng: np.random.Generator, t: np.ndarray, x: np.ndarray,
+                 kind: str, period: float, cfg: dict) -> tuple[np.ndarray, dict] | None:
+    """Slow evolution of the shape of the primary cycle (cycle 13, arm M).
+
+    The profile glides from one anchor shape to the next every ``tau`` cycles (smoothstep in
+    calendar time, so no jump inside or between cycles). Each anchor is
+    ``(1 - rho) * base + rho * new``, with ``base`` the series' own profile and ``new`` a fresh draw
+    of the same profile kind: the motif stays recognisable but its shape and its position in the
+    cycle wander, so that the correlation between cycles decays with their distance, as in many
+    real intraday series (DIAGNOSTIC.md, section 7). Applied with probability ``p``.
+
+    ``rng_base`` is a copy of the generator taken just before the base profile was drawn (gives the
+    same base shape on a fine grid). The randomness of the drift comes from a stream seeded by the
+    state of ``rng`` *without advancing it*, so the rest of the episode (trend, level, noise,
+    augmentations, cut) is identical with and without the drift.
+    """
+    st = rng.bit_generator.state["state"]
+    key = st["state"] if isinstance(st, dict) else int(np.asarray(st).ravel()[0])
+    sub = np.random.default_rng([0xC13D, int(key) % 2**63])
+    if sub.random() >= cfg.get("p", 0.5):
+        return None
+    lo, hi = cfg.get("tau", (2.0, 30.0))
+    tau = float(np.exp(sub.uniform(np.log(lo), np.log(hi))))  # cycles between anchors
+    rho = float(sub.uniform(*cfg.get("rho", (0.3, 1.0))))  # share of a new shape in each anchor
+    G = 1024
+    grid = np.arange(G) / G
+    base, _ = _profile(rng_base, grid, kind, period)
+    u = (t - t[0]) / (period * tau) + sub.uniform(0, 1)
+    n_anchor = int(np.floor(u[-1])) + 2
+    anchors = np.empty((n_anchor, G))
+    for j in range(n_anchor):
+        new, _ = _profile(sub, grid, kind, period)
+        anchors[j] = (1 - rho) * base + rho * new
+    j = np.floor(u).astype(int)
+    s = u - j
+    s = s * s * (3 - 2 * s)  # smoothstep
+    ix = np.floor(x * G).astype(int) % G
+    prof = (1 - s) * anchors[j, ix] + s * anchors[j + 1, ix]
+    return prof, {"motif_drift_tau": tau, "motif_drift_rho": rho}
+
+
 class CalendarSeasonalGenerator(Generator):
     family = "calendar_seasonal"
     version = "0.2.0"
@@ -119,9 +162,16 @@ class CalendarSeasonalGenerator(Generator):
         x = (t / P) % 1.0
         intraday = freq in INTRADAY
         kind = choose(rng, INTRADAY_PROFILES if intraday else STEP_PROFILES)
+        drift = self.params.get("motif_drift")  # off unless configured: default output unchanged
+        rng_base = copy.deepcopy(rng) if drift and intraday and freq != "10S" else None
         profile, pinfo = _profile(rng, x, kind, P)
         mult = np.ones(length)
         lat: dict = {"frequency": freq, "period": P, "profile": kind, **pinfo}
+        if rng_base is not None:
+            md = _motif_drift(rng_base, rng, t, x, kind, P, drift)
+            if md is not None:
+                profile, info = md
+                lat.update(info)
 
         if intraday and freq != "10S" and rng.random() < 0.7:  # weekly modulation of the daily profile
             dow = np.floor(t / P).astype(int) % 7

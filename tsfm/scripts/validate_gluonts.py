@@ -33,6 +33,7 @@ import argparse
 import csv
 import importlib.util
 import math
+import os
 import sys
 import warnings
 from pathlib import Path
@@ -421,6 +422,39 @@ def _write_json(path: Path, obj: dict) -> None:
     os.replace(tmp, path)
 
 
+def _reuse_any_batch() -> bool:
+    """TSFM_REUSE_ANY_BATCH=1: accept a finished pair computed with another --batch-size (batch-size
+    invariance checked in reports/research/13_calendar_diagnostic/gluonts/batch_invariance)."""
+    return os.environ.get("TSFM_REUSE_ANY_BATCH") == "1"
+
+
+def _drop_cache(paths) -> None:
+    """Ask the kernel to drop the page cache of files already read (WSL keeps it and does not give
+    it back to the Windows host)."""
+    for f in paths:
+        try:
+            fd = os.open(f, os.O_RDONLY)
+            try:
+                os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_DONTNEED)
+            finally:
+                os.close(fd)
+        except (OSError, AttributeError):
+            pass
+
+
+def _host_free_gb() -> float | None:
+    """Free physical memory of the Windows host seen from WSL (None if not reachable)."""
+    import subprocess
+
+    try:
+        o = subprocess.run(["powershell.exe", "-NoProfile", "-Command",
+                            "(Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory"],
+                           capture_output=True, text=True, timeout=60).stdout
+        return int(o.strip().splitlines()[-1]) / 2**20
+    except Exception:
+        return None
+
+
 def stream_worker(config: str, sets: list[str], out_dir: str, batch_size: int, tmp_dir: str,
                   tag: str = "") -> None:
     import gc
@@ -444,7 +478,8 @@ def stream_worker(config: str, sets: list[str], out_dir: str, batch_size: int, t
         if not path.exists():
             return False
         r = json.loads(path.read_text())
-        return r.get("batch_size") == batch_size and (crc is None or r.get("npz_crc") == crc)
+        return ((r.get("batch_size") == batch_size or _reuse_any_batch())
+                and (crc is None or r.get("npz_crc") == crc))
 
     # 1) GluonTS SeasonalNaivePredictor on the official windows (denominator check)
     p = out / f"{stem}__{tag}snaive.json"
@@ -503,6 +538,7 @@ def stream_worker(config: str, sets: list[str], out_dir: str, batch_size: int, t
             missing, extra = len(set(idx) - keys), len(keys - set(idx))
             del Q, P
         finally:
+            _drop_cache([npz, qf, pf])
             for f_ in (qf, pf):
                 f_.unlink(missing_ok=True)
         cur, peak = _rss_gb()
@@ -514,6 +550,10 @@ def stream_worker(config: str, sets: list[str], out_dir: str, batch_size: int, t
                         "snaive_official_MASE": ref["MASE"], "snaive_official_WQL": ref["WQL"],
                         "seconds": time.time() - t0, "rss_after_gb": cur, "peak_rss_gb": peak})
         gc.collect()
+    arrow = [f["filename"] for f in getattr(ds.hf_dataset, "cache_files", [])]
+    del test, ds
+    gc.collect()
+    _drop_cache(arrow)
 
 
 def stream(sets: list[str], out_dir: str, batch_size: int, tmp_dir: str, only: list[str] | None,
@@ -536,14 +576,25 @@ def stream(sets: list[str], out_dir: str, batch_size: int, tmp_dir: str, only: l
             for s in sets:  # CRC still matching?
                 n, d, _ = s.split("=", 2)
                 r = json.loads((out / f"{stem}__{n}.json").read_text())
-                ok &= r.get("npz_crc") == _member_crc(Path(d) / f"{stem}.npz") and r.get("batch_size") == batch_size
+                ok &= r.get("npz_crc") == _member_crc(Path(d) / f"{stem}.npz") and (
+                    r.get("batch_size") == batch_size or _reuse_any_batch())
             if ok:
                 continue
+        lim = float(os.environ.get("HOST_MIN_FREE_GB", "0"))
+        for _ in range(30):  # host-memory guard: wait (up to 15 min) rather than push the host
+            free = _host_free_gb() if lim > 0 else None
+            if free is None or free >= lim:
+                break
+            print(f"host free {free:.1f} GB < {lim} GB, waiting", flush=True)
+            time.sleep(30)
+        else:
+            raise SystemExit(f"host free memory stayed below {lim} GB; stopped before {c} (resumable)")
         t0 = time.time()
         cmd = [sys.executable, "-u", __file__, "stream-worker", "--config", c, "--out-dir", out_dir,
                "--batch-size", str(batch_size), "--tmp-dir", tmp_dir, *sets]
         rc = subprocess.run(cmd, stderr=subprocess.DEVNULL).returncode
-        print(f"[{i + 1}/{len(cfgs)}] {c:42s} rc={rc} {time.time() - t0:6.1f} s", flush=True)
+        print(f"[{i + 1}/{len(cfgs)}] {c:42s} rc={rc} {time.time() - t0:6.1f} s"
+              + (f" host free {free:.1f} GB" if free is not None else ""), flush=True)
         if rc != 0:
             raise SystemExit(f"worker failed on {c} (rc {rc})")
     summarize_stream(sets, out_dir, cfgs, summary_csv)

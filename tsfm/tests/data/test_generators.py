@@ -145,3 +145,41 @@ def test_cycle13_config_without_10s():
     assert "10S" not in freqs and {"5T", "H"} <= freqs
     for i in range(300):  # same family draw per sample id in both configs
         assert n_src.episode(i).meta["family"] == b_src.episode(i).meta["family"]
+
+
+def test_cycle13_motif_drift():
+    """configs/train_c13_M.yaml: same mix as B; with drift off the calendar output is unchanged; with
+    drift on only the shape of the primary cycle of intraday (non-10S) series changes, the rest of
+    the episode (frequency, level, profile kind, length) is identical, and the latents are in range."""
+    from pathlib import Path
+
+    from tsfm.data.config import load_config
+    from tsfm.data.dataset import SyntheticEpisodeSource
+    from tsfm.data.generators.calendar_seasonal import INTRADAY
+
+    root = Path(__file__).resolve().parents[2] / "configs"
+    m_src = SyntheticEpisodeSource(load_config(root / "train_c13_M.yaml"))
+    b_src = SyntheticEpisodeSource(load_config(root / "train_c10_cal25.yaml"))
+    assert m_src.mix == b_src.mix
+    gm, gb = m_src.generators["calendar_seasonal"], b_src.generators["calendar_seasonal"]
+    assert gm.params["motif_drift"]["p"] == 0.5 and "motif_drift" not in gb.params
+    drifted = 0
+    for s in range(300):
+        yb = gb.sample(np.random.default_rng(s), 3000, 2400)
+        ym = gm.sample(np.random.default_rng(s), 3000, 2400)
+        lb, lm = yb.metadata["latent_parameters"], ym.metadata["latent_parameters"]
+        assert (lb["frequency"], lb["profile"], lb["level"]) == (lm["frequency"], lm["profile"], lm["level"])
+        if "motif_drift_tau" in lm:
+            drifted += 1
+            assert lm["frequency"] in INTRADAY and lm["frequency"] != "10S"
+            assert 2.0 <= lm["motif_drift_tau"] <= 30.0 and 0.3 <= lm["motif_drift_rho"] <= 1.0
+            assert not np.allclose(yb.values, ym.values)
+        else:
+            np.testing.assert_array_equal(yb.values, ym.values)
+    assert 40 <= drifted <= 160  # p = 0.5 of the intraday non-10S draws
+    for i in range(200):  # same family and lengths per sample id
+        eb, em = b_src.episode(i), m_src.episode(i)
+        assert (eb.meta["family"], eb.context_length, eb.prediction_length) == \
+            (em.meta["family"], em.context_length, em.prediction_length)
+        if eb.meta["family"] not in ("calendar_seasonal", "composite"):
+            np.testing.assert_array_equal(eb.values, em.values)

@@ -135,3 +135,20 @@ How the synthetic data covers this:
 Pushing calendar further on that basis would amount to a per-dataset recipe. The most informative next experiment is therefore the discriminating ablation in `PLAN.md`: B without the 10S frequency (arm N).
 - If the 10S gain vanishes and the rest stays, the calendar lever is dataset-specific; stop investing in it.
 - If not, calendar has general value, and a generalization lever becomes worth testing.
+
+## 7. Added after the N0 pilot: what else the calendar generator misses (for arm M)
+
+Two further properties were measured on the same footing: dev histories vs the training replay (`motif_decay.md`, `scripts/diag_c13_motif_decay.py`; replay files `synth/synth_{B,M}_week.csv.gz`).
+
+**Weekly structure: not a gap.**
+- Among periodic intraday series with ≥ 2 weeks visible, the share whose one-week acf exceeds the one-day acf by > 0.05 is 25.7 % real vs 35.0 % in B.
+- Strong-week datasets exist (bizitobs_l2c, loop_seattle, m_dense); B already covers that share.
+- But 5T contexts in training rarely hold 2 weeks: C/week median 0.83, 12 % ≥ 2 weeks. The context length is set by the loader for all families, not by calendar.
+
+**Decay of the cycle-to-cycle correlation: under-covered.**
+- In real series, the one-week acf is often well below the one-day acf: the motif drifts.
+- Share with gap < −0.1: 26.3 % of periodic series and 46 % averaged over datasets, against 9.9 % in B. Gap < −0.2: 17.5 % against 3.9 %.
+- The datasets concerned are ett1/2, sz_taxi, kdd_cup_2018, jena_weather and bitbrains.
+- Code reading explains it: B varies only the per-cycle amplitude; shape and phase are fixed per series.
+
+This is the gap arm M targets (PLAN_M.md).

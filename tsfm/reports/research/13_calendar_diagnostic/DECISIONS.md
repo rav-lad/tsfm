@@ -40,3 +40,28 @@
    - Indicative classification: "10S-carried"; seed 1 not run (pilot stop, and the budget guard).
    - B stays the reference, and the calendar lever is closed as dataset-specific coverage (indicative, one seed).
    - VM deleted at 20:03:49; cumulative budget 3.993 L40S-h.
+9. **User decision (2026-12-10, after the pilot):**
+   - B stays the reference;
+   - N1 is not run;
+   - no new VM at this step;
+   - finish the CPU validation, then prepare a variant aimed at a further gain.
+10. **N0 close-out** (results.md, "Corrected interpretation"):
+    - B's gain is a two-seed result; its 10S explanation is a one-seed ablation (indicative); no detectable difference elsewhere.
+    - The "run suspect" stop is kept in the log, but a localized degradation after removing a component is an ablation result, not evidence of a defective run.
+    - Existing init results show that N0 falls 17 % below its own start on 10S. The larger part of the gap is lost initial skill (no re-exposure), not only B's gain left unacquired.
+11. **GluonTS resume.**
+    - **Memory pressure identified first:** the host had 15.8 GB free of 31.9, with foreign applications present that were not touched. WSL had just restarted (0.8 GB used). There is no `.wslconfig`, so WSL keeps its file cache.
+    - **No `wsl --shutdown`.** Instead:
+      - one driver, one worker (config) at a time, batch 50;
+      - per-pair cache release (`posix_fadvise DONTNEED`) of the npz, the temporary .npy and the arrow files;
+      - a host free-memory guard (≥ 6 GB before each config);
+      - finished pairs reused across batch sizes (`TSFM_REUSE_ANY_BATCH=1`, justified by the batch-invariance check).
+11b. **Variant M chosen** (PLAN_M.md §1–3):
+    - one mechanism, slow drift of the primary-cycle shape, intraday non-10S, p = 0.5;
+    - justified by the measured decay of cycle-to-cycle correlation (real 26 % vs B 10 %), not by frequency names;
+    - weekly structure checked and not a gap; 10S preserved.
+    - B's stream is bit-identical with the new code; B is the control as-is.
+12. **Rules and costs for M fixed before any result** (PLAN_M.md §5–6, `scripts/gate_cycle13M.py` dry-run, `scripts/cycle13M.sh`).
+    - The remaining authorized 0.132 h (7.9 min) cannot fund even the pilot (16 min).
+    - A new authorization is needed: (a) 4.326, (b) 4.510 or (c) 4.660 L40S-h ceiling; recommended (c).
+    - Not launched.

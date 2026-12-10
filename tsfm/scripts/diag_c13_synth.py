@@ -135,6 +135,9 @@ def _rows(batches: range, only: str | None) -> list[dict]:
                          peak_matches_P=int(np.isfinite(rel) and abs(rel - 1) < 0.1),
                          peak_is_harmonic=int(np.isfinite(rel) and any(abs(rel * h - 1) < 0.1 for h in (2, 3, 4))),
                          peak_longer_than_P=int(np.isfinite(rel) and rel > 1.1))
+                if lat.get("frequency") in ("5T", "10T", "15T", "30T", "H"):  # week = 7 primary cycles
+                    r.update(C_over_week=L / (7 * P), acf_week=_acf(xd, 7 * P),
+                             week_minus_day=_acf(xd, 7 * P) - _acf(xd, P))
                 # cycle-to-cycle amplitude variation of the visible context (whole cycles only)
                 n_cyc = int(L // P) if P >= 2 else 0
                 if n_cyc >= 2:
@@ -187,7 +190,8 @@ def main() -> None:
                             "H_over_P", "acf_P", "peak_period", "peak_share", "peak_matches_P", "peak_is_harmonic",
                             "peak_longer_than_P", "weekly", "yearly", "cycle_amp", "cycle_amp_sigma", "cycle_range_cv",
                             "copy_rmse_over_std", "trend_kind", "noise_regime", "noise_to_signal", "level_shift",
-                            "roughness", "n_aug", "aug_ops", "missing", "observed_share"]
+                            "roughness", "n_aug", "aug_ops", "missing", "observed_share",
+                            "C_over_week", "acf_week", "week_minus_day"]
                     w = csv.DictWriter(f, fieldnames=cols, extrasaction="ignore")
                     w.writeheader()
                 w.writerow(r)

@@ -65,3 +65,10 @@
     - The remaining authorized 0.132 h (7.9 min) cannot fund even the pilot (16 min).
     - A new authorization is needed: (a) 4.326, (b) 4.510 or (c) 4.660 L40S-h ceiling; recommended (c).
     - Not launched.
+13. **GluonTS check complete (2026-12-10, 22:49):** 97/97 configs, 485 pairs.
+    - **Agreement:** max rel. diff MASE 4.6e-8, WQL 1.2e-7; Seasonal-Naive denominator ≤ 3.6e-9; instance / id problems: none.
+    - **Published test scores of B0, B1, T0 and T1 confirmed** at 4 digits.
+    - **Memory:** peak worker RSS 0.68 GB.
+    - **The resume was interrupted once (22:06, during loop_seattle/5T/short).** A foreign WSL workload (uid 2000, `localds` cgroups capped at 13 GB, OOM-killed at 21:57 and 22:08) took vmmemWSL to 13 GB and the host to 1.7 GB free, and my watchdog stopped our processes. The foreign workload was not touched.
+    - **Then:** one WSL worker per config, started only with ≥ 6 GB free on the host. No wait was needed, and loop_seattle ran at < 0.5 GB.
+    - The in-driver host probe failed mid-run (WSL interop to powershell.exe broke) and was replaced by the Windows-side loop.

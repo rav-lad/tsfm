@@ -1,0 +1,16 @@
+[8/97] electricity/15T/medium                     rc=0 1015.7 s host free 13.0 GB
+[9/97] electricity/15T/long                       rc=0  996.4 s host free 12.2 GB
+[10/97] electricity/H/short                        rc=0  220.2 s host free 12.9 GB
+[11/97] electricity/H/medium                       rc=0  125.1 s
+[12/97] electricity/H/long                         rc=0   70.4 s
+[31/97] temperature_rain/D/short                   rc=0  105.0 s
+[32/97] kdd_cup_2018/H/short                       rc=0   70.9 s
+[33/97] kdd_cup_2018/H/medium                      rc=0   10.6 s
+[34/97] kdd_cup_2018/H/long                        rc=0    9.9 s
+[35/97] kdd_cup_2018/D/short                       rc=0    5.6 s
+[36/97] car_parts/M/short                          rc=0   18.4 s
+[37/97] restaurant/D/short                         rc=0    5.3 s
+[38/97] hierarchical_sales/D/short                 rc=0    6.4 s
+[39/97] hierarchical_sales/W/short                 rc=0    3.9 s
+Terminated
+rc=143

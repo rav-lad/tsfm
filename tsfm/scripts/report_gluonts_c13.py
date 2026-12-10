@@ -78,6 +78,22 @@ def main() -> None:
     L += ["", f"Aggregates are geometric means over the {len(cfgs)} complete configs of score / Seasonal-Naive score, recomputed from "
           "GluonTS's per-config totals (no per-batch average enters: GluonTS keeps running sums and counts and "
           "forms MASE and WQL from them).", ""]
+    if not missing:  # published test scores (cycles 10-11 results, 4 digits) vs the GluonTS re-scoring
+        pub = {"B0": (0.7660, 0.5352), "B1": (0.7683, 0.5381), "T0": (0.7702, 0.5383), "T1": (0.7731, 0.5407)}
+        L += ["Published test scores (reports/research/11_calendar25/results.md) vs GluonTS over the 97 configs:", "",
+              "| set | published rel. MASE / WQL | GluonTS rel. MASE / WQL | verdict |", "|---|---|---|---|"]
+        for s in SETS:
+            g = res["sets"][s]["aggregate"]["gluonts_over_official_snaive"]
+            ok = round(g[0], 4) == pub[s][0] and round(g[1], 4) == pub[s][1]
+            L.append(f"| {s} | {pub[s][0]:.4f} / {pub[s][1]:.4f} | {g[0]:.6f} / {g[1]:.6f} | "
+                     f"{'confirmed' if ok else 'CORRECTION NEEDED'} |")
+        bs = {}
+        for (c, s), r in rows.items():
+            bs[r["batch_size"]] = bs.get(r["batch_size"], 0) + 1
+        for c in cfgs:
+            bs[sn[c]["batch_size"]] = bs.get(sn[c]["batch_size"], 0) + 1
+        L += ["", "Batch size of the finished pairs: " + ", ".join(f"{k}: {v} pairs" for k, v in sorted(bs.items()))
+              + " (first pass 100, resume 50; invariance below).", ""]
     # ---- batch invariance
     inv = Path(a.inv_dir)
     L += ["## Batch-size invariance (representative cases with NaN labels, one of them multivariate -> univariate)", "",
@@ -125,16 +141,26 @@ def main() -> None:
           "peak 1.12 GB (electricity/15T/medium) and 1.39 GB (electricity/15T/long) for one set;",
           "- across configs in one process, resident memory ratchets up (0.63 -> 0.88 -> 1.02 GB over three "
           "electricity configs with 4 sets) and is not returned between configs;",
-          "- cause of the stops (identified in this cycle): not the memory of the scoring process. Claude Code stops "
-          "background jobs when the *Windows host* runs low on memory. The WSL VM (`vmmemWSL`) keeps the memory "
-          "it touched (page cache of the npz / arrow files read through /mnt/c, worker peaks) and does not give it "
-          "back to Windows: after the run below, vmmemWSL held 12.97 GB on the host while Linux reported 1.3 GB "
-          "used + 2.5 GB cache, with 6.3 GB free of 31.9 GB on the host. The WSL VM was also restarted twice "
-          "during the session (journal boots 19:03 and 19:15 CET).",
+          "- cause of the stops: not the memory of the scoring process. Claude Code stops background jobs when the "
+          "*Windows host* runs low on memory, and the host ran low because of a **foreign workload in the same WSL "
+          "VM**. The kernel journal shows python processes of another user (uid 2000, launched through `unshare` / "
+          "`timeout` in separate memory cgroups `/wsl-user/distro-*/localds/py_*` capped at 13 GB) reaching that cap "
+          "and being OOM-killed (21:57 CET: 13.0 GB anon; 22:08: 1.5 GB). The second interruption of this resume "
+          "(22:06, during loop_seattle/5T/short) coincided with vmmemWSL jumping from 1.8 to 13.1 GB in < 30 s "
+          "and the host falling to 1.7 GB free, while our worker stayed below 0.5 GB (it then ran loop_seattle "
+          "alone with a 3 GB RSS guard without reaching it). That workload was not touched. The WSL VM was also "
+          "restarted twice in the earlier session (journal boots 19:03 and 19:15 CET), and vmmemWSL keeps memory "
+          "it no longer uses (12.97 GB on the host vs 1.3 GB used in Linux after the first pass).",
+          "- how the resume was protected (no `wsl --shutdown`, nothing foreign stopped): one config at a time, "
+          "batch 50, page cache of every file read released after each pair (`posix_fadvise DONTNEED`), and a "
+          "Windows-side loop that starts each config only with >= 6 GB free on the host (WSL interop to "
+          "powershell.exe broke mid-run, so the in-driver probe was replaced; host memory logged in "
+          "`gluonts/resume_host_mem.tsv`). Pairs already finished at batch 100 were reused at batch 50 "
+          "(`TSFM_REUSE_ANY_BATCH=1`), justified by the batch-size invariance below.",
           "",
           "New path (`stream`): one worker process per config, one (config, set) pair at a time, compressed npz "
           "members streamed in 8 MiB chunks to a temporary uncompressed .npy then memory-mapped (deleted after the "
-          "pair), forecasts generated one by one and consumed by GluonTS in batches of 100 (configurable "
+          "pair), forecasts generated one by one and consumed by GluonTS in batches of 100 then 50 at the resume (configurable "
           f"`--batch-size`), results written atomically per pair (resume). Peak worker RSS over all pairs "
           f"{res['peak_rss_gb']:.2f} GB ({res['peak_rss_config']}).", ""]
     if missing:

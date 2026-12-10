@@ -9,7 +9,7 @@ No GPU campaign is launched at this step. The user decides on the budget first (
 
 ## 1. Step 1 — GluonTS check (CPU)
 
-See `GLUONTS.md`. The bounded-memory re-scoring (`validate_gluonts.py stream`) has finished **61 of the 97 configs** × {B0, B1, T0, T1} + GluonTS Seasonal Naive (313 of 485 pairs, 305 in complete configs). It found no divergence: MASE ≤ 4.6e-8, WQL ≤ 1.2e-7, same denominator (≤ 3.6e-9), no missing or extra instance. Claude Code then stopped it on host memory pressure (WSL VM memory not returned to Windows). The 97-config aggregate is pending, with a resume command in `GLUONTS.md`. No earlier conclusion depends on it: every cycle decision compares dev scores computed by the same code.
+See `GLUONTS.md`. **Complete: 97 of 97 configs** × {B0, B1, T0, T1} + GluonTS Seasonal Naive (485 pairs; first pass 61 configs, resumed for the other 36). No divergence: MASE ≤ 4.6e-8, WQL ≤ 1.2e-7, same Seasonal-Naive denominator (≤ 3.6e-9), no missing or extra instance. The 97-config aggregates match the published test scores (B0 0.7660, B1 0.7683, T0 0.7702, T1 0.7731): confirmed, nothing to correct. Peak worker RSS 0.68 GB. The interruptions came from a foreign workload in the WSL VM (uid 2000, OOM-killed in its own cgroups), not from the scoring.
 
 ## 2. Step 2 — diagnostic
 

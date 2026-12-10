@@ -30,3 +30,7 @@
 6. **Budget authorization (user, before launch): "oui j'autorise"** → path P2 (pilot N0 + seed 1 N1,
    no test), total ≤ 4.125 L40S-h → VM cap 28 min, watcher cut 26 min, pytest run locally (254
    passed) instead of on the VM. Rules unchanged (PLAN.md amendment).
+7. **Preemption at creation (19:43 UTC).** The create operation was aborted by a preemption; the VM
+   was restarted at 19:47 (budget clock still counted from the 19:43 create request, cap unchanged).
+   Budget guard added to `scripts/cycle13.sh` before the queue started (no result known): N1 runs only
+   if >= 14 min remain before runs/DEADLINE; otherwise seed 1 is reported pending. Rules unchanged.

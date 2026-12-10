@@ -19,7 +19,10 @@ left() { echo $(( ${DEADLINE:-$(cat runs/DEADLINE 2>/dev/null || echo 9999999999
 bash $S cont c13_N_s0 $CFG 0 "$(init 0)"
 bash $S eval $RUNS/c13_N_s0/last.pt c13_N_s0 dev $CTX
 p=$($PY scripts/gate_cycle13.py pilot 2>> "$G")
-if [ "$p" = seed1 ] && [ "${SEED1:-0}" = 1 ]; then
+if [ "$p" = seed1 ] && [ "${SEED1:-0}" = 1 ] && [ "$(left)" -lt $(( 14 * 60 )) ]; then
+    # budget guard: N1 train + dev (11.2 min) + pull (2.1 min) must end before runs/DEADLINE
+    echo "seed 1 not run: $(( $(left) / 60 )) min left before the budget deadline, 14 needed -> classification pending" >> "$G"
+elif [ "$p" = seed1 ] && [ "${SEED1:-0}" = 1 ]; then
     bash $S cont c13_N_s1 $CFG 1 "$(init 1)"
     bash $S eval $RUNS/c13_N_s1/last.pt c13_N_s1 dev $CTX
     c=$($PY scripts/gate_cycle13.py confirm 2>> "$G")

@@ -1,0 +1,58 @@
+m_dense/H/short                      n=40  aux/own 1.012 select/own 0.970 shifted/own 1.049 own/sn 1.118  (5s)
+m_dense/H/medium                     n=40  aux/own 0.965 select/own 0.992 shifted/own 1.173 own/sn 0.974  (11s)
+m_dense/H/long                       n=40  aux/own 1.110 select/own 1.062 shifted/own 1.167 own/sn 1.093  (20s)
+m_dense/D/short                      n=40  aux/own 0.855 select/own 0.946 shifted/own 1.091 own/sn 0.839  (20s)
+ett1/15T/short                       n=35  aux/own 0.864 select/own 0.887 shifted/own 1.022 own/sn 1.130  (22s)
+ett1/15T/medium                      n=35  aux/own 1.031 select/own 0.985 shifted/own 1.084 own/sn 1.101  (28s)
+ett1/15T/long                        n=35  aux/own 1.009 select/own 1.000 shifted/own 1.065 own/sn 0.982  (35s)
+ett1/H/short                         n=35  aux/own 1.057 select/own 0.998 shifted/own 1.021 own/sn 0.910  (37s)
+ett1/H/medium                        n=28  aux/own 1.078 select/own 1.008 shifted/own 1.092 own/sn 0.924  (41s)
+ett1/H/long                          n=21  aux/own 1.038 select/own 0.998 shifted/own 1.004 own/sn 1.049  (45s)
+ett1/D/short                         n=21  aux/own 1.118 select/own 1.019 shifted/own 1.143 own/sn 1.001  (46s)
+ett1/W/short                         n=14  aux/own 1.265 select/own 1.016 shifted/own 1.012 own/sn 1.295  (46s)
+ett2/15T/short                       n=35  aux/own 1.034 select/own 0.976 shifted/own 1.050 own/sn 1.046  (47s)
+ett2/15T/medium                      n=35  aux/own 1.051 select/own 1.006 shifted/own 1.082 own/sn 0.987  (52s)
+ett2/15T/long                        n=35  aux/own 0.997 select/own 1.003 shifted/own 1.131 own/sn 0.914  (59s)
+ett2/H/short                         n=35  aux/own 1.180 select/own 1.057 shifted/own 1.153 own/sn 1.000  (60s)
+ett2/H/medium                        n=28  aux/own 1.023 select/own 1.019 shifted/own 0.991 own/sn 1.075  (64s)
+ett2/H/long                          n=21  aux/own 1.118 select/own 1.071 shifted/own 1.018 own/sn 1.024  (68s)
+ett2/D/short                         n=21  aux/own 1.415 select/own 1.085 shifted/own 1.549 own/sn 1.029  (68s)
+ett2/W/short                         n=14  aux/own 1.409 select/own 1.529 shifted/own 1.207 own/sn 1.543  (68s)
+jena_weather/10T/short               n=39  aux/own 1.041 select/own 0.972 shifted/own 1.074 own/sn 0.562  (72s)
+jena_weather/10T/medium              n=39  aux/own 1.139 select/own 0.996 shifted/own 1.117 own/sn 1.093  (81s)
+jena_weather/10T/long                n=38  aux/own 1.035 select/own 0.952 shifted/own 1.142 own/sn 1.024  (91s)
+jena_weather/H/short                 n=40  aux/own 0.895 select/own 0.960 shifted/own 1.121 own/sn 1.043  (95s)
+jena_weather/H/medium                n=40  aux/own 0.921 select/own 0.977 shifted/own 1.070 own/sn 1.251  (104s)
+jena_weather/H/long                  n=40  aux/own 0.977 select/own 1.012 shifted/own 1.034 own/sn 1.145  (116s)
+jena_weather/D/short                 n=40  aux/own 0.902 select/own 0.996 shifted/own 0.847 own/sn 1.250  (117s)
+bitbrains_fast_storage/5T/short      n=32  aux/own 1.039 select/own 1.015 shifted/own 1.074 own/sn 1.526  (120s)
+bitbrains_fast_storage/5T/medium     n=33  aux/own 0.952 select/own 0.995 shifted/own 1.027 own/sn 1.697  (125s)
+bitbrains_fast_storage/5T/long       n=33  aux/own 0.986 select/own 0.970 shifted/own 1.084 own/sn 1.708  (132s)
+bitbrains_fast_storage/H/short       n=33  aux/own 0.892 select/own 0.939 shifted/own 1.008 own/sn 1.731  (133s)
+bitbrains_rnd/5T/short               n=37  aux/own 0.991 select/own 0.952 shifted/own 1.073 own/sn 1.100  (135s)
+bitbrains_rnd/5T/medium              n=39  aux/own 0.984 select/own 0.986 shifted/own 1.095 own/sn 1.040  (141s)
+bitbrains_rnd/5T/long                n=38  aux/own 1.034 select/own 1.007 shifted/own 1.111 own/sn 1.312  (149s)
+bitbrains_rnd/H/short                n=39  aux/own 1.037 select/own 0.969 shifted/own 1.177 own/sn 1.313  (149s)
+bizitobs_application/10S/short       n=10  aux/own 1.013 select/own 0.800 shifted/own 1.398 own/sn 3.903  (149s)
+bizitobs_application/10S/medium      n=4   aux/own 1.001 select/own 0.971 shifted/own 2.965 own/sn 2.816  (150s)
+bizitobs_application/10S/long        n=2   aux/own 1.535 select/own 1.034 shifted/own 4.753 own/sn 1.680  (151s)
+bizitobs_service/10S/short           n=36  aux/own 1.145 select/own 0.994 shifted/own 1.264 own/sn 1.898  (156s)
+bizitobs_service/10S/medium          n=36  aux/own 0.928 select/own 0.986 shifted/own 1.824 own/sn 1.712  (169s)
+bizitobs_service/10S/long            n=36  aux/own 1.249 select/own 1.023 shifted/own 2.433 own/sn 1.082  (182s)
+bizitobs_l2c/5T/short                n=35  aux/own 1.282 select/own 1.046 shifted/own 1.289 own/sn 0.111  (183s)
+bizitobs_l2c/5T/medium               n=35  aux/own 0.713 select/own 0.736 shifted/own 0.785 own/sn 0.667  (189s)
+bizitobs_l2c/5T/long                 n=28  aux/own 0.806 select/own 0.906 shifted/own 0.779 own/sn 0.587  (195s)
+bizitobs_l2c/H/short                 n=35  aux/own 0.912 select/own 0.877 shifted/own 0.803 own/sn 0.479  (196s)
+bizitobs_l2c/H/medium                n=7   aux/own 0.973 select/own 0.961 shifted/own 1.279 own/sn 0.363  (197s)
+bizitobs_l2c/H/long                  n=7   aux/own 0.999 select/own 1.000 shifted/own 1.826 own/sn 0.428  (197s)
+# Cycle 15 — predictive content of the auxiliary history (dev, model-free probe)
+
+Generated by `scripts/c15_probe.py`. In-context ridge per instance (last 4096 points), direct multi-step. Ratios are geometric means over instances of MAE on the dev window; < 1 = the first model is better. `aux / shifted` is the information effect net of the extra features (shifted = same channels, alignment broken). Not a model result and not a transfer estimate.
+
+- configs probed: 47; geometric mean over configs: aux / own 1.032, shifted / own 1.185, **aux / shifted 0.871**
+- configs whose aux / own 95 % interval is below 1: 8; above 1: 12; aux / shifted <= 0.90: 16
+- **select / own 0.988** (inner-holdout choice of at most one auxiliary channel); 95 % interval below 1 in 11 configs, above 1 in 5
+- by dataset (select / own): m_dense 0.992, ett1 0.988, ett2 1.083, jena_weather 0.980, bitbrains_fast_storage 0.980, bitbrains_rnd 0.978, bizitobs_application 0.930, bizitobs_service 1.001, bizitobs_l2c 0.916
+- by dataset (aux / shifted): m_dense 0.877, ett1 0.998, ett2 1.005, jena_weather 0.934, bitbrains_fast_storage 0.922, bitbrains_rnd 0.909, bizitobs_application 0.429, bizitobs_service 0.619, bizitobs_l2c 0.873
+
+| config | inst. | aux ch. | pl | own / snaive | aux / own [95 %] | shifted / own | aux / shifted | share better | select / own [95 %] | select used aux |

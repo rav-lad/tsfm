@@ -190,9 +190,12 @@ class Forecaster(SeriesForecaster):
             x, observed, real = (F.pad(t, (pad, 0)) for t in (x, observed, real))
         return patch_tokens(x, observed, real, self.cfg.patch_size)
 
-    def forecast_series(self, x: Tensor, observed: Tensor, real: Tensor, horizon: int | None = None) -> Tensor:
+    def forecast_series(self, x: Tensor, observed: Tensor, real: Tensor, horizon: int | None = None,
+                        hook=None) -> Tensor:
         """One pass: [N, T] history -> [N, K * patch_size, Q], K = ceil(horizon / patch_size)
-        (at most max_horizon / patch_size)."""
+        (at most max_horizon / patch_size). ``hook(h, positions, key_mask) -> h``, if given, edits the
+        encoder output before the predictor (cycle 15 auxiliary fusion, ``tsfm.models.aux_fusion``); with
+        ``hook=None`` the computation is unchanged."""
         p = self.cfg.patch_size
         loc = scale = None
         if self.renormalizes:
@@ -204,6 +207,8 @@ class Forecaster(SeriesForecaster):
         # positions counted from the origin: history -(P-1)..0, future patches 1..K
         positions = torch.arange(P + K, device=x.device) - (P - 1)
         h = self.encoder(tokens, positions[:P], key_mask)
+        if hook is not None:
+            h = hook(h, positions[:P], key_mask)
         if self.training and self.dense_head is not None and self._dense is None:  # first pass only
             self._dense = (h, tokens, key_mask)
 

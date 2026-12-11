@@ -51,7 +51,7 @@ def groups(s: int) -> tuple[dict, list[str]]:
         r, logs = G.paired(m[2], b[2], keep)
         lo, hi = G.boot(logs)
         out[name] = (r, logs)
-        lines.append(f"{name} ({len(logs)} configs) M{s}/B{s} {r:.4f} [{lo:.4f}, {hi:.4f}]")
+        lines.append(f"{name} ({len(logs)} configs) {ARM}{s}/B{s} {r:.4f} [{lo:.4f}, {hi:.4f}]")
     return out, lines
 
 

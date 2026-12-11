@@ -54,3 +54,10 @@ M diagnostic (2026-12-11): CPU only, no VM. 0 L40S-h; cumulative unchanged at **
 Authorized by the user (2026-12-11): full campaign, each step conditional on the previous one, at most
 40 VM minutes, cumulative ceiling **4.979 L40S-h** (4.312 + 0.667 h). Every attempt, creation, preemption,
 evaluation and recovery counts. VM power-off at 38 min, watcher cut at 36 min (PLAN_V.md).
+
+| VM | running interval (UTC, 2026-12-11) | minutes |
+|---|---|---:|
+| tsfm-c13v-a (arm V) | 12:08:47 (create request) – 12:24:48 (delete finished); no preemption | 16.0 |
+
+Arm V: 0.267 L40S-h (upper bound). Pilot failed, nothing else ran. **Cumulative 4.579 L40S-h** (ceiling 4.979;
+24 of the 40 VM min unused). Synthetic V0 diagnostic: CPU only.

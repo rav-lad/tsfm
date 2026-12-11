@@ -93,8 +93,18 @@ def main() -> None:
                 L += ["", f"B-regression configs ({split}): " + ", ".join(
                     f"{k} (M/B {m[k] / b[k]:.3f}, T/B {t[k] / b[k]:.3f})" for k in breg[split] if k in m and k in t)]
             L.append("")
-    (D / f"results_{A}.md").write_text("\n".join(L) + "\n", encoding="utf-8")
-    (D / f"results_{A}.json").write_text(json.dumps(res, indent=1, default=float), encoding="utf-8")
+    txt, js = "\n".join(L) + "\n", json.dumps(res, indent=1, default=float)
+    if A != "M":  # the tables are built with M labels; relabel for the arm (V: PLAN_V.md)
+        txt = txt.replace("Arm M = B + slow drift of the primary-cycle shape in the calendar generator (PLAN_M.md).",
+                          f"Arm {A} = arm M with the drift kept only where the history holds >= 2 anchors (PLAN_V.md). "
+                          f"The raw gate log of the first {A} run labels its group ratios M0/B0; they are {A}0/B0.")
+        for a, b in (("arm M — results", f"arm {A} — results"), ("Ratios < 1 = M better", f"Ratios < 1 = {A} better"),
+                     ("M/B", f"{A}/B"), ("M − B", f"{A} − B"), ("M0 / B0", f"{A}0 / B0"), ("M1 / B1", f"{A}1 / B1"),
+                     ("| M |", f"| {A} |")):
+            txt = txt.replace(a, b)
+        js = js.replace("M_over_B", f"{A}_over_B")
+    (D / f"results_{A}.md").write_text(txt, encoding="utf-8")
+    (D / f"results_{A}.json").write_text(js, encoding="utf-8")
     print("\n".join(L[:40]))
 
 

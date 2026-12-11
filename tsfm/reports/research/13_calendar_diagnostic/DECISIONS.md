@@ -93,3 +93,17 @@
     - M's drift kept only where the history holds ≥ 2 anchors: a bit-identical subset of M's drifting episodes, 55 % of them. B and M streams verified unchanged.
     - Same decisive rules as M; a secondary synthetic readout is fixed in advance to separate "identifiability" from "dose".
     - Cost: pilot 0.267 h nominal (fits the 0.348 h left), full 0.597 h. Needs a new authorization.
+18. **Arm V authorized (2026-12-11): full campaign, conditional on each step, ≤ 40 VM min, ceiling 4.979 L40S-h.**
+    - Before launch, PLAN_V.md §1 recorded the exact condition (`tau > C / (2 P)` → no drift; it reads only
+      tau, P and the episode context L) and the effective drift share (M 8.4 % / V 4.6 % of training
+      episodes; V's share grows with context: 11 % → 47 % of eligible episodes).
+    - It also states that V changes both the dose and the relation of drift to the history; a gain would
+      not be attributed to detection.
+    - Criteria unchanged (exact B values). Queue guards raised by 2 min to fit the watcher cut. Commit 5ee9e77.
+19. **Arm V pilot (12:23 UTC): V0 dev 0.757523 / 0.601844 vs thresholds 0.753375 / 0.601883 → MASE fails, stop, B kept.**
+    - V1, the confirmation and the test were not run.
+    - DRIFT group V0/B0 1.0026; 10S 1.0041.
+    - Synthetic diagnostic (SUMMARY_V.md), V0/B0 pinball: no drift 1.013 (M0 1.025), visible drift 0.983,
+      invisible 0.994, controls 0.999. Pre-set reading "mixed": V reduces M's stationary cost but keeps
+      part of it, and its synthetic gain does not reach GIFT dev.
+    - Cost 0.267 L40S-h; cumulative 4.579 of 4.979.

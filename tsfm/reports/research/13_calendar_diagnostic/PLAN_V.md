@@ -1,5 +1,7 @@
 # Cycle 13 — arm V: keep only the motif drift that the history can show
 
+**Outcome (2026-12-11): pilot V0 failed the MASE threshold (0.757523 > 0.753375); campaign stopped, B kept (SUMMARY_V.md).**
+
 Follows DIAG_M.md. **Authorized by the user on 2026-12-11: the full campaign, each step conditional on the
 previous one passing, at most 40 VM minutes and a cumulative ceiling of 4.979 L40S-h** (section "Authorization
 and budget"). Sections 1 to 5 below were added before launch, at the user's request; they change no criterion.

@@ -2,7 +2,7 @@
 # usage: CAP_MIN=<minutes> CUT_MIN=<minutes> watch.sh <tag> <runs subdir> <report dir>
 # Restarts the VM after a preemption, pulls when the queue is done (READY_TO_PULL) or at CUT_MIN after
 # creation (budget guard: stops the queue and pulls whatever exists), verifies sha256 of the
-# checkpoints, then deletes the VM and checks that no instance / disk is left.
+# checkpoints (or of the files named HASH_NAME, e.g. "*.csv"), then deletes the VM and checks that no instance / disk is left.
 : "${CAP_MIN:?}" "${CUT_MIN:?}"
 t=$1; RS=$2; R=$3
 NEB=~/.nebius/bin/nebius
@@ -17,7 +17,7 @@ for n in d["status"].get("network_interfaces",[]):
   if a: print(a.split("/")[0])'; }
 state() { $NEB compute instance get --id $ID --format json | python3 -c 'import json,sys;print(json.load(sys.stdin)["status"]["state"])'; }
 pull() {
-  $SSH arnov@$IP "cd tsfm; find $RS -name last.pt -print0 | sort -z | xargs -0 -r sha256sum > $RS/sha256_vm.txt"
+  $SSH arnov@$IP "cd tsfm; find $RS -name '${HASH_NAME:-last.pt}' -print0 | sort -z | xargs -0 -r sha256sum > $RS/sha256_vm.txt"
   mkdir -p "$LOCAL/$RS" "$LOCAL/$R/gift" "$LOCAL/$R/vm_logs"
   rsync -a -e "$SSH" arnov@$IP:tsfm/$RS/ "$LOCAL/$RS/" 2>>"$LOG"
   rsync -a -e "$SSH" arnov@$IP:tsfm/$R/gift/ "$LOCAL/$R/gift/" 2>>"$LOG"

@@ -107,3 +107,6 @@
       invisible 0.994, controls 0.999. Pre-set reading "mixed": V reduces M's stationary cost but keeps
       part of it, and its synthetic gain does not reach GIFT dev.
     - Cost 0.267 L40S-h; cumulative 4.579 of 4.979.
+20. **2026-12-11 — calendar-drift track closed for this cycle (user).** B stays the reference. No further M / V
+    variant. The next lever is the use of context at inference with the existing B checkpoints
+    (reports/research/14_inference_context/PLAN.md); the remaining 0.400 L40S-h is reassigned to it.

@@ -2,7 +2,8 @@
 coverage of the 10-90 % interval of B0 / M0 / init0 on the calendar groups of the fixed episode set
 (m_eval/episodes.npz), same inference path as diag_c13M_synth_eval.py. Descriptive only.
 
-    python scripts/diag_c13M_width.py   -> m_eval/width.json / width.md
+    python scripts/diag_c13M_width.py [MODEL ...]  -> m_eval/width.json / width.md (all MODELS by default;
+                                                      named models are recomputed, the others kept)
 """
 import json, sys
 from pathlib import Path
@@ -18,8 +19,9 @@ def main():
     torch.set_num_threads(8)
     rows = [r for r in json.loads((OUT / "manifest.json").read_text()) if r["group"] in ("CAL_B", "CAL_DRIFT")]
     ep = np.load(OUT / "episodes.npz")
-    res = {}
-    for name in MODELS:
+    names = sys.argv[1:] or list(MODELS)
+    res = json.loads((OUT / "width.json").read_text()) if sys.argv[1:] and (OUT / "width.json").exists() else {}
+    for name in names:
         pred = model_predictor(load_model(ROOT / MODELS[name], "cpu"), "cpu", 32, 4096, symmetric=True, full_horizon=True)
         chunks = {}
         for r in rows:

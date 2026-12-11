@@ -48,3 +48,9 @@ Every attempt, creation, preemption, install, evaluation and recovery operation 
 Arm M: 0.319 L40S-h (upper bound). **Cumulative 4.312 L40S-h** (ceiling 4.660; 20.8 of the 40 VM min unused).
 
 M diagnostic (2026-12-11): CPU only, no VM. 0 L40S-h; cumulative unchanged at **4.312**.
+
+## Cycle 13, arm V
+
+Authorized by the user (2026-12-11): full campaign, each step conditional on the previous one, at most
+40 VM minutes, cumulative ceiling **4.979 L40S-h** (4.312 + 0.667 h). Every attempt, creation, preemption,
+evaluation and recovery counts. VM power-off at 38 min, watcher cut at 36 min (PLAN_V.md).

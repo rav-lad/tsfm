@@ -24,7 +24,7 @@ $SSH arnov@$IP 'cd tsfm && sha256sum runs/c11/*/last.pt reports/research/16_diag
 (cd $L && sha256sum runs/c11/c11_B_s*/last.pt reports/research/16_diagnostic/gift/c16_B[01]_devclean.csv ../probe_tsfm_b.py)
 $SSH arnov@$IP 'set -e
 curl -LsSf https://astral.sh/uv/install.sh | sh >/dev/null 2>&1; export PATH=$HOME/.local/bin:$PATH; cd tsfm
-uv venv -q --python 3.13 .venv && uv pip install -q -e . pytest
+{ [ -d .venv ] || uv venv -q --python 3.13 .venv; } && uv pip install -q -e . pytest
 .venv/bin/python scripts/eval_gift.py --download > runs/download.log 2>&1 || { tail -20 runs/download.log; exit 1; }
 .venv/bin/python -m pytest tests/benchmarks -q -p no:cacheprovider > runs/pytest.log 2>&1 || { tail -40 runs/pytest.log; exit 1; }
 tail -1 runs/pytest.log; nvidia-smi --query-gpu=name --format=csv,noheader'

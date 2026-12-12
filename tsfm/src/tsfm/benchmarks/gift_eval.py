@@ -154,15 +154,125 @@ class GiftTask:
 
 
 DEV_MAX_WINDOW, DEV_MIN_CONTEXT = 5, 32
+SPLITS = ("test", "dev", "dev_clean")
+
+
+def config_family(cfg: GiftConfig) -> str:
+    """Configs of one family hold the same series at other terms or frequencies
+    (ett1/15T, ett1/H, ... share item ids; verified in cycle 16)."""
+    return cfg.name.split("/")[0]
+
+
+def _period_freq(freq: str) -> str:
+    head, _, anchor = freq.partition("-")
+    head = {"A": "Y", "AS": "Y", "YE": "Y", "ME": "M", "MS": "M", "QE": "Q", "QS": "Q"}.get(head, head)
+    return f"{head}-{anchor}" if anchor else head
+
+
+def _stamp(start, freq: str, idx: int):
+    """Start of the period at position ``idx`` (fixed steps exactly, calendar steps with pandas)."""
+    import pandas as pd
+
+    n, base = parse_freq(freq)
+    step = {"S": pd.Timedelta(seconds=n), "T": pd.Timedelta(minutes=n), "H": pd.Timedelta(hours=n),
+            "D": pd.Timedelta(days=n)}.get(base)
+    if step is not None:
+        return pd.Timestamp(start) + step * idx
+    return (pd.Period(pd.Timestamp(start), freq=_period_freq(freq)) + idx).to_timestamp(how="start")
+
+
+def _raw_series(root: Path, cfg: GiftConfig) -> tuple[str, list[str], list, list[np.ndarray]]:
+    """(freq, series ids, starts, series) in load_task's order and naming (one row per variate)."""
+    files = sorted((Path(root) / cfg.name).glob("data-*.arrow"))
+    if not files:
+        raise FileNotFoundError(f"{Path(root) / cfg.name}: no arrow file (download Salesforce/GiftEval first)")
+    table = pa.concat_tables(pa.ipc.open_stream(f).read_all() for f in files)
+    freq = table.column("freq")[0].as_py()
+    targets = _rows(table.column("target").combine_chunks())
+    ids, starts = table.column("item_id").to_pylist(), table.column("start").to_pylist()
+    series, sids, sts = [], [], []
+    for item, st, t in zip(ids, starts, targets):
+        rows = [(item, t)] if t.ndim == 1 else [(f"{item}_dim{d}", row) for d, row in enumerate(t)]
+        for sid, row in rows:
+            series.append(row)
+            sids.append(sid)
+            sts.append(st)
+    return freq, sids, sts, series
+
+
+def _test_geometry(cfg: GiftConfig, freq: str, series: list[np.ndarray]) -> tuple[int, int]:
+    """(prediction_length, windows) of the official test split, as load_task computes them."""
+    _, base = parse_freq(freq)
+    base_len = M4_PRED_LENGTH_MAP[base] if "m4" in cfg.name else PRED_LENGTH_MAP[base]
+    pl = TERMS[cfg.term] * base_len
+    min_len = min(len(y) for y in series)
+    windows = 1 if "m4" in cfg.name else min(max(1, math.ceil(TEST_SPLIT * min_len / pl)), MAX_WINDOW)
+    return pl, windows
+
+
+_CLEAN_LIMITS: dict[tuple[str, str], dict[str, dict[str, dict]]] = {}
+
+
+def clean_limits(root: str | Path, family: str) -> dict[str, dict[str, dict]]:
+    """Per series id of a family, per directory (one frequency; its terms share the series):
+    ``index[dir]`` = the earliest test-region start over that directory's terms, as a position (exact
+    within one frequency), and ``stamp[dir]`` = the start of the period just before it, as a time (one
+    period of margin for comparisons across frequencies, whose timestamp convention, start or end of
+    interval, is not documented). Cached per (root, family)."""
+    key = (str(Path(root).resolve()), family)
+    if key not in _CLEAN_LIMITS:
+        limits: dict[str, dict[str, dict]] = {}
+        for other in all_configs():
+            if config_family(other) != family:
+                continue
+            freq, sids, sts, series = _raw_series(Path(root), other)
+            pl, w = _test_geometry(other, freq, series)
+            for sid, st, y in zip(sids, sts, series):
+                d = limits.setdefault(sid, {"index": {}, "stamp": {}})
+                idx = len(y) - pl * w
+                if other.name not in d["index"] or idx < d["index"][other.name]:
+                    d["index"][other.name] = idx
+                    d["stamp"][other.name] = _stamp(st, freq, idx - 1)
+        _CLEAN_LIMITS[key] = limits
+    return _CLEAN_LIMITS[key]
+
+
+def clean_cut(limits: dict[str, dict], own_dir: str, start, freq: str, n: int) -> int:
+    """Kept length of one series: before its own directory's earliest test region (exact positions),
+    and, with one period of margin, before the test regions of the family's other frequencies."""
+    keep = min(n, limits["index"][own_dir])
+    others = [ts for d, ts in limits["stamp"].items() if d != own_dir]
+    if others:
+        keep = min(keep, clean_length(start, freq, n, min(others)))
+    return keep
+
+
+def clean_length(start, freq: str, n: int, limit) -> int:
+    """Number of leading positions idx < n whose next period still ends before ``limit``:
+    period_end(idx + 1) = start of idx + 2 <= limit (one period of margin on our side too)."""
+    lo, hi = 0, n  # largest k with _stamp(start, freq, k + 1) <= limit, i.e. positions 0..k-1 allowed
+    while lo < hi:
+        mid = (lo + hi + 1) // 2
+        if _stamp(start, freq, mid + 1) <= limit:
+            lo = mid
+        else:
+            hi = mid - 1
+    return lo
 
 
 def load_task(root: str | Path, cfg: GiftConfig, split: str = "test") -> GiftTask:
     """``split="test"``: the official windows. ``split="dev"``: a development split for model /
-    data decisions that never touches test labels: each series is first cut before its test
-    region (``windows * pl`` last points), then up to ``DEV_MAX_WINDOW`` windows are taken at the
-    end of what remains, with the same rule (M4: one window). Series left with fewer than
-    ``DEV_MIN_CONTEXT`` context points are dropped; a config may end up empty (caller skips it)."""
-    if split not in ("test", "dev"):
+    data decisions: each series is first cut before its test region (``windows * pl`` last
+    points), then up to ``DEV_MAX_WINDOW`` windows are taken at the end of what remains, with the
+    same rule (M4: one window). Series left with fewer than ``DEV_MIN_CONTEXT`` context points are
+    dropped; a config may end up empty (caller skips it).
+
+    ``dev`` only avoids the config's OWN test region: on 65 of 96 configs its labels fall in the
+    test region of another term or frequency of the same series (cycle 16 audit). Kept unchanged
+    to reproduce earlier results. ``split="dev_clean"`` cuts each series before the earliest test
+    region of its whole family (every term and frequency, matched by series id; ``clean_limits``),
+    then applies the same window rule."""
+    if split not in SPLITS:
         raise ValueError(split)
     path = Path(root) / cfg.name
     files = sorted(path.glob("data-*.arrow"))
@@ -189,8 +299,19 @@ def load_task(root: str | Path, cfg: GiftConfig, split: str = "test") -> GiftTas
                 series.append(row)
                 series_ids.append(f"{item}_dim{d}")
 
-    if split == "dev":
-        series = [y[: len(y) - pl * windows] for y in series]
+    if split == "dev_clean":
+        test_cut = [len(y) - pl * windows for y in series]
+        limits = clean_limits(root, config_family(cfg))
+        starts = []
+        for st, t in zip(table.column("start").to_pylist(), targets):
+            starts += [st] * (1 if t.ndim == 1 else len(t))
+        series = [y[: clean_cut(limits[sid], cfg.name, st, freq, len(y))]
+                  for y, sid, st in zip(series, series_ids, starts)]
+        if any(len(y) > n_test for y, n_test in zip(series, test_cut)):
+            raise AssertionError(f"{cfg.config_name}: clean cut past the own test region")
+    if split in ("dev", "dev_clean"):
+        if split == "dev":
+            series = [y[: len(y) - pl * windows] for y in series]
         dev_min = min(len(y) for y in series)
         windows = 1 if "m4" in cfg.name else min(max(1, math.ceil(TEST_SPLIT * dev_min / pl)), DEV_MAX_WINDOW)
         keep = [i for i, y in enumerate(series) if len(y) - pl * windows >= DEV_MIN_CONTEXT]
@@ -310,7 +431,7 @@ def run(root: str | Path, predictor: Predictor, configs: list[GiftConfig] | None
         res = {"dataset": cfg.config_name, **score(task, fc, fq), "n_instances": len(task.contexts),
                "prediction_length": task.prediction_length, "domain": cfg.domain,
                "num_variates": cfg.num_variates, "infer_s": round(infer_s, 3)}
-        if split == "dev":
+        if split != "test":
             sn = score(task, seasonal_naive(task.contexts, task.prediction_length, task.seasonality))
             res.update(snaive_MASE=sn["MASE"], snaive_WQL=sn["WQL"])
         log(f"{cfg.config_name:<40} n={len(task.contexts):<7} pl={task.prediction_length:<5} "

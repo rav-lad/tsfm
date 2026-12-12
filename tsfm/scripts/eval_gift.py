@@ -106,8 +106,10 @@ def main() -> None:
     ap.add_argument("--download", action="store_true", help="download Salesforce/GiftEval to --root and exit")
     ap.add_argument("--datasets", nargs="*", help="keep configs whose name contains one of these strings")
     ap.add_argument("--terms", nargs="*", choices=["short", "medium", "long"])
-    ap.add_argument("--split", choices=["test", "dev"], default="test",
-                    help="dev: windows just before the test region (development decisions; report suffixed _dev)")
+    ap.add_argument("--split", choices=["test", "dev", "dev_clean"], default="test",
+                    help="dev: windows just before the config's own test region (report suffixed _dev); "
+                         "dev_clean: before the earliest test region of every term and frequency of the "
+                         "same series (report suffixed _devclean)")
     ap.add_argument("--name")
     ap.add_argument("--out-dir", default="reports/gift_eval")
     ap.add_argument("--device", default="auto")
@@ -134,8 +136,7 @@ def main() -> None:
                and (not args.terms or c.term in args.terms)]
     predictor, name = _predictor(args)
     t0 = time.perf_counter()
-    if args.split == "dev":
-        name += "_dev"
+    name += {"dev": "_dev", "dev_clean": "_devclean"}.get(args.split, "")
     try:
         import torch
         if torch.cuda.is_available():
@@ -154,7 +155,7 @@ def main() -> None:
         w = csv.DictWriter(f, fieldnames=FIELDS, extrasaction="ignore")
         w.writeheader()
         w.writerows(rows)
-    report = _dev_report(name, rows) if args.split == "dev" else _report(name, rows, partial=len(rows) < 97)
+    report = _dev_report(name, rows) if args.split != "test" else _report(name, rows, partial=len(rows) < 97)
     (out / f"{name}.md").write_text(report, encoding="utf-8")
     print("\n".join(report.splitlines()[:12]))
     print(f"-> {out / (name + '.csv')}, {out / (name + '.md')}")

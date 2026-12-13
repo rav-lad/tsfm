@@ -1,0 +1,112 @@
+runs/c11/c11_B_s1/last.pt: 4,247,904 params on cuda | symmetric averaging True | context ensemble - | full horizon True
+m4_yearly/A/short                        n=7285    pl=6     MASE 3.725  ND 0.130
+m4_quarterly/Q/short                     n=20851   pl=8     MASE 1.293  ND 0.103
+m4_monthly/M/short                       n=47987   pl=18    MASE 0.957  ND 0.111
+m4_weekly/W/short                        n=359     pl=13    MASE 2.480  ND 0.055
+m4_daily/D/short                         n=4227    pl=14    MASE 3.308  ND 0.027
+m4_hourly/H/short                        n=414     pl=48    MASE 1.003  ND 0.050
+electricity/15T/short                    n=1850    pl=48    MASE 0.706  ND 0.071
+electricity/15T/medium                   n=1850    pl=480   MASE 0.997  ND 0.120
+electricity/15T/long                     n=1850    pl=720   MASE 0.909  ND 0.099
+electricity/H/short                      n=1850    pl=48    MASE 0.761  ND 0.070
+electricity/H/medium                     n=1850    pl=480   MASE 1.026  ND 0.109
+electricity/H/long                       n=1850    pl=720   MASE 1.087  ND 0.102
+electricity/D/short                      n=1850    pl=30    MASE 1.244  ND 0.071
+electricity/W/short                      n=1110    pl=8     MASE 1.308  ND 0.076
+solar/10T/short                          n=685     pl=48    MASE 1.478  ND 1.992
+solar/10T/medium                         n=685     pl=480   MASE 1.499  ND 0.701
+solar/10T/long                           n=685     pl=720   MASE 1.124  ND 0.469
+solar/H/short                            n=685     pl=48    MASE 1.290  ND 0.622
+solar/H/medium                           n=274     pl=480   MASE 1.109  ND 0.404
+solar/H/long                             n=137     pl=720   MASE 1.082  ND 0.408
+solar/D/short                            n=137     pl=30    MASE 0.982  ND 0.287
+solar/W/short                            n=137     pl=8     MASE 0.825  ND 0.119
+hospital/M/short                         n=767     pl=12    MASE 0.818  ND 0.075
+covid_deaths/D/short                     n=266     pl=30    MASE 38.725  ND 0.064
+us_births/D/short                        n=5       pl=30    MASE 0.383  ND 0.024
+us_births/M/short                        n=2       pl=12    MASE 0.965  ND 0.029
+us_births/W/short                        n=5       pl=8     MASE 0.908  ND 0.014
+saugeen/D/short                          n=5       pl=30    MASE 0.985  ND 0.295
+saugeen/M/short                          n=5       pl=12    MASE 0.564  ND 0.327
+saugeen/W/short                          n=5       pl=8     MASE 1.430  ND 0.557
+temperature_rain/D/short                 n=96216   pl=30    MASE 1.541  ND 0.691
+kdd_cup_2018/H/short                     n=1350    pl=48    MASE 0.728  ND 0.555
+kdd_cup_2018/H/medium                    n=540     pl=480   MASE 0.866  ND 0.576
+kdd_cup_2018/H/long                      n=540     pl=720   MASE 0.858  ND 0.592
+kdd_cup_2018/D/short                     n=540     pl=30    MASE 1.022  ND 0.509
+car_parts/M/short                        skipped: no dev_clean window
+restaurant/D/short                       n=800     pl=30    MASE 0.733  ND 0.353
+hierarchical_sales/D/short               n=590     pl=30    MASE 0.810  ND 0.675
+hierarchical_sales/W/short               n=354     pl=8     MASE 0.785  ND 0.461
+loop_seattle/5T/short                    n=1615    pl=48    MASE 0.764  ND 0.083
+loop_seattle/5T/medium                   n=1615    pl=480   MASE 1.010  ND 0.114
+loop_seattle/5T/long                     n=1615    pl=720   MASE 0.932  ND 0.106
+loop_seattle/H/short                     n=1615    pl=48    MASE 0.781  ND 0.066
+loop_seattle/H/medium                    n=646     pl=480   MASE 0.781  ND 0.067
+loop_seattle/H/long                      n=646     pl=720   MASE 0.757  ND 0.064
+loop_seattle/D/short                     n=646     pl=30    MASE 0.624  ND 0.037
+sz_taxi/15T/short                        n=780     pl=48    MASE 0.485  ND 0.239
+sz_taxi/15T/medium                       n=156     pl=480   MASE 0.481  ND 0.248
+sz_taxi/15T/long                         n=156     pl=720   MASE 0.486  ND 0.259
+sz_taxi/H/short                          n=312     pl=48    MASE 0.472  ND 0.158
+m_dense/H/short                          n=150     pl=48    MASE 0.712  ND 0.151
+m_dense/H/medium                         n=120     pl=480   MASE 0.866  ND 0.241
+m_dense/H/long                           n=90      pl=720   MASE 0.937  ND 0.252
+m_dense/D/short                          n=90      pl=30    MASE 0.961  ND 0.150
+ett1/15T/short                           n=35      pl=48    MASE 0.502  ND 0.232
+ett1/15T/medium                          n=35      pl=480   MASE 0.951  ND 0.367
+ett1/15T/long                            n=35      pl=720   MASE 1.008  ND 0.363
+ett1/H/short                             n=35      pl=48    MASE 1.025  ND 0.461
+ett1/H/medium                            n=28      pl=480   MASE 1.135  ND 0.362
+ett1/H/long                              n=21      pl=720   MASE 1.116  ND 0.357
+ett1/D/short                             n=21      pl=30    MASE 1.207  ND 0.293
+ett1/W/short                             n=14      pl=8     MASE 1.348  ND 0.371
+ett2/15T/short                           n=35      pl=48    MASE 0.629  ND 0.113
+ett2/15T/medium                          n=35      pl=480   MASE 1.374  ND 0.227
+ett2/15T/long                            n=35      pl=720   MASE 1.624  ND 0.256
+ett2/H/short                             n=35      pl=48    MASE 1.026  ND 0.165
+ett2/H/medium                            n=28      pl=480   MASE 2.012  ND 0.270
+ett2/H/long                              n=21      pl=720   MASE 1.866  ND 0.250
+ett2/D/short                             n=21      pl=30    MASE 2.651  ND 0.232
+ett2/W/short                             n=14      pl=8     MASE 1.455  ND 0.219
+jena_weather/10T/short                   n=105     pl=48    MASE 0.354  ND 0.072
+jena_weather/10T/medium                  n=105     pl=480   MASE 0.691  ND 0.096
+jena_weather/10T/long                    n=105     pl=720   MASE 0.798  ND 0.110
+jena_weather/H/short                     n=105     pl=48    MASE 0.723  ND 0.084
+jena_weather/H/medium                    n=42      pl=480   MASE 1.106  ND 0.145
+jena_weather/H/long                      n=42      pl=720   MASE 1.190  ND 0.144
+jena_weather/D/short                     n=42      pl=30    MASE 1.299  ND 0.098
+bitbrains_fast_storage/5T/short          n=12500   pl=48    MASE 0.767  ND 0.318
+bitbrains_fast_storage/5T/medium         n=5000    pl=480   MASE 1.045  ND 0.637
+bitbrains_fast_storage/5T/long           n=2500    pl=720   MASE 1.288  ND 0.637
+bitbrains_fast_storage/H/short           n=5000    pl=48    MASE 1.181  ND 0.682
+bitbrains_rnd/5T/short                   n=5000    pl=48    MASE 0.694  ND 0.466
+bitbrains_rnd/5T/medium                  n=2000    pl=480   MASE 0.927  ND 0.799
+bitbrains_rnd/5T/long                    n=1000    pl=720   MASE 1.011  ND 0.845
+bitbrains_rnd/H/short                    n=2000    pl=48    MASE 1.528  ND 0.654
+bizitobs_application/10S/short           n=10      pl=60    MASE 0.681  ND 0.012
+bizitobs_application/10S/medium          n=4       pl=600   MASE 0.880  ND 0.014
+bizitobs_application/10S/long            n=2       pl=900   MASE 0.865  ND 0.014
+bizitobs_service/10S/short               n=210     pl=60    MASE 0.636  ND 0.013
+bizitobs_service/10S/medium              n=84      pl=600   MASE 0.809  ND 0.016
+bizitobs_service/10S/long                n=42      pl=900   MASE 0.835  ND 0.016
+bizitobs_l2c/5T/short                    n=35      pl=48    MASE 0.253  ND 0.097
+bizitobs_l2c/5T/medium                   n=35      pl=480   MASE 0.641  ND 0.401
+bizitobs_l2c/5T/long                     n=28      pl=720   MASE 0.932  ND 0.633
+bizitobs_l2c/H/short                     n=35      pl=48    MASE 0.485  ND 0.315
+bizitobs_l2c/H/medium                    n=7       pl=480   MASE 0.444  ND 0.319
+bizitobs_l2c/H/long                      n=7       pl=720   MASE 0.460  ND 0.284
+96 configs in 142s | predictor time 87s | peak GPU memory 1504 MiB
+# GIFT-Eval dev split — c16_B1_devclean
+
+Windows just before each config's test region (no test label is used). Geometric mean of
+metric / Seasonal-Naive metric on the same windows (number of configs in brackets).
+
+| metric | all | short | medium | long |
+|---|---:|---:|---:|---:|
+| rel. MASE | 0.773 (96) | 0.756 (54) | 0.778 (21) | 0.813 (21) |
+| rel. WQL | 0.616 (96) | 0.594 (54) | 0.637 (21) | 0.656 (21) |
+
+| config | pl | n | MASE | snaive MASE | WQL | snaive WQL |
+|---|---:|---:|---:|---:|---:|---:|
+-> reports/research/16_diagnostic/gift_gpu/c16_B1_devclean.csv, reports/research/16_diagnostic/gift_gpu/c16_B1_devclean.md

@@ -1,0 +1,42 @@
+{
+  "experiment": "07_distillation",
+  "status": "07a thresholds fixed 2026-12-01, before any computation",
+  "date_fixed": "2026-12-01",
+  "protocol": "docs/experience-07.md (commit a92d7b0). 07a measures the practical ceiling of a two-teacher forecast ensemble, without training. 07b (distillation into one N3) only runs after the numeric 07a verdict, and only if gate 07a passes. Synthetic only.",
+  "hypothesis": "Two independently trained N3-long networks make partly different errors on the same series; the arithmetic mean of their quantile forecasts carries a continuous level and shape signal usable across families. Neither its presence nor its size is assumed.",
+  "teachers": [
+    {"arm": "teacher", "seed": 0, "checkpoint": "runs/approach1/jepa_e0_n3_ctrl_long/best.pt",
+     "sha256": "d02d4b323667b9f753763c71789fdba8ad98012c1c5cda6e04d7101060715c3b",
+     "origin": "n3ctrl_long s0 of experiment 06b (train_v6 4M episodes, then N3-long post-training)"},
+    {"arm": "teacher", "seed": 1, "checkpoint": "runs/approach1/jepa_e0_n3_ctrl_long_s1/best.pt",
+     "sha256": "0d3b128195a2291041905f0630f6e84f95e1f7a4751fe4235b055bd283256524",
+     "origin": "n3ctrl_long s1 of experiment 06b"}
+  ],
+  "n_parameters": {"teacher": 4247904},
+  "datasets": {
+    "holdout_v2": "configs/holdout_v2.yaml, 12 suites, 11,000 series, frozen (same files as 06b; checked by reproducing the 06b per-series single-pass scores)",
+    "holdout_v2b": "configs/holdout_v2b.yaml, new independent draw of the same 12 suites (same configs and sizes), seeds in the val_ood/v2b_* namespace, built on the VM"
+  },
+  "inference": "both teachers identical: best.pt, history <= 2048, full-horizon queries, symmetric averaging (x and -x, q_tau = (q_tau(x) - q_{1-tau}(-x)) / 2), normalized scale of the frozen batches; 9 quantiles saved per window, series and seed (scripts/dump_quantiles.py)",
+  "ensemble": "arithmetic mean of the two teachers' quantiles, level by level and point by point, before scoring; its median (q0.5) is the point forecast; no teacher selection using the future",
+  "statistics": {
+    "per_suite": "median and mean MASE, median and mean SQL, [q0.1, q0.9] coverage, per arm (teacher s0, teacher s1, ensemble) and draw",
+    "aggregate": "geometric mean over the 12 suites of median MASE ratios; 'teacher mean' = per suite the mean of the two teachers' median MASE",
+    "intervals": "95 % bootstrap, 2000 resamples of whole episodes within each suite, the same resample for every comparison",
+    "horizon": "MASE per horizon bucket (steps 1-16, 17-64, 65-192, 193-720, 721-1024), per suite and geometric mean over suites with >= 30 series in the bucket",
+    "analysis": "scripts/analyze_ensemble.py, computed from the saved predictions only"
+  },
+  "thresholds_07a": {
+    "max_ratio_vs_teacher_mean": 0.98,
+    "max_ratio_vs_each_teacher": 1.0,
+    "guard_suites": ["val2_random_walk", "val2_short_context"],
+    "guard_max_ratio": 1.02,
+    "rule": "07b runs if, on EACH of the two draws (holdout_v2 and holdout_v2b): ensemble / teacher mean aggregate median MASE <= 0.98 (gain >= 2 %), ensemble / teacher s0 < 1 and ensemble / teacher s1 < 1 on the same aggregate, and the random_walk and short_context ratios vs the teacher mean <= 1.02. Otherwise distillation stops and the common-error diagnostic is delivered.",
+    "scope": "These thresholds only decide whether to spend compute on 07b. The ensemble exceeds the deployment budget: no ensemble result counts as a win of the shipped model."
+  },
+  "diagnostic_if_07a_fails": "From the saved predictions: per suite and horizon, teachers' disagreement D = mean |m0 - m1| / 2 / scale vs their common error (ensemble MASE); common error vs the seasonal-naive and naive baselines on both draws; the two capabilities with the highest common error vs seasonal naive on both draws (min over draws of the ratio). No new sweep of the weekly mix.",
+  "plan_07b_if_07a_passes": "see docs/experience-07.md: student N3 4.25M initialized from teacher s0, arm A supervised quantile loss, arm B 0.75 supervised + 0.25 normalized-space MAE imitation of the frozen teachers' mean quantiles, 100,000 episodes per arm, batch 64, peak LR 1e-4, warmup 100; thresholds to be fixed in this manifest before the 07b run",
+  "pipeline": "reports/research/07_distillation/run_07a.sh on one preemptible L40S VM",
+  "commit": "filled at launch",
+  "costs": "filled after the runs"
+}

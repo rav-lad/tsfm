@@ -1,0 +1,23 @@
+start bash reports/research/01_multi_origines/run.sh Mon Nov 30 11:44:59 UTC 2026
+boot Mon Nov 30 12:20:13 UTC 2026
+start bash reports/research/01_multi_origines/run.sh Mon Nov 30 12:20:13 UTC 2026
+boot Mon Nov 30 12:32:05 UTC 2026
+start bash reports/research/01_multi_origines/run.sh Mon Nov 30 12:32:05 UTC 2026
+boot Mon Nov 30 12:47:17 UTC 2026
+start bash reports/research/01_multi_origines/run.sh Mon Nov 30 12:47:18 UTC 2026
+boot Mon Nov 30 12:57:19 UTC 2026
+start bash reports/research/01_multi_origines/run.sh Mon Nov 30 12:57:19 UTC 2026
+boot Mon Nov 30 13:02:16 UTC 2026
+start bash reports/research/01_multi_origines/run.sh Mon Nov 30 13:02:16 UTC 2026
+boot Mon Nov 30 13:08:49 UTC 2026
+start bash reports/research/01_multi_origines/run.sh Mon Nov 30 13:08:49 UTC 2026
+end rc=0 Mon Nov 30 14:00:43 UTC 2026
+start for a in "jepa_e0_n3 deep_control" "jepa_e0_n3_deep deep_transfer"; do set -- $a; $PY -u scripts/train.py --model $1 --data-config configs/train_phase_control.yaml --run-dir runs/$2 --total-episodes 12288 --batch-size 12 --lr 8e-5 --warmup-steps 50 --seed 401 --log-every 64 --eval-every 256 --eval-max-batches 4 --num-workers 4 --resume --no-final-eval > runs/$2/resume_1024.log 2>&1; done Mon Nov 30 14:00:43 UTC 2026
+end rc=0 Mon Nov 30 14:01:29 UTC 2026
+start R=reports/research/02_profondeur_1024; $PY -u scripts/eval_paired.py --out $R/series control:1=runs/deep_control/last.pt deep:1=runs/deep_transfer/last.pt && $PY -u scripts/compare_paired.py --series $R/series --control control --arms deep --out $R Mon Nov 30 14:01:29 UTC 2026
+end rc=0 Mon Nov 30 14:01:44 UTC 2026
+start R=reports/research/02_profondeur_1024; for d in deep_control deep_transfer; do $PY -u scripts/validate_phase.py runs/$d/last.pt > $R/validate_phase_$d.csv 2>&1; done; sha256sum runs/deep_control/*.pt runs/deep_transfer/*.pt > $R/weights.sha256 Mon Nov 30 14:01:44 UTC 2026
+end rc=0 Mon Nov 30 14:02:26 UTC 2026
+start R=reports/research/00_recuperation_arch; $PY -u scripts/eval_paired.py --out $R/series n3:0=runs/approach1/jepa_e0_n3/best.pt causal:0=runs/approach1/jepa_e0_n3_causal/best.pt && $PY -u scripts/compare_paired.py --series $R/series --control n3 --arms causal --out $R Mon Nov 30 14:02:26 UTC 2026
+end rc=0 Mon Nov 30 14:02:40 UTC 2026
+start touch runs/READY_TO_PULL; for i in $(seq 1 90); do [ -f runs/PULLED ] && break; sleep 20; done Mon Nov 30 14:02:40 UTC 2026

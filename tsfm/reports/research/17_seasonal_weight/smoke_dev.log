@@ -1,0 +1,2 @@
+m4_quarterly/Q/short                     C16 1.295768 probe 1.295768 rel 0.0e+00 active 0.221 9s
+{"run": "B0", "configs_done": 1, "wall_s": 8.571446350999963, "cpu_s": 8.574531761, "fn_calls": {"n": 82, "rows": 38098, "s": 7.245267370000022}}

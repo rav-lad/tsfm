@@ -1,0 +1,3 @@
+arm,seed,suite,n_series,mase_median,mase_mean,coverage_10_90,sql_median,sql_mean,series_file
+n3ctrl,0,val3_level_shock,2000,5.686156,8.448887,0.798712,4.662213,6.665149,series/n3ctrl_s0.csv
+shock,0,val3_level_shock,2000,5.729480,8.391797,0.780670,4.608271,6.623184,series/shock_s0.csv

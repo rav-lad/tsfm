@@ -1,0 +1,60 @@
+val3_level_shock     n=2000      1.3s  content=11803592dbeb  -> data/holdouts/holdout_shock/val3_level_shock
+[2026-11-30T17:56:45Z] train jepa_e0_n3 -> runs/approach1/jepa_e0_n3_shock (seed 0, configs/train_v6_shock.yaml)
+skip val3_level_shock: already frozen (data/holdouts/holdout_shock/val3_level_shock/manifest.json)
+[2026-11-30T18:50:13Z] train jepa_e0_n3 -> runs/approach1/jepa_e0_n3_shock (seed 0, configs/train_v6_shock.yaml)
+n3ctrl_s0                val2_ar                n  1000 | MASE 0.7467 | SQL 0.5773 | cov 79.6%
+n3ctrl_s0                val2_external          n  1000 | MASE 0.9855 | SQL 0.7788 | cov 78.2%
+n3ctrl_s0                val2_heavy_tailed      n  1000 | MASE 1.5374 | SQL 1.2807 | cov 83.0%
+n3ctrl_s0                val2_intermittent      n  1000 | MASE 0.7487 | SQL 0.5939 | cov 83.6%
+n3ctrl_s0                val2_long_context      n   500 | MASE 1.0789 | SQL 0.8600 | cov 81.1%
+n3ctrl_s0                val2_long_horizon      n   500 | MASE 1.6696 | SQL 1.3187 | cov 80.5%
+n3ctrl_s0                val2_multi_seasonal    n  1000 | MASE 0.8238 | SQL 0.6490 | cov 81.1%
+n3ctrl_s0                val2_random_walk       n  1000 | MASE 5.3224 | SQL 4.2403 | cov 77.9%
+n3ctrl_s0                val2_regime_shift      n  1000 | MASE 3.8150 | SQL 3.2431 | cov 78.8%
+n3ctrl_s0                val2_seasonal          n  1000 | MASE 0.9296 | SQL 0.7351 | cov 82.2%
+n3ctrl_s0                val2_short_context     n  1000 | MASE 1.3348 | SQL 1.0733 | cov 77.4%
+n3ctrl_s0                val2_short_horizon     n  1000 | MASE 0.8618 | SQL 0.6998 | cov 80.6%
+shock_s0                 val2_ar                n  1000 | MASE 0.7425 | SQL 0.5744 | cov 78.7%
+shock_s0                 val2_external          n  1000 | MASE 0.9811 | SQL 0.7743 | cov 76.6%
+shock_s0                 val2_heavy_tailed      n  1000 | MASE 1.5425 | SQL 1.2972 | cov 81.7%
+shock_s0                 val2_intermittent      n  1000 | MASE 0.7444 | SQL 0.5929 | cov 79.1%
+shock_s0                 val2_long_context      n   500 | MASE 1.0951 | SQL 0.8672 | cov 80.0%
+shock_s0                 val2_long_horizon      n   500 | MASE 1.6751 | SQL 1.2939 | cov 78.1%
+shock_s0                 val2_multi_seasonal    n  1000 | MASE 0.8231 | SQL 0.6575 | cov 81.5%
+shock_s0                 val2_random_walk       n  1000 | MASE 5.3120 | SQL 4.1822 | cov 77.4%
+shock_s0                 val2_regime_shift      n  1000 | MASE 3.8438 | SQL 3.2132 | cov 77.0%
+shock_s0                 val2_seasonal          n  1000 | MASE 0.9186 | SQL 0.7344 | cov 80.2%
+shock_s0                 val2_short_context     n  1000 | MASE 1.3039 | SQL 1.0602 | cov 74.7%
+shock_s0                 val2_short_horizon     n  1000 | MASE 0.8901 | SQL 0.7345 | cov 80.9%
+shock_s0   vs n3ctrl: median MASE ratio 1.0006 [0.9864, 1.0091] | mean 0.9948 | SQL 1.0012 | targeted 1.0028
+    val2_ar                0.9944
+    val2_external          0.9955
+    val2_heavy_tailed      1.0033
+    val2_intermittent      0.9942
+    val2_long_context      1.0150
+    val2_long_horizon      1.0033
+    val2_multi_seasonal    0.9991
+    val2_random_walk       0.9981
+    val2_regime_shift      1.0075
+    val2_seasonal          0.9882
+    val2_short_context     0.9768
+    val2_short_horizon     1.0328
+n3ctrl_s0                val3_level_shock       n  2000 | MASE 5.6862 | SQL 4.6622 | cov 79.9%
+shock_s0                 val3_level_shock       n  2000 | MASE 5.7295 | SQL 4.6083 | cov 78.1%
+shock_s0   vs n3ctrl: median MASE ratio 1.0076 [0.9794, 1.0322] | mean 0.9932 | SQL 0.9884
+    val3_level_shock       1.0076
+shock_s0 vs n3ctrl (median MASE ratio, coverage cand / ctrl):
+    1-4/persist      n    25 | 0.9955 [0.7478, 1.3892] | cov 57.3% / 59.1%
+    1-4/decay        n    27 | 0.8839 [0.7822, 1.2084] | cov 77.7% / 79.2%
+    1-4/all          n    52 | 1.0248 [0.9104, 1.2018] | cov 67.3% / 68.9%
+    5-16/persist     n    99 | 1.0237 [0.8870, 1.1244] | cov 73.6% / 76.1%
+    5-16/decay       n   110 | 1.0476 [0.9575, 1.1825] | cov 77.3% / 79.5%
+    5-16/all         n   209 | 1.0410 [0.9575, 1.1209] | cov 75.6% / 77.9%
+    17-64/persist    n   365 | 0.9137 [0.8789, 0.9837] | cov 77.9% / 79.3%
+    17-64/decay      n   374 | 1.0582 [0.9865, 1.1190] | cov 79.3% / 82.1%
+    17-64/all        n   739 | 0.9962 [0.9390, 1.0232] | cov 78.6% / 80.7%
+    65+/persist      n   494 | 1.0141 [0.9434, 1.0701] | cov 77.9% / 79.3%
+    65+/decay        n   506 | 0.9966 [0.9632, 1.0593] | cov 79.4% / 81.0%
+    65+/all          n  1000 | 1.0075 [0.9674, 1.0513] | cov 78.6% / 80.1%
+[2026-11-30T19:00:08Z] pilot gate failed: no second seed
+[2026-11-30T19:00:08Z] pipeline done

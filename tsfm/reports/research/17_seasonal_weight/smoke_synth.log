@@ -1,0 +1,132 @@
+512 episodes generated in 2s, 63 (H, cadence) groups
+H 24    10S  n 4      done 3s
+H 24    10T  n 8      done 3s
+H 24    15T  n 7      done 3s
+H 24    30T  n 8      done 3s
+H 24    5T   n 6      done 3s
+H 24    D    n 4      done 3s
+H 24    H    n 11     done 3s
+H 24    M    n 7      done 3s
+H 24    W    n 9      done 3s
+H 48    10S  n 4      done 3s
+H 48    10T  n 9      done 3s
+H 48    15T  n 4      done 3s
+H 48    30T  n 4      done 4s
+H 48    5T   n 9      done 4s
+H 48    D    n 7      done 4s
+H 48    H    n 10     done 4s
+H 48    M    n 7      done 4s
+H 48    W    n 8      done 4s
+H 96    10S  n 13     done 4s
+H 96    10T  n 8      done 4s
+H 96    15T  n 16     done 4s
+H 96    30T  n 6      done 4s
+H 96    5T   n 5      done 4s
+H 96    D    n 16     done 4s
+H 96    H    n 11     done 4s
+H 96    M    n 11     done 4s
+H 96    W    n 6      done 4s
+H 192   10S  n 6      done 4s
+H 192   10T  n 16     done 4s
+H 192   15T  n 12     done 4s
+H 192   30T  n 7      done 4s
+H 192   5T   n 10     done 4s
+H 192   D    n 11     done 4s
+H 192   H    n 16     done 4s
+H 192   M    n 10     done 4s
+H 192   W    n 15     done 4s
+H 336   10S  n 6      done 4s
+H 336   10T  n 8      done 4s
+H 336   15T  n 7      done 4s
+H 336   30T  n 7      done 4s
+H 336   5T   n 7      done 4s
+H 336   D    n 5      done 4s
+H 336   H    n 10     done 4s
+H 336   M    n 4      done 4s
+H 336   W    n 4      done 4s
+H 720   10S  n 8      done 4s
+H 720   10T  n 8      done 4s
+H 720   15T  n 7      done 5s
+H 720   30T  n 7      done 5s
+H 720   5T   n 13     done 5s
+H 720   D    n 10     done 5s
+H 720   H    n 12     done 5s
+H 720   M    n 7      done 5s
+H 720   W    n 7      done 5s
+H 1024  10S  n 3      done 5s
+H 1024  10T  n 6      done 5s
+H 1024  15T  n 10     done 5s
+H 1024  30T  n 8      done 5s
+H 1024  5T   n 3      done 5s
+H 1024  D    n 8      done 5s
+H 1024  H    n 7      done 5s
+H 1024  M    n 2      done 5s
+H 1024  W    n 7      done 5s
+{
+ "run": "B0",
+ "split": "train/c17_s0",
+ "episodes": 512,
+ "patches": 1012,
+ "episodes_active": 68,
+ "share_active": 0.1328125,
+ "by_family": {
+  "autoregressive": {
+   "n": 30,
+   "active": 2,
+   "share_active": 0.06666666666666667
+  },
+  "calendar_seasonal": {
+   "n": 129,
+   "active": 34,
+   "share_active": 0.26356589147286824
+  },
+  "cauker": {
+   "n": 179,
+   "active": 21,
+   "share_active": 0.11731843575418995
+  },
+  "complex_periodic": {
+   "n": 17,
+   "active": 1,
+   "share_active": 0.058823529411764705
+  },
+  "composite": {
+   "n": 30,
+   "active": 3,
+   "share_active": 0.1
+  },
+  "events_counts": {
+   "n": 30,
+   "active": 1,
+   "share_active": 0.03333333333333333
+  },
+  "gaussian_process": {
+   "n": 16,
+   "active": 0,
+   "share_active": 0.0
+  },
+  "regime_sde": {
+   "n": 50,
+   "active": 4,
+   "share_active": 0.08
+  },
+  "trend_seasonal": {
+   "n": 31,
+   "active": 2,
+   "share_active": 0.06451612903225806
+  }
+ },
+ "share_missing_phase_on_active_steps": 0.0017395626242544733,
+ "invariance_check_done": true,
+ "fn_calls": {
+  "n": 124,
+  "rows": 746,
+  "s": 0.980869235000057
+ },
+ "wall_s": 4.940587676999996,
+ "cpu_s": 3.4305824819999984,
+ "generation_s": 1.66724449000003,
+ "fit_s": 0.003576718999966033,
+ "train_loss_init": 0.03231563654084244,
+ "train_loss_final": 0.032071011646920715
+}

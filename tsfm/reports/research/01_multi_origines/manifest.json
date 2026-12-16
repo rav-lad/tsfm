@@ -1,0 +1,36 @@
+{
+  "experiment": "01_multi_origines",
+  "status": "done 2026-11-30: rejected (pilot gate failed, R = 1.0030), see verdict.md; decision: ../00_recuperation_arch/decision.md",
+  "date_fixed": "2026-11-30",
+  "hypothesis": "A synthetic series contains many observable transitions; supervising forecasts from several past origins at several distances improves the extraction of local dynamics at a constant data budget.",
+  "variable_changed": "multi_origin_weight 0 -> 0.10: auxiliary pinball loss (same 9 quantiles) of forecasts made from 2 origins per target series drawn uniformly in its history (>= 32 real steps before, first future patch inside the history), predicting the 16-step blocks at offsets 1, 4 and 16 patches when they lie inside the history. Each prefix is truly truncated (last <= 512 steps before the origin, no later step gathered) and re-normalized from its own values (mean/std + asinh of N3), then forecast by the same encoder, predictor and head: the head is shared and conditioned on the offset by the future query positions. Mean over the valid targets of each series first, then over series. No new parameter.",
+  "implementation": "src/tsfm/models/jepa.py (sample_origins, multi_origin_batch, multi_origin_loss), trainer.py adds 0.10 x multi_origin_loss; preset jepa_e0_n3_mo10",
+  "control": {
+    "arm": "n3ctrl",
+    "preset": "jepa_e0_n3",
+    "note": "Bidirectional N3 retrained with the same commit, seed, initialization (the auxiliary adds no parameter, so torch.manual_seed gives identical initial weights) and data stream. The causal arm of the protocol is dropped: the auxiliary does not rely on a causal mask (truncated prefixes). Single-origin re-encoding of the control is not needed: test_prefix_forecast_equals_a_truly_truncated_history shows the prefix mechanism gives the standard forecast of the truncated history. The 2026-11-26 N3 checkpoint (arm n3orig) is scored as a reproducibility check of the control."
+  },
+  "arms": [
+    {"arm": "n3ctrl", "preset": "jepa_e0_n3", "seeds": [0, 1], "run_dirs": ["runs/approach1/jepa_e0_n3_ctrl", "runs/approach1/jepa_e0_n3_ctrl_s1"]},
+    {"arm": "mo10", "preset": "jepa_e0_n3_mo10", "seeds": [0, 1], "run_dirs": ["runs/approach1/jepa_e0_n3_mo10", "runs/approach1/jepa_e0_n3_mo10_s1"]}
+  ],
+  "model_seed": "0 (pilot), 1 (only if the pilot gate passes)",
+  "generator_seed": "seed of configs/train_v6.yaml: same stream for both arms; origins drawn with torch.rand (model RNG)",
+  "config": "configs/train_v6.yaml",
+  "recipe": "from scratch, 4,000,000 episodes, batch 64 (62,500 optimizer steps), lr 1e-3, warmup 500, cosine to 0.1, AdamW wd 0.1, fp32; best.pt selected on holdout_v1/val_id (synthetic) as for N3",
+  "budget_planned": "2 x 4M episodes per seed; control ~0.5 L40S-h, auxiliary ~0.7 L40S-h (overhead measured from episodes/s in metrics.jsonl)",
+  "n_parameters": 4247904,
+  "inference_synthetic": "holdout_v2, 12 suites (11,500 target series), context <= 2048, full-horizon queries, single pass, best.pt",
+  "inference_gift": "only for finalists: scripts/eval_gift.py --max-context 2048 --full-horizon (symmetric averaging on), then scripts/gift_verdict.py",
+  "selection_statistic": "R = geometric mean over the 12 suites of median MASE mo10 / n3ctrl (same seed); 95 % bootstrap interval resampling series within each suite; T = same over the targeted suites {val2_ar, val2_short_horizon}",
+  "decision_rules_fixed_before_results": {
+    "pilot_gate_seed1": "R <= 0.99, or T <= 0.97 with R <= 1.00",
+    "finalist_gate_gift": "R < 1.00 on both seeds and mean R <= 0.99",
+    "expected_signal": "joint gain on val2_ar and val2_short_horizon, val2_long_horizon ratio <= 1.02; a lower auxiliary loss without a forecast gain does not justify GIFT",
+    "verdict": "retain if the finalist gate passes; reject if the pilot gate fails with R >= 1.00; inconclusive otherwise"
+  },
+  "pipeline": "reports/research/01_multi_origines/run.sh (gates applied automatically, VM powers off at the end)",
+  "commit": "71e2fd2 (branch research/seasonal-anchor)",
+  "weights": "weights.sha256 (verified after the pull, local runs/approach1/jepa_e0_n3_{ctrl,mo10})",
+  "gpu_time": "control 0.47 L40S-h (2,346 ep/s), mo10 0.73 L40S-h (1,516 ep/s, +55 %), seed 0 only; plus evals < 1 min"
+}

@@ -1,0 +1,41 @@
+{
+  "experiment": "04_persistance_niveau",
+  "status": "done 2026-11-30: level-persistence prior rejected (pilot R = 1.0006 [0.9864, 1.0091], T = 1.0076), see verdict.md",
+  "date_fixed": "2026-11-30",
+  "protocol": "docs/campagne-timestral-5m.md, experiment 3 (synthetic level-persistence prior); decided after the rejection of 00-03 (causal, multi-origin, depth, two-resolution)",
+  "hypothesis": "After a recent level change, the future is a mixture of 'the level persists' and 'the level returns'. Training on records where both happen from the same kind of prefix teaches the model to hold an honest mixture right after a shock and to move its median once the shock age discriminates. This improves adaptation to level shifts without biasing random walks.",
+  "variable_changed": "training distribution only: configs/train_v6_shock.yaml = train_v6 + level_shock on 20 % of the regime_sde records (top-level regime_sde only, composite components untouched). Shock at t0 = L - age, age log-uniform in [1, min(256, L/2)] steps before the end of the first L steps (so always in the history); amplitude = k x robust std of the one-step changes of those L steps (log space for regime_gbm), k log-uniform in [3, 30] minus [8, 12], random sign; persist with p = 0.5, else decay 2^(-(t - t0) / h), h log-uniform in [2, 512] minus [16, 32]. The shock draws come after every draw of the record: the family, the origin, the missingness, the untouched records and the base path of the shocked ones are identical to the control stream (tests/data/test_level_shock.py).",
+  "implementation": "src/tsfm/data/generators/regime_sde.py (add_level_shock, level_shock parameter, off by default); src/tsfm/data/dataset.py (composite gets regime_sde without level_shock); configs/train_v6_shock.yaml; configs/holdout_shock.yaml; scripts/analyze_shock.py; scripts/campaign_gate.py --t-paired",
+  "control": {
+    "arm": "n3ctrl",
+    "preset": "jepa_e0_n3",
+    "note": "Same model, same recipe, configs/train_v6.yaml. Seed 0 reuses runs/approach1/jepa_e0_n3_ctrl of experiment 01 (commit 71e2fd2): same generator seed, same family draws and episodes except the shocked regime_sde records (about 4 % of all episodes), same optimization steps and initialization. Seed 1 is trained in this experiment."
+  },
+  "arms": [
+    {"arm": "n3ctrl", "preset": "jepa_e0_n3", "data": "configs/train_v6.yaml", "seeds": [0, 1], "run_dirs": ["runs/approach1/jepa_e0_n3_ctrl", "runs/approach1/jepa_e0_n3_ctrl_s1"]},
+    {"arm": "shock", "preset": "jepa_e0_n3", "data": "configs/train_v6_shock.yaml", "seeds": [0, 1], "run_dirs": ["runs/approach1/jepa_e0_n3_shock", "runs/approach1/jepa_e0_n3_shock_s1"]}
+  ],
+  "model_seed": "0 (pilot), 1 (only if the pilot gate passes)",
+  "generator_seed": "seed of configs/train_v6.yaml (same for both arms)",
+  "recipe": "from scratch, 4,000,000 episodes, batch 64 (62,500 steps), lr 1e-3, warmup 500, cosine to 0.1, AdamW wd 0.1, fp32, best.pt on holdout_v1/val_id. Finalists only: long-context post-training of both arms and seeds with the N3-long recipe (1M episodes of train_long.yaml from best.pt, lr 3e-4, warmup 200)",
+  "budget_planned": "pilot: 1 x 4M episodes (~0.4 L40S-h) + suite build and evaluations; seed 1: 2 x 4M; finalists: 4 x 1M long + 4 GIFT-Eval runs",
+  "n_parameters": {"n3ctrl": 4247904, "shock": 4247904},
+  "validation": {
+    "holdout_v2": "12 suites (11,000 series), unchanged: defines R",
+    "level_shock_suite": "configs/holdout_shock.yaml -> data/holdouts/holdout_shock/val3_level_shock, 2,000 regime_sde records (regime_ou, regime_drift, jump_diffusion, regime_gbm), every record shocked with held-out values (h in [16, 32], k in [8, 12]), half persist; split val_ood/shock_level. Defines T. scripts/analyze_shock.py reports median MASE ratio and [q0.1, q0.9] coverage per shock age at the origin (1-4, 5-16, 17-64, 65+ steps) and per mode (persist, decay)."
+  },
+  "inference_synthetic": "context <= 2048 for both arms, full-horizon queries, single pass, best.pt",
+  "inference_gift": "finalists only, after the long post-training: scripts/eval_gift.py --max-context 2048 --full-horizon (symmetric averaging), scripts/gift_verdict.py",
+  "selection_statistic": "R = geometric mean over the 12 holdout_v2 suites of median MASE shock / n3ctrl (same seed), 95 % bootstrap interval resampling series within each suite; T = median MASE ratio on val3_level_shock (scripts/campaign_gate.py --t-paired). Also reported: holdout_v2 targeted {val2_regime_shift, val2_random_walk}, and the by-age table.",
+  "decision_rules_fixed_before_results": {
+    "guard": "val2_short_context and val2_random_walk ratios <= 1.02 on every seed (protocol: no bias on random walks), for both gates",
+    "pilot_gate_seed1": "(R <= 0.99, or T <= 0.97 with R <= 1.00) and guard",
+    "finalist_gate": "R < 1.00 on both seeds, mean R <= 0.99, and guard -> long post-training and GIFT-Eval of both arms",
+    "verdict": "retain if the finalist gate passes; reject if the pilot gate fails with R >= 1.00 and T > 0.97; inconclusive otherwise (a shock-suite gain without an aggregate gain is reported as such, not as a GIFT candidate). The expected mechanism shows as a by-age ratio that falls with the shock age (better adaptation after the first discriminating observations), with coverage near 80 % at ages 1-4.",
+    "gift_levels": "report separately: improvement over the tsfm N3-long GIFT score (0.792075 / 0.787368) and the Timestral-5M reference 0.704905349 (gift_verdict.py full precision; official evaluator before any claim)"
+  },
+  "pipeline": "reports/research/04_persistance_niveau/run.sh (builds the shock suite, gates applied automatically, VM powers off at the end)",
+  "commit": "7af49d0 (branch research/seasonal-anchor)",
+  "weights": "weights.sha256 written by run.sh",
+  "gpu_time": "about 0.45 L40S-h (pilot only, one preemption, resumed at step 43,000)"
+}

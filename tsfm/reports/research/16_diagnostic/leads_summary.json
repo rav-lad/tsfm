@@ -1,0 +1,225 @@
+{
+ "configs": 96,
+ "max_rescore_rel_diff": 0.0,
+ "B_geomean": 0.7714642055218278,
+ "T_geomean": 0.780056118434161,
+ "log_B_over_T": -0.011075589032730607,
+ "by_lead": {
+  "1-16": -0.0011410101077104346,
+  "17-96": -0.002401443777492029,
+  "97-384": -0.0026052560002633573,
+  "385+": -0.004927879147264821
+ },
+ "by_lead_seed0": {
+  "1-16": -0.0005422566476920106,
+  "17-96": -0.003623245534295568,
+  "97-384": -0.004510302366429167,
+  "385+": -0.006047421717460273
+ },
+ "by_lead_seed1": {
+  "1-16": -0.0017397635677288586,
+  "17-96": -0.0011796420206884905,
+  "97-384": -0.0007002096340975474,
+  "385+": -0.003808336577069369
+ },
+ "closing_one_component": [
+  0.7723449563553122,
+  0.7733190597103592,
+  0.7734766876495349,
+  0.7752752704143668
+ ],
+ "top10_B_behind": [
+  [
+   "m4_hourly/H/short",
+   0.03675804987791503
+  ],
+  [
+   "ett1/H/short",
+   0.030505724179595003
+  ],
+  [
+   "ett1/15T/short",
+   0.028177183927263646
+  ],
+  [
+   "solar/W/short",
+   0.019959913381297593
+  ],
+  [
+   "saugeen/M/short",
+   0.01864995087856401
+  ],
+  [
+   "covid_deaths/D/short",
+   0.017123926250874714
+  ],
+  [
+   "m_dense/D/short",
+   0.016078764566711517
+  ],
+  [
+   "m4_yearly/A/short",
+   0.014596604057025578
+  ],
+  [
+   "ett2/W/short",
+   0.011967037405219726
+  ],
+  [
+   "solar/H/long",
+   0.011683445059596426
+  ]
+ ],
+ "top10_B_ahead": [
+  [
+   "bizitobs_application/10S/long",
+   -0.20717670616217387
+  ],
+  [
+   "bizitobs_application/10S/medium",
+   -0.13276734459340322
+  ],
+  [
+   "bizitobs_service/10S/long",
+   -0.11850279387785483
+  ],
+  [
+   "bizitobs_service/10S/medium",
+   -0.09163164885756571
+  ],
+  [
+   "saugeen/D/short",
+   -0.08716903917251656
+  ],
+  [
+   "loop_seattle/5T/short",
+   -0.07740787141147931
+  ],
+  [
+   "loop_seattle/5T/long",
+   -0.053855401940305275
+  ],
+  [
+   "us_births/M/short",
+   -0.05276558241242791
+  ],
+  [
+   "loop_seattle/5T/medium",
+   -0.051054083724018
+  ],
+  [
+   "bizitobs_service/10S/short",
+   -0.04826612307494153
+  ]
+ ],
+ "leave_one_dataset_out": {
+  "bitbrains_fast_storage": {
+   "configs_left_out": 4,
+   "B_over_T_without": 0.9885067754557554
+  },
+  "bitbrains_rnd": {
+   "configs_left_out": 4,
+   "B_over_T_without": 0.9885462390528754
+  },
+  "bizitobs_application": {
+   "configs_left_out": 3,
+   "B_over_T_without": 0.9927566177743368
+  },
+  "bizitobs_l2c": {
+   "configs_left_out": 6,
+   "B_over_T_without": 0.9887495825091772
+  },
+  "bizitobs_service": {
+   "configs_left_out": 3,
+   "B_over_T_without": 0.9913829758303262
+  },
+  "covid_deaths": {
+   "configs_left_out": 1,
+   "B_over_T_without": 0.988691995560046
+  },
+  "electricity": {
+   "configs_left_out": 8,
+   "B_over_T_without": 0.9889470803636066
+  },
+  "ett1": {
+   "configs_left_out": 8,
+   "B_over_T_without": 0.9873826884641181
+  },
+  "ett2": {
+   "configs_left_out": 8,
+   "B_over_T_without": 0.9879788414519153
+  },
+  "hierarchical_sales": {
+   "configs_left_out": 2,
+   "B_over_T_without": 0.988784670915177
+  },
+  "hospital": {
+   "configs_left_out": 1,
+   "B_over_T_without": 0.9889309504086046
+  },
+  "jena_weather": {
+   "configs_left_out": 7,
+   "B_over_T_without": 0.9877211103867753
+  },
+  "kdd_cup_2018": {
+   "configs_left_out": 4,
+   "B_over_T_without": 0.9886208023557038
+  },
+  "loop_seattle": {
+   "configs_left_out": 7,
+   "B_over_T_without": 0.9906264068678527
+  },
+  "m4_daily": {
+   "configs_left_out": 1,
+   "B_over_T_without": 0.9889014933688329
+  },
+  "m4_hourly": {
+   "configs_left_out": 1,
+   "B_over_T_without": 0.9884876787704645
+  },
+  "m4_monthly": {
+   "configs_left_out": 1,
+   "B_over_T_without": 0.9888978337272354
+  },
+  "m4_quarterly": {
+   "configs_left_out": 1,
+   "B_over_T_without": 0.9888725262958693
+  },
+  "m4_weekly": {
+   "configs_left_out": 1,
+   "B_over_T_without": 0.9888599978340565
+  },
+  "m4_yearly": {
+   "configs_left_out": 1,
+   "B_over_T_without": 0.9887182984701626
+  },
+  "m_dense": {
+   "configs_left_out": 4,
+   "B_over_T_without": 0.9885908073845984
+  },
+  "restaurant": {
+   "configs_left_out": 1,
+   "B_over_T_without": 0.9889179866407808
+  },
+  "saugeen": {
+   "configs_left_out": 3,
+   "B_over_T_without": 0.9895859472683859
+  },
+  "solar": {
+   "configs_left_out": 8,
+   "B_over_T_without": 0.9880858803663487
+  },
+  "sz_taxi": {
+   "configs_left_out": 4,
+   "B_over_T_without": 0.9886589609149857
+  },
+  "temperature_rain": {
+   "configs_left_out": 1,
+   "B_over_T_without": 0.9888204658262079
+  },
+  "us_births": {
+   "configs_left_out": 3,
+   "B_over_T_without": 0.9894358802583768
+  }
+ }
+}

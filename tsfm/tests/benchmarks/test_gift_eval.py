@@ -80,6 +80,57 @@ def test_windows_and_multivariate_split(tmp_path):
     np.testing.assert_array_equal(task.labels[4], 2 * np.arange(T - 120, T - 90, dtype=np.float32))
 
 
+def test_dev_split_ends_before_the_test_region(tmp_path):
+    # test: 4 windows of 30 -> last 120 points; dev: series cut at T - 120 = 880,
+    # then ceil(0.1 * 880 / 30) = 3 windows ending at 880; the 40-point series is dropped
+    T = 1000
+    _write_dataset(tmp_path, "toy", "D", [[float(t) for t in range(T)], [float(t) for t in range(T)]])
+    task = load_task(tmp_path, GiftConfig("toy", "short", "toy", "D", "dev", 1), split="dev")
+    assert task.windows == 3 and len(task.contexts) == 6
+    assert [len(c) for c in task.contexts[:3]] == [790, 820, 850]
+    assert task.labels.max() < T - 120  # never a test label
+    np.testing.assert_array_equal(task.labels[2], np.arange(850, 880, dtype=np.float32))
+    _write_dataset(tmp_path, "short", "D", [[float(t) for t in range(1000)], [float(t) for t in range(150)]])
+    task = load_task(tmp_path, GiftConfig("short", "short", "short", "D", "dev", 1), split="dev")
+    assert {len(c) + 30 for c in task.contexts} <= set(range(0, 1000))
+    assert all(len(c) >= 32 for c in task.contexts)
+
+
+def test_clean_dev_split_avoids_every_test_region_of_the_family(tmp_path):
+    # A toy ett1 family: one hourly series, the same series at 15T / D / W. The old dev split of
+    # ett1/H/short ends before its own test region but inside ett1/H/long's; dev_clean must end
+    # before the test regions of every term and frequency.
+    import pandas as pd
+
+    from tsfm.benchmarks.gift_eval import _stamp
+
+    n_h = 2000
+    lengths = {"ett1/15T": 4 * n_h, "ett1/H": n_h, "ett1/D": n_h // 24, "ett1/W": n_h // 168}
+    starts = {"ett1/15T": "2016-07-01", "ett1/H": "2016-07-01", "ett1/D": "2016-07-01", "ett1/W": "2016-07-07"}
+    freqs = {"ett1/15T": "15T", "ett1/H": "H", "ett1/D": "D", "ett1/W": "W-THU"}
+    for name, n in lengths.items():
+        d = tmp_path / name
+        d.mkdir(parents=True)
+        table = pa.table({"item_id": ["item_0"], "start": [pd.Timestamp(starts[name])], "freq": [freqs[name]],
+                          "target": [[float(t) for t in range(n)]]})
+        with pa.ipc.new_stream(d / "data-00000-of-00001.arrow", table.schema) as w:
+            w.write_table(table)
+    family = [c for c in all_configs() if c.name.startswith("ett1/")]
+    test_starts = []  # (time at which a test region starts, config)
+    for c in family:
+        t = load_task(tmp_path, c, "test")
+        cut = lengths[c.name] - t.prediction_length * t.windows
+        test_starts.append((_stamp(starts[c.name], freqs[c.name], cut), c.config_name))
+    short_h = next(c for c in family if c.config_name == "ett1/H/short")
+    old = load_task(tmp_path, short_h, "dev")
+    new = load_task(tmp_path, short_h, "dev_clean")
+    assert len(new.contexts) > 0
+    end = lambda task: _stamp("2016-07-01", "H", int(task.labels.max()) + 1)  # noqa: E731  label = position
+    assert end(old) > min(ts for ts, _ in test_starts)  # the old split overlaps some test region
+    assert all(end(new) <= ts for ts, _ in test_starts)  # the clean one overlaps none
+    assert set(new.item_ids) <= {f"item_0@{k}" for k in range(n_h)}
+
+
 def test_mase_masks_constant_contexts_and_missing_labels(tmp_path):
     _write_dataset(tmp_path, "toy", "D", [[float(t) for t in range(400)], [5.0] * 400])
     task = load_task(tmp_path, GiftConfig("toy", "short", "toy", "D", "test", 1))

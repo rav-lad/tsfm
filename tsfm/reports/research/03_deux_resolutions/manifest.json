@@ -1,0 +1,39 @@
+{
+  "experiment": "03_deux_resolutions",
+  "status": "done 2026-11-30: two-resolution rejected (pilot R = 1.0292 [1.0157, 1.0400], T = 1.0635), see verdict.md",
+  "date_fixed": "2026-11-30",
+  "protocol": "docs/campagne-timestral-5m.md, experiment 2 (two resolutions in one encoder); decided after the rejection of 01 (multi-origin) and 02 (depth)",
+  "hypothesis": "The model needs both recent detail and several repetitions of an old cycle. Letting a native scale (recent) and a coarse scale (older past) interact inside the encoder, before the prediction, improves long-context and multi-seasonal forecasts.",
+  "variable_changed": "two_resolution 0 -> 512 (preset jepa_e0_n3_tr512): native 16-step patches on the last 512 steps only; the older history is averaged over blocks of 4 observed steps (mean of observed values, observed fraction) and cut into tokens of 16 blocks = 64 native steps (values ++ observed fraction, same 32-dim token layout). Both grids end at the boundary 512 steps before the origin (every step in exactly one token). Same embedding MLP and encoder for both scales; coarse tokens get a learned scale vector (zero init, 192 parameters); RoPE positions in native-patch units (coarse token = center of the 4 native patches it covers). Same future queries and N3 head. A history <= 512 steps gives exactly the N3 forecast.",
+  "implementation": "src/tsfm/models/jepa.py (coarse_tokens, JepaForecaster._history_tokens, coarse_scale); tests/models/test_two_resolution.py",
+  "control": {
+    "arm": "n3ctrl",
+    "preset": "jepa_e0_n3",
+    "note": "Single-resolution N3 with exactly the same history (context <= 2048 at evaluation, same train_v6 stream). Seed 0 reuses runs/approach1/jepa_e0_n3_ctrl of experiment 01 (commit 71e2fd2; the data and training code are unchanged since, and the two-resolution model draws the same initial weights: coarse_scale is created last, zero-initialized; test_preset_adds_only_the_scale_vector). Seed 1 is trained in this experiment. The parameter budgets differ by 192 (4,248,096 vs 4,247,904), so no size-matched control is needed."
+  },
+  "arms": [
+    {"arm": "n3ctrl", "preset": "jepa_e0_n3", "seeds": [0, 1], "run_dirs": ["runs/approach1/jepa_e0_n3_ctrl", "runs/approach1/jepa_e0_n3_ctrl_s1"]},
+    {"arm": "tr512", "preset": "jepa_e0_n3_tr512", "seeds": [0, 1], "run_dirs": ["runs/approach1/jepa_e0_n3_tr512", "runs/approach1/jepa_e0_n3_tr512_s1"]}
+  ],
+  "model_seed": "0 (pilot), 1 (only if the pilot gate passes)",
+  "generator_seed": "seed of configs/train_v6.yaml (same stream for both arms)",
+  "config": "configs/train_v6.yaml (contexts 32-2048: 42 % of the episodes exceed 512 steps and use coarse tokens); finalists: + configs/train_long.yaml post-training",
+  "recipe": "from scratch, 4,000,000 episodes, batch 64 (62,500 steps), lr 1e-3, warmup 500, cosine to 0.1, AdamW wd 0.1, fp32, best.pt on holdout_v1/val_id. Finalists only: long-context post-training of both arms and seeds with the N3-long recipe (1M episodes of train_long.yaml from best.pt, lr 3e-4, warmup 200)",
+  "budget_planned": "pilot: 1 x 4M episodes (~0.4-0.5 L40S-h); seed 1: 2 x 4M; finalists: 4 x 1M long + 4 GIFT-Eval runs",
+  "measured": "episodes/s (metrics.jsonl), GPU memory (gpu_mem_<run>.log, nvidia-smi every 30 s), tokens per series (history <= 512: same as N3; 2048: 24 coarse + 32 native = 56 instead of 128)",
+  "n_parameters": {"n3ctrl": 4247904, "tr512": 4248096},
+  "inference_synthetic": "holdout_v2, 12 suites (11,000 target series), context <= 2048 for both arms, full-horizon queries, single pass, best.pt",
+  "inference_gift": "finalists only, after the long post-training: scripts/eval_gift.py --max-context 2048 --full-horizon (symmetric averaging), scripts/gift_verdict.py",
+  "selection_statistic": "R = geometric mean over the 12 suites of median MASE tr512 / n3ctrl (same seed), 95 % bootstrap interval resampling series within each suite; T = same over the targeted suites {val2_long_context, val2_multi_seasonal}",
+  "decision_rules_fixed_before_results": {
+    "guard": "val2_short_context and val2_random_walk ratios <= 1.02 on every seed (protocol: no systematic regression on short context or random walks), for both gates",
+    "pilot_gate_seed1": "(R <= 0.99, or T <= 0.97 with R <= 1.00) and guard",
+    "finalist_gate": "R < 1.00 on both seeds, mean R <= 0.99, and guard -> long post-training and GIFT-Eval of both arms",
+    "verdict": "retain if the finalist gate passes; reject if the pilot gate fails with R >= 1.00; inconclusive otherwise. Only histories <= 2048 are compared: a gain needing longer histories than the control gets would not show the architecture's effect.",
+    "gift_levels": "report separately: improvement over the tsfm N3-long GIFT score (0.792075 / 0.787368) and the Timestral-5M reference 0.704905349 (gift_verdict.py full precision; official evaluator before any claim)"
+  },
+  "pipeline": "reports/research/03_deux_resolutions/run.sh (gates applied automatically, VM powers off at the end)",
+  "commit": "e8f78ca (branch research/seasonal-anchor)",
+  "weights": "weights.sha256 written by run.sh",
+  "gpu_time": "about 0.35 L40S-h (pilot only, one preemption, resumed at step 25,000)"
+}

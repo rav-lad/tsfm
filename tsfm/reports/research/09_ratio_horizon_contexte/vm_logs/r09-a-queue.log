@@ -1,0 +1,30 @@
+boot Wed Dec  9 11:54:03 UTC 2026
+start [ -f runs/r09/r09_ctx2_s0/DONE ] || FINAL=1 bash scripts/run_research08.sh r09_ctx2_s0 configs/train_r09_ctx2.yaml 4000000 0 Wed Dec  9 11:54:03 UTC 2026
+end rc=0 Wed Dec  9 12:38:11 UTC 2026
+start [ -f runs/r09/r09_ctx2_s1/DONE ] || FINAL=1 bash scripts/run_research08.sh r09_ctx2_s1 configs/train_r09_ctx2.yaml 4000000 1 Wed Dec  9 12:38:11 UTC 2026
+boot Wed Dec  9 12:43:49 UTC 2026
+start [ -f runs/r09/r09_ctx2_s0/DONE ] || FINAL=1 bash scripts/run_research08.sh r09_ctx2_s0 configs/train_r09_ctx2.yaml 4000000 0 Wed Dec  9 12:43:49 UTC 2026
+end rc=0 Wed Dec  9 12:43:49 UTC 2026
+start [ -f runs/r09/r09_ctx2_s1/DONE ] || FINAL=1 bash scripts/run_research08.sh r09_ctx2_s1 configs/train_r09_ctx2.yaml 4000000 1 Wed Dec  9 12:43:49 UTC 2026
+boot Wed Dec  9 13:14:41 UTC 2026
+start [ -f runs/r09/r09_ctx2_s0/DONE ] || FINAL=1 bash scripts/run_research08.sh r09_ctx2_s0 configs/train_r09_ctx2.yaml 4000000 0 Wed Dec  9 13:14:42 UTC 2026
+end rc=0 Wed Dec  9 13:14:42 UTC 2026
+start [ -f runs/r09/r09_ctx2_s1/DONE ] || FINAL=1 bash scripts/run_research08.sh r09_ctx2_s1 configs/train_r09_ctx2.yaml 4000000 1 Wed Dec  9 13:14:42 UTC 2026
+end rc=0 Wed Dec  9 13:32:02 UTC 2026
+start [ -f runs/r09/r09_cap2_s0/DONE ] || FINAL=1 bash scripts/run_research08.sh r09_cap2_s0 configs/train_r09_cap2.yaml 4000000 0 Wed Dec  9 13:32:02 UTC 2026
+boot Wed Dec  9 13:54:54 UTC 2026
+start [ -f runs/r09/r09_ctx2_s0/DONE ] || FINAL=1 bash scripts/run_research08.sh r09_ctx2_s0 configs/train_r09_ctx2.yaml 4000000 0 Wed Dec  9 13:54:54 UTC 2026
+end rc=0 Wed Dec  9 13:54:54 UTC 2026
+start [ -f runs/r09/r09_ctx2_s1/DONE ] || FINAL=1 bash scripts/run_research08.sh r09_ctx2_s1 configs/train_r09_ctx2.yaml 4000000 1 Wed Dec  9 13:54:54 UTC 2026
+end rc=0 Wed Dec  9 13:54:54 UTC 2026
+start [ -f runs/r09/r09_cap2_s0/DONE ] || FINAL=1 bash scripts/run_research08.sh r09_cap2_s0 configs/train_r09_cap2.yaml 4000000 0 Wed Dec  9 13:54:54 UTC 2026
+boot Wed Dec  9 14:25:44 UTC 2026
+start [ -f runs/r09/r09_ctx2_s0/DONE ] || FINAL=1 bash scripts/run_research08.sh r09_ctx2_s0 configs/train_r09_ctx2.yaml 4000000 0 Wed Dec  9 14:25:44 UTC 2026
+end rc=0 Wed Dec  9 14:25:44 UTC 2026
+start [ -f runs/r09/r09_ctx2_s1/DONE ] || FINAL=1 bash scripts/run_research08.sh r09_ctx2_s1 configs/train_r09_ctx2.yaml 4000000 1 Wed Dec  9 14:25:44 UTC 2026
+end rc=0 Wed Dec  9 14:25:44 UTC 2026
+start [ -f runs/r09/r09_cap2_s0/DONE ] || FINAL=1 bash scripts/run_research08.sh r09_cap2_s0 configs/train_r09_cap2.yaml 4000000 0 Wed Dec  9 14:25:44 UTC 2026
+end rc=0 Wed Dec  9 14:30:32 UTC 2026
+start [ -f runs/r09/r09_cap2_s1/DONE ] || FINAL=1 bash scripts/run_research08.sh r09_cap2_s1 configs/train_r09_cap2.yaml 4000000 1 Wed Dec  9 14:30:32 UTC 2026
+end rc=0 Wed Dec  9 15:14:37 UTC 2026
+start touch runs/READY_TO_PULL; for i in $(seq 1 90); do [ -f runs/PULLED ] && break; sleep 20; done Wed Dec  9 15:14:37 UTC 2026

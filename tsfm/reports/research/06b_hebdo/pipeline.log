@@ -1,0 +1,784 @@
+val3_weekly_5t       n=1000      0.9s  content=df20d044a9cf  -> data/holdouts/holdout_weekly/val3_weekly_5t
+val3_one_cycle       n=1000      0.8s  content=7ccb653935a9  -> data/holdouts/holdout_onecycle/val3_one_cycle
+val3_weekly_5t       n=1000      0.9s  content=df20d044a9cf  -> data/holdouts/holdout_onecycle/val3_weekly_5t
+[2026-11-30T20:11:38Z] train jepa_e0_n3 -> runs/approach1/jepa_e0_n3_weekly (seed 0, configs/train_v6_weekly.yaml)
+skip val3_weekly_5t: already frozen (data/holdouts/holdout_weekly/val3_weekly_5t/manifest.json)
+skip val3_one_cycle: already frozen (data/holdouts/holdout_onecycle/val3_one_cycle/manifest.json)
+skip val3_weekly_5t: already frozen (data/holdouts/holdout_onecycle/val3_weekly_5t/manifest.json)
+[2026-11-30T22:29:48Z] train jepa_e0_n3 -> runs/approach1/jepa_e0_n3_weekly (seed 0, configs/train_v6_weekly.yaml)
+skip val3_weekly_5t: already frozen (data/holdouts/holdout_weekly/val3_weekly_5t/manifest.json)
+skip val3_one_cycle: already frozen (data/holdouts/holdout_onecycle/val3_one_cycle/manifest.json)
+skip val3_weekly_5t: already frozen (data/holdouts/holdout_onecycle/val3_weekly_5t/manifest.json)
+[2026-11-30T22:48:19Z] train jepa_e0_n3 -> runs/approach1/jepa_e0_n3_weekly (seed 0, configs/train_v6_weekly.yaml)
+n3ctrl_s0                val2_ar                n  1000 | MASE 0.7467 | SQL 0.5773 | cov 79.6%
+n3ctrl_s0                val2_external          n  1000 | MASE 0.9855 | SQL 0.7788 | cov 78.2%
+n3ctrl_s0                val2_heavy_tailed      n  1000 | MASE 1.5374 | SQL 1.2807 | cov 83.0%
+n3ctrl_s0                val2_intermittent      n  1000 | MASE 0.7487 | SQL 0.5939 | cov 83.6%
+n3ctrl_s0                val2_long_context      n   500 | MASE 1.0789 | SQL 0.8600 | cov 81.1%
+n3ctrl_s0                val2_long_horizon      n   500 | MASE 1.6696 | SQL 1.3187 | cov 80.5%
+n3ctrl_s0                val2_multi_seasonal    n  1000 | MASE 0.8238 | SQL 0.6490 | cov 81.1%
+n3ctrl_s0                val2_random_walk       n  1000 | MASE 5.3224 | SQL 4.2403 | cov 77.9%
+n3ctrl_s0                val2_regime_shift      n  1000 | MASE 3.8150 | SQL 3.2431 | cov 78.8%
+n3ctrl_s0                val2_seasonal          n  1000 | MASE 0.9296 | SQL 0.7351 | cov 82.2%
+n3ctrl_s0                val2_short_context     n  1000 | MASE 1.3348 | SQL 1.0733 | cov 77.4%
+n3ctrl_s0                val2_short_horizon     n  1000 | MASE 0.8618 | SQL 0.6998 | cov 80.6%
+weekly_s0                val2_ar                n  1000 | MASE 0.7429 | SQL 0.5728 | cov 79.4%
+weekly_s0                val2_external          n  1000 | MASE 0.9860 | SQL 0.7777 | cov 77.4%
+weekly_s0                val2_heavy_tailed      n  1000 | MASE 1.5490 | SQL 1.3199 | cov 82.5%
+weekly_s0                val2_intermittent      n  1000 | MASE 0.7457 | SQL 0.5942 | cov 79.6%
+weekly_s0                val2_long_context      n   500 | MASE 1.0723 | SQL 0.8521 | cov 79.2%
+weekly_s0                val2_long_horizon      n   500 | MASE 1.6580 | SQL 1.3238 | cov 78.6%
+weekly_s0                val2_multi_seasonal    n  1000 | MASE 0.8378 | SQL 0.6648 | cov 80.9%
+weekly_s0                val2_random_walk       n  1000 | MASE 5.3571 | SQL 4.2121 | cov 78.7%
+weekly_s0                val2_regime_shift      n  1000 | MASE 3.7639 | SQL 3.2716 | cov 78.5%
+weekly_s0                val2_seasonal          n  1000 | MASE 0.9220 | SQL 0.7313 | cov 81.8%
+weekly_s0                val2_short_context     n  1000 | MASE 1.3084 | SQL 1.0784 | cov 77.4%
+weekly_s0                val2_short_horizon     n  1000 | MASE 0.8820 | SQL 0.7266 | cov 81.9%
+weekly_s0   vs n3ctrl: median MASE ratio 0.9992 [0.9875, 1.0106] | mean 0.9962 | SQL 1.0066 | targeted 1.0054
+    val2_ar                0.9949
+    val2_external          1.0005
+    val2_heavy_tailed      1.0076
+    val2_intermittent      0.9959
+    val2_long_context      0.9938
+    val2_long_horizon      0.9931
+    val2_multi_seasonal    1.0170
+    val2_random_walk       1.0065
+    val2_regime_shift      0.9866
+    val2_seasonal          0.9919
+    val2_short_context     0.9802
+    val2_short_horizon     1.0234
+n3ctrl_s0                val3_weekly_5t         n  1000 | MASE 2.0174 | SQL 1.6596 | cov 76.8%
+weekly_s0                val3_weekly_5t         n  1000 | MASE 1.8637 | SQL 1.5062 | cov 76.8%
+weekly_s0   vs n3ctrl: median MASE ratio 0.9238 [0.8538, 0.9674] | mean 0.9044 | SQL 0.9076
+    val3_weekly_5t         0.9238
+n3ctrl_s0                val3_one_cycle         n  1000 | MASE 2.8177 | SQL 2.2974 | cov 84.1%
+n3ctrl_s0                val3_weekly_5t         n  1000 | MASE 2.0174 | SQL 1.6596 | cov 76.8%
+weekly_s0                val3_one_cycle         n  1000 | MASE 2.3369 | SQL 2.0062 | cov 77.0%
+weekly_s0                val3_weekly_5t         n  1000 | MASE 1.8637 | SQL 1.5062 | cov 76.8%
+weekly_s0   vs n3ctrl: median MASE ratio 0.8753 [0.8276, 0.9197] | mean 0.8829 | SQL 0.8902
+    val3_one_cycle         0.8294
+    val3_weekly_5t         0.9238
+[2026-11-30T22:49:17Z] pilot gate passed: seed 1
+[2026-11-30T22:49:17Z] train jepa_e0_n3 -> runs/approach1/jepa_e0_n3_ctrl_s1 (seed 1, configs/train_v6.yaml)
+skip val3_weekly_5t: already frozen (data/holdouts/holdout_weekly/val3_weekly_5t/manifest.json)
+skip val3_one_cycle: already frozen (data/holdouts/holdout_onecycle/val3_one_cycle/manifest.json)
+skip val3_weekly_5t: already frozen (data/holdouts/holdout_onecycle/val3_weekly_5t/manifest.json)
+[2026-11-30T22:58:59Z] train jepa_e0_n3 -> runs/approach1/jepa_e0_n3_weekly (seed 0, configs/train_v6_weekly.yaml)
+n3ctrl_s0                val2_ar                n  1000 | MASE 0.7467 | SQL 0.5773 | cov 79.6%
+n3ctrl_s0                val2_external          n  1000 | MASE 0.9855 | SQL 0.7788 | cov 78.2%
+n3ctrl_s0                val2_heavy_tailed      n  1000 | MASE 1.5374 | SQL 1.2807 | cov 83.0%
+n3ctrl_s0                val2_intermittent      n  1000 | MASE 0.7487 | SQL 0.5939 | cov 83.6%
+n3ctrl_s0                val2_long_context      n   500 | MASE 1.0789 | SQL 0.8600 | cov 81.1%
+n3ctrl_s0                val2_long_horizon      n   500 | MASE 1.6696 | SQL 1.3187 | cov 80.5%
+n3ctrl_s0                val2_multi_seasonal    n  1000 | MASE 0.8238 | SQL 0.6490 | cov 81.1%
+n3ctrl_s0                val2_random_walk       n  1000 | MASE 5.3224 | SQL 4.2403 | cov 77.9%
+n3ctrl_s0                val2_regime_shift      n  1000 | MASE 3.8150 | SQL 3.2431 | cov 78.8%
+n3ctrl_s0                val2_seasonal          n  1000 | MASE 0.9296 | SQL 0.7351 | cov 82.2%
+n3ctrl_s0                val2_short_context     n  1000 | MASE 1.3348 | SQL 1.0733 | cov 77.4%
+n3ctrl_s0                val2_short_horizon     n  1000 | MASE 0.8618 | SQL 0.6998 | cov 80.6%
+weekly_s0                val2_ar                n  1000 | MASE 0.7429 | SQL 0.5728 | cov 79.4%
+weekly_s0                val2_external          n  1000 | MASE 0.9860 | SQL 0.7777 | cov 77.4%
+weekly_s0                val2_heavy_tailed      n  1000 | MASE 1.5490 | SQL 1.3199 | cov 82.5%
+weekly_s0                val2_intermittent      n  1000 | MASE 0.7457 | SQL 0.5942 | cov 79.6%
+weekly_s0                val2_long_context      n   500 | MASE 1.0723 | SQL 0.8521 | cov 79.2%
+weekly_s0                val2_long_horizon      n   500 | MASE 1.6580 | SQL 1.3238 | cov 78.6%
+weekly_s0                val2_multi_seasonal    n  1000 | MASE 0.8378 | SQL 0.6648 | cov 80.9%
+weekly_s0                val2_random_walk       n  1000 | MASE 5.3571 | SQL 4.2121 | cov 78.7%
+weekly_s0                val2_regime_shift      n  1000 | MASE 3.7639 | SQL 3.2716 | cov 78.5%
+weekly_s0                val2_seasonal          n  1000 | MASE 0.9220 | SQL 0.7313 | cov 81.8%
+weekly_s0                val2_short_context     n  1000 | MASE 1.3084 | SQL 1.0784 | cov 77.4%
+weekly_s0                val2_short_horizon     n  1000 | MASE 0.8820 | SQL 0.7266 | cov 81.9%
+weekly_s0   vs n3ctrl: median MASE ratio 0.9992 [0.9875, 1.0106] | mean 0.9962 | SQL 1.0066 | targeted 1.0054
+    val2_ar                0.9949
+    val2_external          1.0005
+    val2_heavy_tailed      1.0076
+    val2_intermittent      0.9959
+    val2_long_context      0.9938
+    val2_long_horizon      0.9931
+    val2_multi_seasonal    1.0170
+    val2_random_walk       1.0065
+    val2_regime_shift      0.9866
+    val2_seasonal          0.9919
+    val2_short_context     0.9802
+    val2_short_horizon     1.0234
+n3ctrl_s0                val3_weekly_5t         n  1000 | MASE 2.0174 | SQL 1.6596 | cov 76.8%
+weekly_s0                val3_weekly_5t         n  1000 | MASE 1.8637 | SQL 1.5062 | cov 76.8%
+weekly_s0   vs n3ctrl: median MASE ratio 0.9238 [0.8538, 0.9674] | mean 0.9044 | SQL 0.9076
+    val3_weekly_5t         0.9238
+n3ctrl_s0                val3_one_cycle         n  1000 | MASE 2.8177 | SQL 2.2974 | cov 84.1%
+n3ctrl_s0                val3_weekly_5t         n  1000 | MASE 2.0174 | SQL 1.6596 | cov 76.8%
+weekly_s0                val3_one_cycle         n  1000 | MASE 2.3369 | SQL 2.0062 | cov 77.0%
+weekly_s0                val3_weekly_5t         n  1000 | MASE 1.8637 | SQL 1.5062 | cov 76.8%
+weekly_s0   vs n3ctrl: median MASE ratio 0.8753 [0.8276, 0.9197] | mean 0.8829 | SQL 0.8902
+    val3_one_cycle         0.8294
+    val3_weekly_5t         0.9238
+[2026-11-30T22:59:57Z] pilot gate passed: seed 1
+[2026-11-30T22:59:57Z] train jepa_e0_n3 -> runs/approach1/jepa_e0_n3_ctrl_s1 (seed 1, configs/train_v6.yaml)
+[2026-11-30T23:25:39Z] train jepa_e0_n3 -> runs/approach1/jepa_e0_n3_weekly_s1 (seed 1, configs/train_v6_weekly.yaml)
+n3ctrl_s0                val2_ar                n  1000 | MASE 0.7467 | SQL 0.5773 | cov 79.6%
+n3ctrl_s0                val2_external          n  1000 | MASE 0.9855 | SQL 0.7788 | cov 78.2%
+n3ctrl_s0                val2_heavy_tailed      n  1000 | MASE 1.5374 | SQL 1.2807 | cov 83.0%
+n3ctrl_s0                val2_intermittent      n  1000 | MASE 0.7487 | SQL 0.5939 | cov 83.6%
+n3ctrl_s0                val2_long_context      n   500 | MASE 1.0789 | SQL 0.8600 | cov 81.1%
+n3ctrl_s0                val2_long_horizon      n   500 | MASE 1.6696 | SQL 1.3187 | cov 80.5%
+n3ctrl_s0                val2_multi_seasonal    n  1000 | MASE 0.8238 | SQL 0.6490 | cov 81.1%
+n3ctrl_s0                val2_random_walk       n  1000 | MASE 5.3224 | SQL 4.2403 | cov 77.9%
+n3ctrl_s0                val2_regime_shift      n  1000 | MASE 3.8150 | SQL 3.2431 | cov 78.8%
+n3ctrl_s0                val2_seasonal          n  1000 | MASE 0.9296 | SQL 0.7351 | cov 82.2%
+n3ctrl_s0                val2_short_context     n  1000 | MASE 1.3348 | SQL 1.0733 | cov 77.4%
+n3ctrl_s0                val2_short_horizon     n  1000 | MASE 0.8618 | SQL 0.6998 | cov 80.6%
+weekly_s0                val2_ar                n  1000 | MASE 0.7429 | SQL 0.5728 | cov 79.4%
+weekly_s0                val2_external          n  1000 | MASE 0.9860 | SQL 0.7777 | cov 77.4%
+weekly_s0                val2_heavy_tailed      n  1000 | MASE 1.5490 | SQL 1.3199 | cov 82.5%
+weekly_s0                val2_intermittent      n  1000 | MASE 0.7457 | SQL 0.5942 | cov 79.6%
+weekly_s0                val2_long_context      n   500 | MASE 1.0723 | SQL 0.8521 | cov 79.2%
+weekly_s0                val2_long_horizon      n   500 | MASE 1.6580 | SQL 1.3238 | cov 78.6%
+weekly_s0                val2_multi_seasonal    n  1000 | MASE 0.8378 | SQL 0.6648 | cov 80.9%
+weekly_s0                val2_random_walk       n  1000 | MASE 5.3571 | SQL 4.2121 | cov 78.7%
+weekly_s0                val2_regime_shift      n  1000 | MASE 3.7639 | SQL 3.2716 | cov 78.5%
+weekly_s0                val2_seasonal          n  1000 | MASE 0.9220 | SQL 0.7313 | cov 81.8%
+weekly_s0                val2_short_context     n  1000 | MASE 1.3084 | SQL 1.0784 | cov 77.4%
+weekly_s0                val2_short_horizon     n  1000 | MASE 0.8820 | SQL 0.7266 | cov 81.9%
+n3ctrl_s1                val2_ar                n  1000 | MASE 0.7410 | SQL 0.5731 | cov 81.1%
+n3ctrl_s1                val2_external          n  1000 | MASE 1.0129 | SQL 0.8079 | cov 78.6%
+n3ctrl_s1                val2_heavy_tailed      n  1000 | MASE 1.5932 | SQL 1.3231 | cov 82.7%
+n3ctrl_s1                val2_intermittent      n  1000 | MASE 0.7497 | SQL 0.5942 | cov 82.4%
+n3ctrl_s1                val2_long_context      n   500 | MASE 1.1295 | SQL 0.9085 | cov 80.6%
+n3ctrl_s1                val2_long_horizon      n   500 | MASE 1.7025 | SQL 1.3276 | cov 79.7%
+n3ctrl_s1                val2_multi_seasonal    n  1000 | MASE 0.8349 | SQL 0.6545 | cov 82.4%
+n3ctrl_s1                val2_random_walk       n  1000 | MASE 5.4323 | SQL 4.2420 | cov 79.7%
+n3ctrl_s1                val2_regime_shift      n  1000 | MASE 3.9216 | SQL 3.2893 | cov 78.8%
+n3ctrl_s1                val2_seasonal          n  1000 | MASE 0.9763 | SQL 0.7647 | cov 82.1%
+n3ctrl_s1                val2_short_context     n  1000 | MASE 1.3330 | SQL 1.0724 | cov 77.8%
+n3ctrl_s1                val2_short_horizon     n  1000 | MASE 0.8741 | SQL 0.7229 | cov 81.9%
+weekly_s1                val2_ar                n  1000 | MASE 0.7417 | SQL 0.5745 | cov 79.4%
+weekly_s1                val2_external          n  1000 | MASE 1.0287 | SQL 0.7988 | cov 78.2%
+weekly_s1                val2_heavy_tailed      n  1000 | MASE 1.5795 | SQL 1.3092 | cov 81.2%
+weekly_s1                val2_intermittent      n  1000 | MASE 0.7483 | SQL 0.5934 | cov 84.0%
+weekly_s1                val2_long_context      n   500 | MASE 1.1055 | SQL 0.8919 | cov 79.1%
+weekly_s1                val2_long_horizon      n   500 | MASE 1.7019 | SQL 1.3273 | cov 79.5%
+weekly_s1                val2_multi_seasonal    n  1000 | MASE 0.8301 | SQL 0.6611 | cov 79.9%
+weekly_s1                val2_random_walk       n  1000 | MASE 5.3996 | SQL 4.1776 | cov 75.9%
+weekly_s1                val2_regime_shift      n  1000 | MASE 3.8620 | SQL 3.2350 | cov 77.2%
+weekly_s1                val2_seasonal          n  1000 | MASE 0.9642 | SQL 0.7597 | cov 80.7%
+weekly_s1                val2_short_context     n  1000 | MASE 1.3284 | SQL 1.0729 | cov 78.1%
+weekly_s1                val2_short_horizon     n  1000 | MASE 0.8831 | SQL 0.7256 | cov 80.2%
+weekly_s0   vs n3ctrl: median MASE ratio 0.9992 [0.9875, 1.0106] | mean 0.9962 | SQL 1.0066 | targeted 1.0054
+    val2_ar                0.9949
+    val2_external          1.0005
+    val2_heavy_tailed      1.0076
+    val2_intermittent      0.9959
+    val2_long_context      0.9938
+    val2_long_horizon      0.9931
+    val2_multi_seasonal    1.0170
+    val2_random_walk       1.0065
+    val2_regime_shift      0.9866
+    val2_seasonal          0.9919
+    val2_short_context     0.9802
+    val2_short_horizon     1.0234
+weekly_s1   vs n3ctrl: median MASE ratio 0.9959 [0.9861, 1.0056] | mean 0.9824 | SQL 0.9947 | targeted 0.9865
+    val2_ar                1.0009
+    val2_external          1.0155
+    val2_heavy_tailed      0.9914
+    val2_intermittent      0.9982
+    val2_long_context      0.9788
+    val2_long_horizon      0.9996
+    val2_multi_seasonal    0.9943
+    val2_random_walk       0.9940
+    val2_regime_shift      0.9848
+    val2_seasonal          0.9875
+    val2_short_context     0.9965
+    val2_short_horizon     1.0103
+n3ctrl_s0                val3_weekly_5t         n  1000 | MASE 2.0174 | SQL 1.6596 | cov 76.8%
+weekly_s0                val3_weekly_5t         n  1000 | MASE 1.8637 | SQL 1.5062 | cov 76.8%
+n3ctrl_s1                val3_weekly_5t         n  1000 | MASE 2.0121 | SQL 1.6024 | cov 74.4%
+weekly_s1                val3_weekly_5t         n  1000 | MASE 1.8529 | SQL 1.4775 | cov 81.5%
+weekly_s0   vs n3ctrl: median MASE ratio 0.9238 [0.8538, 0.9674] | mean 0.9044 | SQL 0.9076
+    val3_weekly_5t         0.9238
+weekly_s1   vs n3ctrl: median MASE ratio 0.9208 [0.8725, 0.9710] | mean 0.8699 | SQL 0.9221
+    val3_weekly_5t         0.9208
+n3ctrl_s0                val3_one_cycle         n  1000 | MASE 2.8177 | SQL 2.2974 | cov 84.1%
+n3ctrl_s0                val3_weekly_5t         n  1000 | MASE 2.0174 | SQL 1.6596 | cov 76.8%
+weekly_s0                val3_one_cycle         n  1000 | MASE 2.3369 | SQL 2.0062 | cov 77.0%
+weekly_s0                val3_weekly_5t         n  1000 | MASE 1.8637 | SQL 1.5062 | cov 76.8%
+n3ctrl_s1                val3_one_cycle         n  1000 | MASE 2.7479 | SQL 2.1928 | cov 80.4%
+n3ctrl_s1                val3_weekly_5t         n  1000 | MASE 2.0121 | SQL 1.6024 | cov 74.4%
+weekly_s1                val3_one_cycle         n  1000 | MASE 2.4078 | SQL 2.0379 | cov 82.0%
+weekly_s1                val3_weekly_5t         n  1000 | MASE 1.8529 | SQL 1.4775 | cov 81.5%
+weekly_s0   vs n3ctrl: median MASE ratio 0.8753 [0.8276, 0.9197] | mean 0.8829 | SQL 0.8902
+    val3_one_cycle         0.8294
+    val3_weekly_5t         0.9238
+weekly_s1   vs n3ctrl: median MASE ratio 0.8983 [0.8634, 0.9467] | mean 0.8791 | SQL 0.9257
+    val3_one_cycle         0.8762
+    val3_weekly_5t         0.9208
+[2026-11-30T23:54:32Z] finalist gate passed: long-context post-training, then GIFT-Eval
+[2026-11-30T23:54:32Z] train jepa_e0_n3 -> runs/approach1/jepa_e0_n3_ctrl_long (seed 0, configs/train_long.yaml)
+[2026-12-01T00:04:18Z] train jepa_e0_n3 -> runs/approach1/jepa_e0_n3_weekly_long (seed 0, configs/train_long.yaml)
+[2026-12-01T00:14:03Z] train jepa_e0_n3 -> runs/approach1/jepa_e0_n3_ctrl_long_s1 (seed 1, configs/train_long.yaml)
+[2026-12-01T00:23:51Z] train jepa_e0_n3 -> runs/approach1/jepa_e0_n3_weekly_long_s1 (seed 1, configs/train_long.yaml)
+n3ctrl_s0                val2_ar                n  1000 | MASE 0.7430 | SQL 0.5713 | cov 79.8%
+n3ctrl_s0                val2_external          n  1000 | MASE 0.9738 | SQL 0.7648 | cov 77.5%
+n3ctrl_s0                val2_heavy_tailed      n  1000 | MASE 1.5569 | SQL 1.2981 | cov 81.6%
+n3ctrl_s0                val2_intermittent      n  1000 | MASE 0.7448 | SQL 0.5885 | cov 78.9%
+n3ctrl_s0                val2_long_context      n   500 | MASE 1.0067 | SQL 0.8013 | cov 80.5%
+n3ctrl_s0                val2_long_horizon      n   500 | MASE 1.6413 | SQL 1.2967 | cov 77.8%
+n3ctrl_s0                val2_multi_seasonal    n  1000 | MASE 0.8049 | SQL 0.6352 | cov 81.9%
+n3ctrl_s0                val2_random_walk       n  1000 | MASE 5.4243 | SQL 4.2235 | cov 76.6%
+n3ctrl_s0                val2_regime_shift      n  1000 | MASE 3.7922 | SQL 3.1134 | cov 76.6%
+n3ctrl_s0                val2_seasonal          n  1000 | MASE 0.8740 | SQL 0.6954 | cov 80.7%
+n3ctrl_s0                val2_short_context     n  1000 | MASE 1.3033 | SQL 1.0397 | cov 77.2%
+n3ctrl_s0                val2_short_horizon     n  1000 | MASE 0.8482 | SQL 0.6784 | cov 79.8%
+weekly_s0                val2_ar                n  1000 | MASE 0.7401 | SQL 0.5713 | cov 80.1%
+weekly_s0                val2_external          n  1000 | MASE 0.9796 | SQL 0.7662 | cov 77.1%
+weekly_s0                val2_heavy_tailed      n  1000 | MASE 1.5461 | SQL 1.3073 | cov 82.1%
+weekly_s0                val2_intermittent      n  1000 | MASE 0.7406 | SQL 0.5879 | cov 83.3%
+weekly_s0                val2_long_context      n   500 | MASE 1.0373 | SQL 0.8064 | cov 79.2%
+weekly_s0                val2_long_horizon      n   500 | MASE 1.6324 | SQL 1.2573 | cov 78.7%
+weekly_s0                val2_multi_seasonal    n  1000 | MASE 0.8193 | SQL 0.6406 | cov 79.7%
+weekly_s0                val2_random_walk       n  1000 | MASE 5.3743 | SQL 4.1825 | cov 77.0%
+weekly_s0                val2_regime_shift      n  1000 | MASE 3.7772 | SQL 3.1444 | cov 78.1%
+weekly_s0                val2_seasonal          n  1000 | MASE 0.8912 | SQL 0.6993 | cov 80.4%
+weekly_s0                val2_short_context     n  1000 | MASE 1.3004 | SQL 1.0512 | cov 77.6%
+weekly_s0                val2_short_horizon     n  1000 | MASE 0.8594 | SQL 0.6929 | cov 80.0%
+n3ctrl_s1                val2_ar                n  1000 | MASE 0.7396 | SQL 0.5702 | cov 79.3%
+n3ctrl_s1                val2_external          n  1000 | MASE 1.0023 | SQL 0.7892 | cov 76.8%
+n3ctrl_s1                val2_heavy_tailed      n  1000 | MASE 1.5759 | SQL 1.3040 | cov 81.5%
+n3ctrl_s1                val2_intermittent      n  1000 | MASE 0.7463 | SQL 0.5906 | cov 84.0%
+n3ctrl_s1                val2_long_context      n   500 | MASE 1.0662 | SQL 0.8510 | cov 79.7%
+n3ctrl_s1                val2_long_horizon      n   500 | MASE 1.6140 | SQL 1.2871 | cov 78.0%
+n3ctrl_s1                val2_multi_seasonal    n  1000 | MASE 0.8157 | SQL 0.6406 | cov 79.0%
+n3ctrl_s1                val2_random_walk       n  1000 | MASE 5.4652 | SQL 4.2045 | cov 76.1%
+n3ctrl_s1                val2_regime_shift      n  1000 | MASE 3.7914 | SQL 3.1639 | cov 77.3%
+n3ctrl_s1                val2_seasonal          n  1000 | MASE 0.9464 | SQL 0.7452 | cov 80.1%
+n3ctrl_s1                val2_short_context     n  1000 | MASE 1.3304 | SQL 1.0570 | cov 75.1%
+n3ctrl_s1                val2_short_horizon     n  1000 | MASE 0.8687 | SQL 0.6980 | cov 79.4%
+weekly_s1                val2_ar                n  1000 | MASE 0.7402 | SQL 0.5726 | cov 80.1%
+weekly_s1                val2_external          n  1000 | MASE 1.0042 | SQL 0.7903 | cov 78.0%
+weekly_s1                val2_heavy_tailed      n  1000 | MASE 1.5263 | SQL 1.2905 | cov 82.2%
+weekly_s1                val2_intermittent      n  1000 | MASE 0.7443 | SQL 0.5898 | cov 83.0%
+weekly_s1                val2_long_context      n   500 | MASE 1.0224 | SQL 0.8210 | cov 79.8%
+weekly_s1                val2_long_horizon      n   500 | MASE 1.6471 | SQL 1.3028 | cov 78.6%
+weekly_s1                val2_multi_seasonal    n  1000 | MASE 0.8138 | SQL 0.6413 | cov 80.6%
+weekly_s1                val2_random_walk       n  1000 | MASE 5.4371 | SQL 4.2279 | cov 77.2%
+weekly_s1                val2_regime_shift      n  1000 | MASE 3.7809 | SQL 3.1898 | cov 78.0%
+weekly_s1                val2_seasonal          n  1000 | MASE 0.9160 | SQL 0.7310 | cov 81.0%
+weekly_s1                val2_short_context     n  1000 | MASE 1.3125 | SQL 1.0460 | cov 77.6%
+weekly_s1                val2_short_horizon     n  1000 | MASE 0.8537 | SQL 0.6892 | cov 80.2%
+weekly_s0   vs n3ctrl: median MASE ratio 1.0041 [0.9954, 1.0146] | mean 0.9983 | SQL 1.0025 | targeted 1.0242
+    val2_ar                0.9961
+    val2_external          1.0059
+    val2_heavy_tailed      0.9931
+    val2_intermittent      0.9944
+    val2_long_context      1.0304
+    val2_long_horizon      0.9946
+    val2_multi_seasonal    1.0180
+    val2_random_walk       0.9908
+    val2_regime_shift      0.9960
+    val2_seasonal          1.0197
+    val2_short_context     0.9978
+    val2_short_horizon     1.0132
+weekly_s1   vs n3ctrl: median MASE ratio 0.9894 [0.9807, 0.9998] | mean 0.9606 | SQL 0.9952 | targeted 0.9781
+    val2_ar                1.0009
+    val2_external          1.0019
+    val2_heavy_tailed      0.9685
+    val2_intermittent      0.9974
+    val2_long_context      0.9590
+    val2_long_horizon      1.0205
+    val2_multi_seasonal    0.9977
+    val2_random_walk       0.9949
+    val2_regime_shift      0.9972
+    val2_seasonal          0.9678
+    val2_short_context     0.9865
+    val2_short_horizon     0.9828
+n3ctrl_s0                val3_weekly_5t         n  1000 | MASE 1.9412 | SQL 1.5505 | cov 72.9%
+weekly_s0                val3_weekly_5t         n  1000 | MASE 1.9016 | SQL 1.5087 | cov 76.2%
+n3ctrl_s1                val3_weekly_5t         n  1000 | MASE 1.9938 | SQL 1.5610 | cov 74.6%
+weekly_s1                val3_weekly_5t         n  1000 | MASE 1.9049 | SQL 1.5199 | cov 75.5%
+weekly_s0   vs n3ctrl: median MASE ratio 0.9796 [0.9233, 1.0183] | mean 0.9542 | SQL 0.9730
+    val3_weekly_5t         0.9796
+weekly_s1   vs n3ctrl: median MASE ratio 0.9554 [0.9166, 0.9948] | mean 0.9783 | SQL 0.9736
+    val3_weekly_5t         0.9554
+n3ctrl_s0                val3_one_cycle         n  1000 | MASE 2.5031 | SQL 2.0655 | cov 80.7%
+n3ctrl_s0                val3_weekly_5t         n  1000 | MASE 1.9412 | SQL 1.5505 | cov 72.9%
+weekly_s0                val3_one_cycle         n  1000 | MASE 2.3559 | SQL 1.9299 | cov 81.5%
+weekly_s0                val3_weekly_5t         n  1000 | MASE 1.9016 | SQL 1.5087 | cov 76.2%
+n3ctrl_s1                val3_one_cycle         n  1000 | MASE 2.5454 | SQL 2.1499 | cov 80.6%
+n3ctrl_s1                val3_weekly_5t         n  1000 | MASE 1.9938 | SQL 1.5610 | cov 74.6%
+weekly_s1                val3_one_cycle         n  1000 | MASE 2.2938 | SQL 1.8874 | cov 82.3%
+weekly_s1                val3_weekly_5t         n  1000 | MASE 1.9049 | SQL 1.5199 | cov 75.5%
+weekly_s0   vs n3ctrl: median MASE ratio 0.9602 [0.9030, 0.9930] | mean 0.9395 | SQL 0.9535
+    val3_one_cycle         0.9412
+    val3_weekly_5t         0.9796
+weekly_s1   vs n3ctrl: median MASE ratio 0.9279 [0.8933, 0.9819] | mean 0.9517 | SQL 0.9245
+    val3_one_cycle         0.9012
+    val3_weekly_5t         0.9554
+Fetching 175 files:   0%|          | 0/175 [00:00<?, ?it/s]Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Fetching 175 files:   1%|          | 1/175 [00:00<00:27,  6.33it/s]Fetching 175 files:   3%|▎         | 6/175 [00:00<00:07, 22.98it/s]Fetching 175 files:   6%|▌         | 10/175 [00:00<00:06, 24.61it/s]Fetching 175 files:   7%|▋         | 13/175 [00:00<00:07, 21.81it/s]Fetching 175 files:   9%|▉         | 16/175 [00:00<00:09, 16.14it/s]Fetching 175 files:  10%|█         | 18/175 [00:01<00:13, 11.63it/s]Fetching 175 files:  11%|█▏        | 20/175 [00:01<00:11, 13.00it/s]Fetching 175 files:  13%|█▎        | 22/175 [00:01<00:11, 13.25it/s]Fetching 175 files:  14%|█▍        | 25/175 [00:01<00:09, 15.95it/s]Fetching 175 files:  16%|█▌        | 28/175 [00:01<00:08, 16.71it/s]Fetching 175 files:  18%|█▊        | 31/175 [00:01<00:08, 17.02it/s]Fetching 175 files:  19%|█▉        | 33/175 [00:02<00:08, 16.09it/s]Fetching 175 files:  20%|██        | 35/175 [00:02<00:19,  7.07it/s]Fetching 175 files:  21%|██        | 37/175 [00:02<00:16,  8.16it/s]Fetching 175 files:  23%|██▎       | 40/175 [00:03<00:13,  9.71it/s]Fetching 175 files:  24%|██▍       | 42/175 [00:03<00:12, 10.51it/s]Fetching 175 files:  25%|██▌       | 44/175 [00:03<00:12, 10.33it/s]Fetching 175 files:  26%|██▋       | 46/175 [00:03<00:11, 11.23it/s]Fetching 175 files:  27%|██▋       | 48/175 [00:04<00:14,  8.54it/s]Fetching 175 files:  29%|██▊       | 50/175 [00:04<00:12,  9.62it/s]Fetching 175 files:  30%|██▉       | 52/175 [00:04<00:11, 10.68it/s]Fetching 175 files:  31%|███       | 54/175 [00:04<00:10, 11.73it/s]Fetching 175 files:  32%|███▏      | 56/175 [00:04<00:11, 10.04it/s]Fetching 175 files:  33%|███▎      | 58/175 [00:04<00:10, 10.84it/s]Fetching 175 files:  34%|███▍      | 60/175 [00:06<00:33,  3.47it/s]Fetching 175 files:  35%|███▍      | 61/175 [00:06<00:29,  3.82it/s]Fetching 175 files:  35%|███▌      | 62/175 [00:06<00:26,  4.21it/s]Fetching 175 files:  36%|███▌      | 63/175 [00:08<01:01,  1.81it/s]Fetching 175 files:  37%|███▋      | 64/175 [00:08<00:50,  2.21it/s]Fetching 175 files:  37%|███▋      | 65/175 [00:08<00:40,  2.68it/s]Fetching 175 files:  38%|███▊      | 66/175 [00:08<00:34,  3.17it/s]Fetching 175 files:  38%|███▊      | 67/175 [00:08<00:28,  3.75it/s]Fetching 175 files:  39%|███▉      | 68/175 [00:08<00:24,  4.34it/s]Fetching 175 files:  39%|███▉      | 69/175 [00:09<00:28,  3.77it/s]Fetching 175 files:  40%|████      | 70/175 [00:09<00:24,  4.35it/s]Fetching 175 files:  41%|████      | 71/175 [00:09<00:21,  4.92it/s]Fetching 175 files:  41%|████      | 72/175 [00:09<00:24,  4.16it/s]Fetching 175 files:  42%|████▏     | 73/175 [00:10<00:21,  4.76it/s]Fetching 175 files:  42%|████▏     | 74/175 [00:10<00:19,  5.27it/s]Fetching 175 files:  43%|████▎     | 75/175 [00:10<00:22,  4.49it/s]Fetching 175 files:  43%|████▎     | 76/175 [00:10<00:19,  5.04it/s]Fetching 175 files:  44%|████▍     | 77/175 [00:10<00:17,  5.54it/s]Fetching 175 files:  45%|████▍     | 78/175 [00:11<00:32,  2.95it/s]Fetching 175 files:  45%|████▌     | 79/175 [00:11<00:26,  3.58it/s]Fetching 175 files:  46%|████▋     | 81/175 [00:11<00:17,  5.48it/s]Fetching 175 files:  47%|████▋     | 82/175 [00:11<00:15,  5.83it/s]Fetching 175 files:  48%|████▊     | 84/175 [00:12<00:11,  7.73it/s]Fetching 175 files:  49%|████▊     | 85/175 [00:12<00:11,  7.56it/s]Fetching 175 files:  49%|████▉     | 86/175 [00:12<00:11,  7.49it/s]Fetching 175 files:  50%|████▉     | 87/175 [00:12<00:14,  6.27it/s]Fetching 175 files:  50%|█████     | 88/175 [00:12<00:14,  6.11it/s]Fetching 175 files:  51%|█████     | 89/175 [00:12<00:13,  6.36it/s]Fetching 175 files:  51%|█████▏    | 90/175 [00:13<00:12,  6.57it/s]Fetching 175 files:  52%|█████▏    | 91/175 [00:13<00:15,  5.27it/s]Fetching 175 files:  53%|█████▎    | 92/175 [00:13<00:14,  5.83it/s]Fetching 175 files:  54%|█████▎    | 94/175 [00:13<00:10,  7.93it/s]Fetching 175 files:  54%|█████▍    | 95/175 [00:13<00:10,  7.69it/s]Fetching 175 files:  55%|█████▍    | 96/175 [00:13<00:10,  7.55it/s]Fetching 175 files:  56%|█████▌    | 98/175 [00:14<00:23,  3.28it/s]Fetching 175 files:  58%|█████▊    | 101/175 [00:15<00:13,  5.51it/s]Fetching 175 files:  59%|█████▉    | 103/175 [00:15<00:11,  6.49it/s]Fetching 175 files:  60%|██████    | 105/175 [00:15<00:10,  6.69it/s]Fetching 175 files:  61%|██████    | 106/175 [00:15<00:11,  5.81it/s]Fetching 175 files:  61%|██████    | 107/175 [00:15<00:11,  6.03it/s]Fetching 175 files:  62%|██████▏   | 108/175 [00:16<00:10,  6.25it/s]Fetching 175 files:  62%|██████▏   | 109/175 [00:16<00:10,  6.31it/s]Fetching 175 files:  63%|██████▎   | 111/175 [00:16<00:07,  8.14it/s]Fetching 175 files:  65%|██████▍   | 113/175 [00:16<00:06,  9.52it/s]Fetching 175 files:  66%|██████▌   | 115/175 [00:17<00:09,  6.13it/s]Fetching 175 files:  67%|██████▋   | 117/175 [00:17<00:07,  7.56it/s]Fetching 175 files:  68%|██████▊   | 119/175 [00:17<00:07,  7.98it/s]Fetching 175 files:  69%|██████▊   | 120/175 [00:17<00:07,  7.84it/s]Fetching 175 files:  69%|██████▉   | 121/175 [00:17<00:07,  6.76it/s]Fetching 175 files:  70%|██████▉   | 122/175 [00:17<00:07,  6.85it/s]Fetching 175 files:  70%|███████   | 123/175 [00:18<00:07,  6.89it/s]Fetching 175 files:  71%|███████▏  | 125/175 [00:18<00:06,  7.84it/s]Fetching 175 files:  72%|███████▏  | 126/175 [00:18<00:06,  7.69it/s]Fetching 175 files:  73%|███████▎  | 127/175 [00:19<00:12,  3.94it/s]Fetching 175 files:  73%|███████▎  | 128/175 [00:19<00:10,  4.46it/s]Fetching 175 files:  74%|███████▎  | 129/175 [00:19<00:09,  4.95it/s]Fetching 175 files:  74%|███████▍  | 130/175 [00:19<00:10,  4.37it/s]Fetching 175 files:  75%|███████▍  | 131/175 [00:19<00:08,  4.93it/s]Fetching 175 files:  77%|███████▋  | 134/175 [00:19<00:04,  8.55it/s]Fetching 175 files:  78%|███████▊  | 136/175 [00:20<00:03,  9.96it/s]Fetching 175 files:  79%|███████▉  | 138/175 [00:20<00:04,  8.88it/s]Fetching 175 files:  80%|████████  | 140/175 [00:21<00:06,  5.55it/s]Fetching 175 files:  81%|████████  | 142/175 [00:21<00:04,  6.87it/s]Fetching 175 files:  82%|████████▏ | 144/175 [00:21<00:03,  8.48it/s]Fetching 175 files:  83%|████████▎ | 146/175 [00:21<00:02,  9.71it/s]Fetching 175 files:  85%|████████▍ | 148/175 [00:21<00:02, 10.80it/s]Fetching 175 files:  86%|████████▌ | 150/175 [00:21<00:02, 10.65it/s]Fetching 175 files:  87%|████████▋ | 153/175 [00:21<00:01, 13.24it/s]Fetching 175 files:  89%|████████▊ | 155/175 [00:22<00:01, 11.98it/s]Fetching 175 files:  90%|████████▉ | 157/175 [00:22<00:01, 12.58it/s]Fetching 175 files:  91%|█████████ | 159/175 [00:22<00:01, 12.96it/s]Fetching 175 files:  92%|█████████▏| 161/175 [00:22<00:01, 10.95it/s]Fetching 175 files:  93%|█████████▎| 163/175 [00:22<00:01, 11.79it/s]Fetching 175 files:  94%|█████████▍| 165/175 [00:22<00:00, 12.46it/s]Fetching 175 files:  95%|█████████▌| 167/175 [00:23<00:00, 10.67it/s]Fetching 175 files:  97%|█████████▋| 170/175 [00:23<00:00, 13.24it/s]Fetching 175 files:  98%|█████████▊| 172/175 [00:23<00:00,  9.97it/s]Fetching 175 files:  99%|█████████▉| 174/175 [00:25<00:00,  3.22it/s]Fetching 175 files: 100%|██████████| 175/175 [00:26<00:00,  2.58it/s]Fetching 175 files: 100%|██████████| 175/175 [00:26<00:00,  6.66it/s]
+/home/arnov/tsfm/data/gift_eval
+[2026-12-01T00:34:40Z] GIFT-Eval runs/approach1/jepa_e0_n3_weekly_long
+runs/approach1/jepa_e0_n3_weekly_long/best.pt: 4,247,904 params on cuda | symmetric averaging True | context ensemble - | full horizon True
+m4_yearly/A/short                        n=22974   pl=6     MASE 3.686  ND 0.157
+m4_quarterly/Q/short                     n=24000   pl=8     MASE 1.290  ND 0.100
+m4_monthly/M/short                       n=48000   pl=18    MASE 0.991  ND 0.120
+m4_weekly/W/short                        n=359     pl=13    MASE 2.266  ND 0.053
+m4_daily/D/short                         n=4227    pl=14    MASE 3.263  ND 0.028
+m4_hourly/H/short                        n=414     pl=48    MASE 1.183  ND 0.041
+electricity/15T/short                    n=7400    pl=48    MASE 1.210  ND 0.129
+electricity/15T/medium                   n=7400    pl=480   MASE 0.897  ND 0.102
+electricity/15T/long                     n=7400    pl=720   MASE 0.952  ND 0.101
+electricity/H/short                      n=7400    pl=48    MASE 1.131  ND 0.097
+electricity/H/medium                     n=2960    pl=480   MASE 1.231  ND 0.111
+electricity/H/long                       n=1850    pl=720   MASE 1.340  ND 0.128
+electricity/D/short                      n=1850    pl=30    MASE 1.507  ND 0.076
+electricity/W/short                      n=1110    pl=8     MASE 1.601  ND 0.071
+solar/10T/short                          n=2740    pl=48    MASE 1.322  ND 0.872
+solar/10T/medium                         n=1507    pl=480   MASE 0.961  ND 0.487
+solar/10T/long                           n=1096    pl=720   MASE 0.961  ND 0.475
+solar/H/short                            n=2603    pl=48    MASE 1.002  ND 0.479
+solar/H/medium                           n=274     pl=480   MASE 1.040  ND 0.491
+solar/H/long                             n=274     pl=720   MASE 1.123  ND 0.512
+solar/D/short                            n=274     pl=30    MASE 0.984  ND 0.365
+solar/W/short                            n=137     pl=8     MASE 1.486  ND 0.276
+hospital/M/short                         n=767     pl=12    MASE 0.775  ND 0.068
+covid_deaths/D/short                     n=266     pl=30    MASE 35.855  ND 0.055
+us_births/D/short                        n=20      pl=30    MASE 0.466  ND 0.030
+us_births/M/short                        n=2       pl=12    MASE 1.100  ND 0.030
+us_births/W/short                        n=14      pl=8     MASE 1.206  ND 0.018
+saugeen/D/short                          n=20      pl=30    MASE 3.127  ND 0.456
+saugeen/M/short                          n=7       pl=12    MASE 0.726  ND 0.372
+saugeen/W/short                          n=20      pl=8     MASE 1.285  ND 0.478
+temperature_rain/D/short                 n=96216   pl=30    MASE 1.429  ND 0.714
+kdd_cup_2018/H/short                     n=5400    pl=48    MASE 0.974  ND 0.489
+kdd_cup_2018/H/medium                    n=540     pl=480   MASE 1.065  ND 0.549
+kdd_cup_2018/H/long                      n=540     pl=720   MASE 1.032  ND 0.581
+kdd_cup_2018/D/short                     n=540     pl=30    MASE 1.172  ND 0.465
+car_parts/M/short                        n=2674    pl=12    MASE 0.914  ND 1.221
+restaurant/D/short                       n=807     pl=30    MASE 0.737  ND 0.351
+hierarchical_sales/D/short               n=826     pl=30    MASE 0.812  ND 0.763
+hierarchical_sales/W/short               n=472     pl=8     MASE 0.732  ND 0.416
+loop_seattle/5T/short                    n=6460    pl=48    MASE 0.643  ND 0.070
+loop_seattle/5T/medium                   n=6460    pl=480   MASE 0.980  ND 0.111
+loop_seattle/5T/long                     n=4845    pl=720   MASE 1.015  ND 0.114
+loop_seattle/H/short                     n=6137    pl=48    MASE 0.910  ND 0.080
+loop_seattle/H/medium                    n=646     pl=480   MASE 0.949  ND 0.082
+loop_seattle/H/long                      n=646     pl=720   MASE 0.945  ND 0.081
+loop_seattle/D/short                     n=646     pl=30    MASE 0.917  ND 0.054
+sz_taxi/15T/short                        n=1092    pl=48    MASE 0.554  ND 0.259
+sz_taxi/15T/medium                       n=156     pl=480   MASE 0.553  ND 0.264
+sz_taxi/15T/long                         n=156     pl=720   MASE 0.531  ND 0.260
+sz_taxi/H/short                          n=312     pl=48    MASE 0.591  ND 0.180
+m_dense/H/short                          n=600     pl=48    MASE 0.985  ND 0.203
+m_dense/H/medium                         n=120     pl=480   MASE 0.885  ND 0.184
+m_dense/H/long                           n=90      pl=720   MASE 0.889  ND 0.184
+m_dense/D/short                          n=90      pl=30    MASE 0.792  ND 0.097
+ett1/15T/short                           n=140     pl=48    MASE 0.725  ND 0.211
+ett1/15T/medium                          n=105     pl=480   MASE 1.060  ND 0.314
+ett1/15T/long                            n=70      pl=720   MASE 1.081  ND 0.315
+ett1/H/short                             n=140     pl=48    MASE 0.899  ND 0.251
+ett1/H/medium                            n=28      pl=480   MASE 1.354  ND 0.352
+ett1/H/long                              n=21      pl=720   MASE 1.441  ND 0.362
+ett1/D/short                             n=21      pl=30    MASE 1.704  ND 0.373
+ett1/W/short                             n=14      pl=8     MASE 1.728  ND 0.383
+ett2/15T/short                           n=140     pl=48    MASE 0.790  ND 0.088
+ett2/15T/medium                          n=105     pl=480   MASE 0.897  ND 0.116
+ett2/15T/long                            n=70      pl=720   MASE 0.941  ND 0.121
+ett2/H/short                             n=140     pl=48    MASE 0.775  ND 0.086
+ett2/H/medium                            n=28      pl=480   MASE 1.108  ND 0.136
+ett2/H/long                              n=21      pl=720   MASE 1.174  ND 0.145
+ett2/D/short                             n=21      pl=30    MASE 1.370  ND 0.115
+ett2/W/short                             n=14      pl=8     MASE 0.799  ND 0.101
+jena_weather/10T/short                   n=420     pl=48    MASE 0.302  ND 0.037
+jena_weather/10T/medium                  n=231     pl=480   MASE 0.621  ND 0.062
+jena_weather/10T/long                    n=168     pl=720   MASE 0.666  ND 0.061
+jena_weather/H/short                     n=399     pl=48    MASE 0.548  ND 0.055
+jena_weather/H/medium                    n=42      pl=480   MASE 0.893  ND 0.073
+jena_weather/H/long                      n=42      pl=720   MASE 1.167  ND 0.082
+jena_weather/D/short                     n=42      pl=30    MASE 1.351  ND 0.062
+bitbrains_fast_storage/5T/short          n=45000   pl=48    MASE 0.790  ND 0.585
+bitbrains_fast_storage/5T/medium         n=5000    pl=480   MASE 1.158  ND 0.946
+bitbrains_fast_storage/5T/long           n=5000    pl=720   MASE 1.053  ND 1.093
+bitbrains_fast_storage/H/short           n=5000    pl=48    MASE 1.240  ND 1.107
+bitbrains_rnd/5T/short                   n=18000   pl=48    MASE 1.793  ND 0.545
+bitbrains_rnd/5T/medium                  n=2000    pl=480   MASE 4.557  ND 0.993
+bitbrains_rnd/5T/long                    n=2000    pl=720   MASE 3.526  ND 0.834
+bitbrains_rnd/H/short                    n=2000    pl=48    MASE 6.066  ND 0.829
+bizitobs_application/10S/short           n=30      pl=60    MASE 1.315  ND 0.017
+bizitobs_application/10S/medium          n=4       pl=600   MASE 2.265  ND 0.038
+bizitobs_application/10S/long            n=2       pl=900   MASE 3.469  ND 0.060
+bizitobs_service/10S/short               n=630     pl=60    MASE 0.889  ND 0.016
+bizitobs_service/10S/medium              n=84      pl=600   MASE 1.172  ND 0.037
+bizitobs_service/10S/long                n=42      pl=900   MASE 1.539  ND 0.060
+bizitobs_l2c/5T/short                    n=140     pl=48    MASE 0.280  ND 0.093
+bizitobs_l2c/5T/medium                   n=49      pl=480   MASE 0.779  ND 0.424
+bizitobs_l2c/5T/long                     n=35      pl=720   MASE 1.152  ND 0.695
+bizitobs_l2c/H/short                     n=42      pl=48    MASE 0.517  ND 0.282
+bizitobs_l2c/H/medium                    n=7       pl=480   MASE 0.554  ND 0.331
+bizitobs_l2c/H/long                      n=7       pl=720   MASE 0.609  ND 0.351
+97 configs in 137s
+# GIFT-Eval — jepa_e0_n3_weekly_long_s0_ctx2048_fh_sym
+
+Geometric mean over configs of MASE / Seasonal-Naive MASE (lower is better; < 1 beats seasonal naive).
+
+| model | all | short | medium | long |
+|---|---:|---:|---:|---:|
+| **jepa_e0_n3_weekly_long_s0_ctx2048_fh_sym** | 0.792 | 0.762 | 0.809 | 0.857 |
+| Seasonal_Naive (official) | 1.000 | 1.000 | 1.000 | 1.000 |
+| Naive (official) | 1.270 | 1.143 | 1.463 | 1.453 |
+| chronos_bolt_small (official) | 0.822 | 0.742 | 0.920 | 0.962 |
+| Timestral-5M (official) | 0.705 | 0.673 | 0.737 | 0.759 |
+| Timestral-28M (official) | 0.678 | 0.652 | 0.701 | 0.725 |
+-> reports/research/06b_hebdo/gift/jepa_e0_n3_weekly_long_s0_ctx2048_fh_sym.csv, reports/research/06b_hebdo/gift/jepa_e0_n3_weekly_long_s0_ctx2048_fh_sym.md
+candidate=0.791732919 Timestral-5M=0.704905349 ratio=1.123176210 wins=False
+[2026-12-01T00:37:00Z] GIFT-Eval runs/approach1/jepa_e0_n3_ctrl_long
+runs/approach1/jepa_e0_n3_ctrl_long/best.pt: 4,247,904 params on cuda | symmetric averaging True | context ensemble - | full horizon True
+m4_yearly/A/short                        n=22974   pl=6     MASE 3.960  ND 0.169
+m4_quarterly/Q/short                     n=24000   pl=8     MASE 1.309  ND 0.101
+m4_monthly/M/short                       n=48000   pl=18    MASE 0.993  ND 0.120
+m4_weekly/W/short                        n=359     pl=13    MASE 2.252  ND 0.053
+m4_daily/D/short                         n=4227    pl=14    MASE 3.273  ND 0.027
+m4_hourly/H/short                        n=414     pl=48    MASE 1.235  ND 0.035
+electricity/15T/short                    n=7400    pl=48    MASE 1.193  ND 0.127
+electricity/15T/medium                   n=7400    pl=480   MASE 0.898  ND 0.100
+electricity/15T/long                     n=7400    pl=720   MASE 0.948  ND 0.099
+electricity/H/short                      n=7400    pl=48    MASE 1.117  ND 0.097
+electricity/H/medium                     n=2960    pl=480   MASE 1.227  ND 0.109
+electricity/H/long                       n=1850    pl=720   MASE 1.346  ND 0.129
+electricity/D/short                      n=1850    pl=30    MASE 1.520  ND 0.075
+electricity/W/short                      n=1110    pl=8     MASE 1.583  ND 0.066
+solar/10T/short                          n=2740    pl=48    MASE 1.195  ND 0.789
+solar/10T/medium                         n=1507    pl=480   MASE 0.906  ND 0.458
+solar/10T/long                           n=1096    pl=720   MASE 0.960  ND 0.476
+solar/H/short                            n=2603    pl=48    MASE 0.932  ND 0.446
+solar/H/medium                           n=274     pl=480   MASE 0.970  ND 0.458
+solar/H/long                             n=274     pl=720   MASE 1.029  ND 0.469
+solar/D/short                            n=274     pl=30    MASE 1.000  ND 0.370
+solar/W/short                            n=137     pl=8     MASE 1.442  ND 0.268
+hospital/M/short                         n=767     pl=12    MASE 0.772  ND 0.067
+covid_deaths/D/short                     n=266     pl=30    MASE 36.613  ND 0.055
+us_births/D/short                        n=20      pl=30    MASE 0.454  ND 0.029
+us_births/M/short                        n=2       pl=12    MASE 1.164  ND 0.032
+us_births/W/short                        n=14      pl=8     MASE 1.210  ND 0.018
+saugeen/D/short                          n=20      pl=30    MASE 3.042  ND 0.444
+saugeen/M/short                          n=7       pl=12    MASE 0.700  ND 0.359
+saugeen/W/short                          n=20      pl=8     MASE 1.285  ND 0.478
+temperature_rain/D/short                 n=96216   pl=30    MASE 1.412  ND 0.707
+kdd_cup_2018/H/short                     n=5400    pl=48    MASE 0.979  ND 0.493
+kdd_cup_2018/H/medium                    n=540     pl=480   MASE 1.083  ND 0.560
+kdd_cup_2018/H/long                      n=540     pl=720   MASE 1.052  ND 0.594
+kdd_cup_2018/D/short                     n=540     pl=30    MASE 1.180  ND 0.469
+car_parts/M/short                        n=2674    pl=12    MASE 0.914  ND 1.225
+restaurant/D/short                       n=807     pl=30    MASE 0.734  ND 0.351
+hierarchical_sales/D/short               n=826     pl=30    MASE 0.812  ND 0.764
+hierarchical_sales/W/short               n=472     pl=8     MASE 0.733  ND 0.417
+loop_seattle/5T/short                    n=6460    pl=48    MASE 0.629  ND 0.069
+loop_seattle/5T/medium                   n=6460    pl=480   MASE 0.988  ND 0.112
+loop_seattle/5T/long                     n=4845    pl=720   MASE 1.006  ND 0.113
+loop_seattle/H/short                     n=6137    pl=48    MASE 0.926  ND 0.081
+loop_seattle/H/medium                    n=646     pl=480   MASE 0.973  ND 0.084
+loop_seattle/H/long                      n=646     pl=720   MASE 0.951  ND 0.082
+loop_seattle/D/short                     n=646     pl=30    MASE 0.914  ND 0.054
+sz_taxi/15T/short                        n=1092    pl=48    MASE 0.552  ND 0.259
+sz_taxi/15T/medium                       n=156     pl=480   MASE 0.550  ND 0.263
+sz_taxi/15T/long                         n=156     pl=720   MASE 0.533  ND 0.261
+sz_taxi/H/short                          n=312     pl=48    MASE 0.592  ND 0.181
+m_dense/H/short                          n=600     pl=48    MASE 0.934  ND 0.193
+m_dense/H/medium                         n=120     pl=480   MASE 0.858  ND 0.179
+m_dense/H/long                           n=90      pl=720   MASE 0.873  ND 0.182
+m_dense/D/short                          n=90      pl=30    MASE 0.810  ND 0.098
+ett1/15T/short                           n=140     pl=48    MASE 0.705  ND 0.207
+ett1/15T/medium                          n=105     pl=480   MASE 1.044  ND 0.309
+ett1/15T/long                            n=70      pl=720   MASE 1.064  ND 0.309
+ett1/H/short                             n=140     pl=48    MASE 0.860  ND 0.239
+ett1/H/medium                            n=28      pl=480   MASE 1.327  ND 0.345
+ett1/H/long                              n=21      pl=720   MASE 1.439  ND 0.366
+ett1/D/short                             n=21      pl=30    MASE 1.711  ND 0.367
+ett1/W/short                             n=14      pl=8     MASE 1.596  ND 0.348
+ett2/15T/short                           n=140     pl=48    MASE 0.783  ND 0.085
+ett2/15T/medium                          n=105     pl=480   MASE 0.914  ND 0.117
+ett2/15T/long                            n=70      pl=720   MASE 0.963  ND 0.124
+ett2/H/short                             n=140     pl=48    MASE 0.787  ND 0.087
+ett2/H/medium                            n=28      pl=480   MASE 1.184  ND 0.146
+ett2/H/long                              n=21      pl=720   MASE 1.257  ND 0.156
+ett2/D/short                             n=21      pl=30    MASE 1.323  ND 0.114
+ett2/W/short                             n=14      pl=8     MASE 0.962  ND 0.119
+jena_weather/10T/short                   n=420     pl=48    MASE 0.299  ND 0.037
+jena_weather/10T/medium                  n=231     pl=480   MASE 0.631  ND 0.060
+jena_weather/10T/long                    n=168     pl=720   MASE 0.675  ND 0.062
+jena_weather/H/short                     n=399     pl=48    MASE 0.551  ND 0.053
+jena_weather/H/medium                    n=42      pl=480   MASE 0.972  ND 0.077
+jena_weather/H/long                      n=42      pl=720   MASE 1.216  ND 0.086
+jena_weather/D/short                     n=42      pl=30    MASE 1.319  ND 0.060
+bitbrains_fast_storage/5T/short          n=45000   pl=48    MASE 0.788  ND 0.578
+bitbrains_fast_storage/5T/medium         n=5000    pl=480   MASE 1.140  ND 0.958
+bitbrains_fast_storage/5T/long           n=5000    pl=720   MASE 1.034  ND 1.136
+bitbrains_fast_storage/H/short           n=5000    pl=48    MASE 1.247  ND 1.165
+bitbrains_rnd/5T/short                   n=18000   pl=48    MASE 1.792  ND 0.541
+bitbrains_rnd/5T/medium                  n=2000    pl=480   MASE 4.530  ND 0.896
+bitbrains_rnd/5T/long                    n=2000    pl=720   MASE 3.483  ND 0.807
+bitbrains_rnd/H/short                    n=2000    pl=48    MASE 6.068  ND 0.844
+bizitobs_application/10S/short           n=30      pl=60    MASE 1.427  ND 0.019
+bizitobs_application/10S/medium          n=4       pl=600   MASE 2.205  ND 0.040
+bizitobs_application/10S/long            n=2       pl=900   MASE 2.892  ND 0.052
+bizitobs_service/10S/short               n=630     pl=60    MASE 0.843  ND 0.016
+bizitobs_service/10S/medium              n=84      pl=600   MASE 1.135  ND 0.035
+bizitobs_service/10S/long                n=42      pl=900   MASE 1.366  ND 0.055
+bizitobs_l2c/5T/short                    n=140     pl=48    MASE 0.275  ND 0.092
+bizitobs_l2c/5T/medium                   n=49      pl=480   MASE 0.774  ND 0.419
+bizitobs_l2c/5T/long                     n=35      pl=720   MASE 1.168  ND 0.699
+bizitobs_l2c/H/short                     n=42      pl=48    MASE 0.503  ND 0.278
+bizitobs_l2c/H/medium                    n=7       pl=480   MASE 0.520  ND 0.310
+bizitobs_l2c/H/long                      n=7       pl=720   MASE 0.584  ND 0.330
+97 configs in 136s
+# GIFT-Eval — jepa_e0_n3_ctrl_long_s0_ctx2048_fh_sym
+
+Geometric mean over configs of MASE / Seasonal-Naive MASE (lower is better; < 1 beats seasonal naive).
+
+| model | all | short | medium | long |
+|---|---:|---:|---:|---:|
+| **jepa_e0_n3_ctrl_long_s0_ctx2048_fh_sym** | 0.787 | 0.759 | 0.805 | 0.844 |
+| Seasonal_Naive (official) | 1.000 | 1.000 | 1.000 | 1.000 |
+| Naive (official) | 1.270 | 1.143 | 1.463 | 1.453 |
+| chronos_bolt_small (official) | 0.822 | 0.742 | 0.920 | 0.962 |
+| Timestral-5M (official) | 0.705 | 0.673 | 0.737 | 0.759 |
+| Timestral-28M (official) | 0.678 | 0.652 | 0.701 | 0.725 |
+-> reports/research/06b_hebdo/gift/jepa_e0_n3_ctrl_long_s0_ctx2048_fh_sym.csv, reports/research/06b_hebdo/gift/jepa_e0_n3_ctrl_long_s0_ctx2048_fh_sym.md
+candidate=0.786811869 Timestral-5M=0.704905349 ratio=1.116195061 wins=False
+paired vs jepa_e0_n3_ctrl_long_s0_ctx2048_fh_sym
+
+| run | ratio of aggregates | 95 % bootstrap | wins | by term (short / med / long) |
+|---|---:|---:|---:|---|
+| jepa_e0_n3_weekly_long_s0_ctx2048_fh_sym | 1.006 | [0.998, 1.015] | 43/97 | 1.003 / 1.006 / 1.015 |
+[2026-12-01T00:39:19Z] GIFT-Eval runs/approach1/jepa_e0_n3_weekly_long_s1
+runs/approach1/jepa_e0_n3_weekly_long_s1/best.pt: 4,247,904 params on cuda | symmetric averaging True | context ensemble - | full horizon True
+m4_yearly/A/short                        n=22974   pl=6     MASE 3.914  ND 0.166
+m4_quarterly/Q/short                     n=24000   pl=8     MASE 1.291  ND 0.100
+m4_monthly/M/short                       n=48000   pl=18    MASE 1.002  ND 0.121
+m4_weekly/W/short                        n=359     pl=13    MASE 2.220  ND 0.052
+m4_daily/D/short                         n=4227    pl=14    MASE 3.299  ND 0.028
+m4_hourly/H/short                        n=414     pl=48    MASE 1.212  ND 0.041
+electricity/15T/short                    n=7400    pl=48    MASE 1.210  ND 0.128
+electricity/15T/medium                   n=7400    pl=480   MASE 0.911  ND 0.103
+electricity/15T/long                     n=7400    pl=720   MASE 0.960  ND 0.101
+electricity/H/short                      n=7400    pl=48    MASE 1.158  ND 0.100
+electricity/H/medium                     n=2960    pl=480   MASE 1.229  ND 0.110
+electricity/H/long                       n=1850    pl=720   MASE 1.337  ND 0.126
+electricity/D/short                      n=1850    pl=30    MASE 1.520  ND 0.075
+electricity/W/short                      n=1110    pl=8     MASE 1.621  ND 0.072
+solar/10T/short                          n=2740    pl=48    MASE 1.141  ND 0.755
+solar/10T/medium                         n=1507    pl=480   MASE 0.900  ND 0.456
+solar/10T/long                           n=1096    pl=720   MASE 0.927  ND 0.459
+solar/H/short                            n=2603    pl=48    MASE 0.969  ND 0.462
+solar/H/medium                           n=274     pl=480   MASE 1.039  ND 0.489
+solar/H/long                             n=274     pl=720   MASE 1.101  ND 0.502
+solar/D/short                            n=274     pl=30    MASE 0.992  ND 0.368
+solar/W/short                            n=137     pl=8     MASE 1.419  ND 0.264
+hospital/M/short                         n=767     pl=12    MASE 0.775  ND 0.068
+covid_deaths/D/short                     n=266     pl=30    MASE 36.435  ND 0.052
+us_births/D/short                        n=20      pl=30    MASE 0.470  ND 0.030
+us_births/M/short                        n=2       pl=12    MASE 1.415  ND 0.039
+us_births/W/short                        n=14      pl=8     MASE 1.208  ND 0.018
+saugeen/D/short                          n=20      pl=30    MASE 3.134  ND 0.457
+saugeen/M/short                          n=7       pl=12    MASE 0.728  ND 0.373
+saugeen/W/short                          n=20      pl=8     MASE 1.301  ND 0.484
+temperature_rain/D/short                 n=96216   pl=30    MASE 1.429  ND 0.714
+kdd_cup_2018/H/short                     n=5400    pl=48    MASE 0.978  ND 0.489
+kdd_cup_2018/H/medium                    n=540     pl=480   MASE 1.068  ND 0.550
+kdd_cup_2018/H/long                      n=540     pl=720   MASE 1.049  ND 0.589
+kdd_cup_2018/D/short                     n=540     pl=30    MASE 1.169  ND 0.464
+car_parts/M/short                        n=2674    pl=12    MASE 0.915  ND 1.224
+restaurant/D/short                       n=807     pl=30    MASE 0.736  ND 0.352
+hierarchical_sales/D/short               n=826     pl=30    MASE 0.814  ND 0.763
+hierarchical_sales/W/short               n=472     pl=8     MASE 0.739  ND 0.419
+loop_seattle/5T/short                    n=6460    pl=48    MASE 0.631  ND 0.069
+loop_seattle/5T/medium                   n=6460    pl=480   MASE 0.988  ND 0.112
+loop_seattle/5T/long                     n=4845    pl=720   MASE 1.022  ND 0.115
+loop_seattle/H/short                     n=6137    pl=48    MASE 0.924  ND 0.081
+loop_seattle/H/medium                    n=646     pl=480   MASE 0.962  ND 0.083
+loop_seattle/H/long                      n=646     pl=720   MASE 0.957  ND 0.082
+loop_seattle/D/short                     n=646     pl=30    MASE 0.917  ND 0.055
+sz_taxi/15T/short                        n=1092    pl=48    MASE 0.556  ND 0.260
+sz_taxi/15T/medium                       n=156     pl=480   MASE 0.559  ND 0.267
+sz_taxi/15T/long                         n=156     pl=720   MASE 0.537  ND 0.263
+sz_taxi/H/short                          n=312     pl=48    MASE 0.595  ND 0.181
+m_dense/H/short                          n=600     pl=48    MASE 0.956  ND 0.196
+m_dense/H/medium                         n=120     pl=480   MASE 0.873  ND 0.181
+m_dense/H/long                           n=90      pl=720   MASE 0.874  ND 0.180
+m_dense/D/short                          n=90      pl=30    MASE 0.811  ND 0.098
+ett1/15T/short                           n=140     pl=48    MASE 0.696  ND 0.200
+ett1/15T/medium                          n=105     pl=480   MASE 1.042  ND 0.312
+ett1/15T/long                            n=70      pl=720   MASE 1.070  ND 0.318
+ett1/H/short                             n=140     pl=48    MASE 0.878  ND 0.244
+ett1/H/medium                            n=28      pl=480   MASE 1.354  ND 0.352
+ett1/H/long                              n=21      pl=720   MASE 1.413  ND 0.359
+ett1/D/short                             n=21      pl=30    MASE 1.718  ND 0.380
+ett1/W/short                             n=14      pl=8     MASE 1.678  ND 0.366
+ett2/15T/short                           n=140     pl=48    MASE 0.813  ND 0.089
+ett2/15T/medium                          n=105     pl=480   MASE 0.926  ND 0.120
+ett2/15T/long                            n=70      pl=720   MASE 0.959  ND 0.123
+ett2/H/short                             n=140     pl=48    MASE 0.775  ND 0.085
+ett2/H/medium                            n=28      pl=480   MASE 1.113  ND 0.136
+ett2/H/long                              n=21      pl=720   MASE 1.151  ND 0.141
+ett2/D/short                             n=21      pl=30    MASE 1.312  ND 0.112
+ett2/W/short                             n=14      pl=8     MASE 0.783  ND 0.116
+jena_weather/10T/short                   n=420     pl=48    MASE 0.309  ND 0.038
+jena_weather/10T/medium                  n=231     pl=480   MASE 0.624  ND 0.062
+jena_weather/10T/long                    n=168     pl=720   MASE 0.678  ND 0.062
+jena_weather/H/short                     n=399     pl=48    MASE 0.552  ND 0.054
+jena_weather/H/medium                    n=42      pl=480   MASE 0.912  ND 0.075
+jena_weather/H/long                      n=42      pl=720   MASE 1.158  ND 0.081
+jena_weather/D/short                     n=42      pl=30    MASE 1.334  ND 0.061
+bitbrains_fast_storage/5T/short          n=45000   pl=48    MASE 0.826  ND 0.593
+bitbrains_fast_storage/5T/medium         n=5000    pl=480   MASE 1.114  ND 0.951
+bitbrains_fast_storage/5T/long           n=5000    pl=720   MASE 1.035  ND 1.059
+bitbrains_fast_storage/H/short           n=5000    pl=48    MASE 1.203  ND 1.122
+bitbrains_rnd/5T/short                   n=18000   pl=48    MASE 1.787  ND 0.535
+bitbrains_rnd/5T/medium                  n=2000    pl=480   MASE 4.528  ND 0.921
+bitbrains_rnd/5T/long                    n=2000    pl=720   MASE 3.477  ND 0.812
+bitbrains_rnd/H/short                    n=2000    pl=48    MASE 6.071  ND 0.848
+bizitobs_application/10S/short           n=30      pl=60    MASE 1.259  ND 0.017
+bizitobs_application/10S/medium          n=4       pl=600   MASE 2.221  ND 0.038
+bizitobs_application/10S/long            n=2       pl=900   MASE 3.029  ND 0.053
+bizitobs_service/10S/short               n=630     pl=60    MASE 0.821  ND 0.015
+bizitobs_service/10S/medium              n=84      pl=600   MASE 1.117  ND 0.032
+bizitobs_service/10S/long                n=42      pl=900   MASE 1.385  ND 0.056
+bizitobs_l2c/5T/short                    n=140     pl=48    MASE 0.274  ND 0.092
+bizitobs_l2c/5T/medium                   n=49      pl=480   MASE 0.779  ND 0.424
+bizitobs_l2c/5T/long                     n=35      pl=720   MASE 1.174  ND 0.708
+bizitobs_l2c/H/short                     n=42      pl=48    MASE 0.542  ND 0.298
+bizitobs_l2c/H/medium                    n=7       pl=480   MASE 0.583  ND 0.345
+bizitobs_l2c/H/long                      n=7       pl=720   MASE 0.608  ND 0.348
+97 configs in 138s
+# GIFT-Eval — jepa_e0_n3_weekly_long_s1_ctx2048_fh_sym
+
+Geometric mean over configs of MASE / Seasonal-Naive MASE (lower is better; < 1 beats seasonal naive).
+
+| model | all | short | medium | long |
+|---|---:|---:|---:|---:|
+| **jepa_e0_n3_weekly_long_s1_ctx2048_fh_sym** | 0.789 | 0.762 | 0.808 | 0.845 |
+| Seasonal_Naive (official) | 1.000 | 1.000 | 1.000 | 1.000 |
+| Naive (official) | 1.270 | 1.143 | 1.463 | 1.453 |
+| chronos_bolt_small (official) | 0.822 | 0.742 | 0.920 | 0.962 |
+| Timestral-5M (official) | 0.705 | 0.673 | 0.737 | 0.759 |
+| Timestral-28M (official) | 0.678 | 0.652 | 0.701 | 0.725 |
+-> reports/research/06b_hebdo/gift/jepa_e0_n3_weekly_long_s1_ctx2048_fh_sym.csv, reports/research/06b_hebdo/gift/jepa_e0_n3_weekly_long_s1_ctx2048_fh_sym.md
+candidate=0.789185602 Timestral-5M=0.704905349 ratio=1.119562510 wins=False
+[2026-12-01T00:41:39Z] GIFT-Eval runs/approach1/jepa_e0_n3_ctrl_long_s1
+runs/approach1/jepa_e0_n3_ctrl_long_s1/best.pt: 4,247,904 params on cuda | symmetric averaging True | context ensemble - | full horizon True
+m4_yearly/A/short                        n=22974   pl=6     MASE 3.758  ND 0.161
+m4_quarterly/Q/short                     n=24000   pl=8     MASE 1.310  ND 0.101
+m4_monthly/M/short                       n=48000   pl=18    MASE 1.003  ND 0.121
+m4_weekly/W/short                        n=359     pl=13    MASE 2.273  ND 0.053
+m4_daily/D/short                         n=4227    pl=14    MASE 3.294  ND 0.028
+m4_hourly/H/short                        n=414     pl=48    MASE 1.130  ND 0.039
+electricity/15T/short                    n=7400    pl=48    MASE 1.141  ND 0.121
+electricity/15T/medium                   n=7400    pl=480   MASE 0.900  ND 0.100
+electricity/15T/long                     n=7400    pl=720   MASE 0.955  ND 0.100
+electricity/H/short                      n=7400    pl=48    MASE 1.103  ND 0.095
+electricity/H/medium                     n=2960    pl=480   MASE 1.215  ND 0.110
+electricity/H/long                       n=1850    pl=720   MASE 1.334  ND 0.126
+electricity/D/short                      n=1850    pl=30    MASE 1.481  ND 0.073
+electricity/W/short                      n=1110    pl=8     MASE 1.702  ND 0.076
+solar/10T/short                          n=2740    pl=48    MASE 1.219  ND 0.804
+solar/10T/medium                         n=1507    pl=480   MASE 0.960  ND 0.486
+solar/10T/long                           n=1096    pl=720   MASE 0.982  ND 0.487
+solar/H/short                            n=2603    pl=48    MASE 0.921  ND 0.440
+solar/H/medium                           n=274     pl=480   MASE 0.950  ND 0.447
+solar/H/long                             n=274     pl=720   MASE 0.996  ND 0.453
+solar/D/short                            n=274     pl=30    MASE 0.984  ND 0.365
+solar/W/short                            n=137     pl=8     MASE 1.465  ND 0.272
+hospital/M/short                         n=767     pl=12    MASE 0.773  ND 0.068
+covid_deaths/D/short                     n=266     pl=30    MASE 40.146  ND 0.075
+us_births/D/short                        n=20      pl=30    MASE 0.471  ND 0.030
+us_births/M/short                        n=2       pl=12    MASE 1.572  ND 0.043
+us_births/W/short                        n=14      pl=8     MASE 1.189  ND 0.018
+saugeen/D/short                          n=20      pl=30    MASE 3.055  ND 0.445
+saugeen/M/short                          n=7       pl=12    MASE 0.725  ND 0.371
+saugeen/W/short                          n=20      pl=8     MASE 1.274  ND 0.474
+temperature_rain/D/short                 n=96216   pl=30    MASE 1.410  ND 0.702
+kdd_cup_2018/H/short                     n=5400    pl=48    MASE 0.980  ND 0.495
+kdd_cup_2018/H/medium                    n=540     pl=480   MASE 1.076  ND 0.556
+kdd_cup_2018/H/long                      n=540     pl=720   MASE 1.052  ND 0.592
+kdd_cup_2018/D/short                     n=540     pl=30    MASE 1.171  ND 0.462
+car_parts/M/short                        n=2674    pl=12    MASE 0.921  ND 1.244
+restaurant/D/short                       n=807     pl=30    MASE 0.734  ND 0.351
+hierarchical_sales/D/short               n=826     pl=30    MASE 0.811  ND 0.763
+hierarchical_sales/W/short               n=472     pl=8     MASE 0.742  ND 0.422
+loop_seattle/5T/short                    n=6460    pl=48    MASE 0.624  ND 0.068
+loop_seattle/5T/medium                   n=6460    pl=480   MASE 0.995  ND 0.113
+loop_seattle/5T/long                     n=4845    pl=720   MASE 1.029  ND 0.116
+loop_seattle/H/short                     n=6137    pl=48    MASE 0.931  ND 0.082
+loop_seattle/H/medium                    n=646     pl=480   MASE 0.970  ND 0.084
+loop_seattle/H/long                      n=646     pl=720   MASE 0.948  ND 0.081
+loop_seattle/D/short                     n=646     pl=30    MASE 0.932  ND 0.055
+sz_taxi/15T/short                        n=1092    pl=48    MASE 0.552  ND 0.259
+sz_taxi/15T/medium                       n=156     pl=480   MASE 0.552  ND 0.263
+sz_taxi/15T/long                         n=156     pl=720   MASE 0.528  ND 0.259
+sz_taxi/H/short                          n=312     pl=48    MASE 0.595  ND 0.181
+m_dense/H/short                          n=600     pl=48    MASE 0.954  ND 0.198
+m_dense/H/medium                         n=120     pl=480   MASE 0.873  ND 0.181
+m_dense/H/long                           n=90      pl=720   MASE 0.886  ND 0.184
+m_dense/D/short                          n=90      pl=30    MASE 0.796  ND 0.095
+ett1/15T/short                           n=140     pl=48    MASE 0.751  ND 0.215
+ett1/15T/medium                          n=105     pl=480   MASE 1.090  ND 0.331
+ett1/15T/long                            n=70      pl=720   MASE 1.113  ND 0.332
+ett1/H/short                             n=140     pl=48    MASE 0.874  ND 0.242
+ett1/H/medium                            n=28      pl=480   MASE 1.355  ND 0.347
+ett1/H/long                              n=21      pl=720   MASE 1.435  ND 0.359
+ett1/D/short                             n=21      pl=30    MASE 1.713  ND 0.367
+ett1/W/short                             n=14      pl=8     MASE 1.643  ND 0.353
+ett2/15T/short                           n=140     pl=48    MASE 0.785  ND 0.085
+ett2/15T/medium                          n=105     pl=480   MASE 0.935  ND 0.122
+ett2/15T/long                            n=70      pl=720   MASE 0.984  ND 0.128
+ett2/H/short                             n=140     pl=48    MASE 0.783  ND 0.087
+ett2/H/medium                            n=28      pl=480   MASE 1.134  ND 0.140
+ett2/H/long                              n=21      pl=720   MASE 1.183  ND 0.146
+ett2/D/short                             n=21      pl=30    MASE 1.328  ND 0.115
+ett2/W/short                             n=14      pl=8     MASE 0.733  ND 0.098
+jena_weather/10T/short                   n=420     pl=48    MASE 0.302  ND 0.038
+jena_weather/10T/medium                  n=231     pl=480   MASE 0.634  ND 0.063
+jena_weather/10T/long                    n=168     pl=720   MASE 0.683  ND 0.063
+jena_weather/H/short                     n=399     pl=48    MASE 0.553  ND 0.056
+jena_weather/H/medium                    n=42      pl=480   MASE 0.888  ND 0.075
+jena_weather/H/long                      n=42      pl=720   MASE 1.175  ND 0.082
+jena_weather/D/short                     n=42      pl=30    MASE 1.322  ND 0.060
+bitbrains_fast_storage/5T/short          n=45000   pl=48    MASE 0.818  ND 0.610
+bitbrains_fast_storage/5T/medium         n=5000    pl=480   MASE 1.126  ND 1.023
+bitbrains_fast_storage/5T/long           n=5000    pl=720   MASE 1.050  ND 1.177
+bitbrains_fast_storage/H/short           n=5000    pl=48    MASE 1.210  ND 1.129
+bitbrains_rnd/5T/short                   n=18000   pl=48    MASE 1.799  ND 0.544
+bitbrains_rnd/5T/medium                  n=2000    pl=480   MASE 4.551  ND 0.875
+bitbrains_rnd/5T/long                    n=2000    pl=720   MASE 3.502  ND 0.825
+bitbrains_rnd/H/short                    n=2000    pl=48    MASE 6.074  ND 0.799
+bizitobs_application/10S/short           n=30      pl=60    MASE 1.397  ND 0.020
+bizitobs_application/10S/medium          n=4       pl=600   MASE 2.377  ND 0.040
+bizitobs_application/10S/long            n=2       pl=900   MASE 3.152  ND 0.054
+bizitobs_service/10S/short               n=630     pl=60    MASE 0.870  ND 0.016
+bizitobs_service/10S/medium              n=84      pl=600   MASE 1.215  ND 0.039
+bizitobs_service/10S/long                n=42      pl=900   MASE 1.411  ND 0.056
+bizitobs_l2c/5T/short                    n=140     pl=48    MASE 0.277  ND 0.093
+bizitobs_l2c/5T/medium                   n=49      pl=480   MASE 0.802  ND 0.436
+bizitobs_l2c/5T/long                     n=35      pl=720   MASE 1.190  ND 0.715
+bizitobs_l2c/H/short                     n=42      pl=48    MASE 0.525  ND 0.287
+bizitobs_l2c/H/medium                    n=7       pl=480   MASE 0.592  ND 0.349
+bizitobs_l2c/H/long                      n=7       pl=720   MASE 0.599  ND 0.342
+97 configs in 137s
+# GIFT-Eval — jepa_e0_n3_ctrl_long_s1_ctx2048_fh_sym
+
+Geometric mean over configs of MASE / Seasonal-Naive MASE (lower is better; < 1 beats seasonal naive).
+
+| model | all | short | medium | long |
+|---|---:|---:|---:|---:|
+| **jepa_e0_n3_ctrl_long_s1_ctx2048_fh_sym** | 0.793 | 0.763 | 0.817 | 0.851 |
+| Seasonal_Naive (official) | 1.000 | 1.000 | 1.000 | 1.000 |
+| Naive (official) | 1.270 | 1.143 | 1.463 | 1.453 |
+| chronos_bolt_small (official) | 0.822 | 0.742 | 0.920 | 0.962 |
+| Timestral-5M (official) | 0.705 | 0.673 | 0.737 | 0.759 |
+| Timestral-28M (official) | 0.678 | 0.652 | 0.701 | 0.725 |
+-> reports/research/06b_hebdo/gift/jepa_e0_n3_ctrl_long_s1_ctx2048_fh_sym.csv, reports/research/06b_hebdo/gift/jepa_e0_n3_ctrl_long_s1_ctx2048_fh_sym.md
+candidate=0.793039177 Timestral-5M=0.704905349 ratio=1.125029307 wins=False
+paired vs jepa_e0_n3_ctrl_long_s1_ctx2048_fh_sym
+
+| run | ratio of aggregates | 95 % bootstrap | wins | by term (short / med / long) |
+|---|---:|---:|---:|---|
+| jepa_e0_n3_weekly_long_s1_ctx2048_fh_sym | 0.995 | [0.988, 1.002] | 55/97 | 0.999 / 0.989 / 0.993 |
+[2026-12-01T00:43:59Z] pipeline done

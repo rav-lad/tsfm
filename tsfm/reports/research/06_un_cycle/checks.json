@@ -1,0 +1,13 @@
+[
+  {"name": "same_stream_as_control", "expected": "same family, origin and missingness for every record; identical values for families without a period draw (regime_sde, autoregressive)", "observed": "pass", "status": "pass", "evidence": "tests/data/test_one_cycle.py::test_config_keeps_the_control_stream_for_other_families; ../vm_logs/res-f-pytest.log"},
+  {"name": "rng_unchanged_by_prior", "expected": "the record rng advances exactly as without the prior", "observed": "pass", "status": "pass", "evidence": "tests/data/test_one_cycle.py::test_one_cycle_periods_and_unchanged_rng"},
+  {"name": "one_cycle_share_and_range", "expected": "about 15 % of the period draws in [L/1.5, L]", "observed": "between 12 % and 18 % on 2,000 draws; all in range when forced", "status": "pass", "evidence": "tests/data/test_one_cycle.py::test_one_cycle_share"},
+  {"name": "weekly_only_profile", "expected": "5T weekly-only records: autocorrelation at 2016 > 0.6 and above the one at 288 (noise-free cases)", "observed": "pass", "status": "pass", "evidence": "tests/data/test_one_cycle.py::test_weekly_only_noise_free_profile_has_no_daily_but_a_weekly_cycle"},
+  {"name": "gp_periodic_kernels_affected", "expected": "documented scope of the prior", "observed": "the GP generator draws periodic-kernel periods through Generator.period: included (first launch failed on a test that assumed otherwise; test and docs fixed in 36812a7 before training)", "status": "pass", "evidence": "../vm_logs/res-f-pytest.log; manifest.json"},
+  {"name": "test_suite", "expected": "all tests pass on the launch code", "observed": "244 passed, 1 skipped", "status": "pass", "evidence": "../vm_logs/res-f-pytest.log"},
+  {"name": "synthetic_provenance", "expected": "training data generated only by configs/train_v6_onecycle.yaml (onecyc) and configs/train_v6.yaml (control)", "observed": "as expected", "status": "pass", "evidence": "runs/approach1/jepa_e0_n3_{ctrl,onecyc}/run.json"},
+  {"name": "n_parameters", "expected": "4247904 for both arms (<= 6,000,000)", "observed": "4247904 / 4247904", "status": "pass", "evidence": "series/*.json"},
+  {"name": "finite_values", "expected": "no NaN/inf in per-series metrics", "observed": "0 non-finite", "status": "pass", "evidence": "series/*.csv, tsuite/series/*.csv"},
+  {"name": "same_series_as_control", "expected": "identical keys for both arms on holdout_v2 and the one-cycle suites", "observed": "identical (11,000 and 2,000 series)", "status": "pass", "evidence": "paired.json, tsuite/paired.json"},
+  {"name": "weights_recoverable", "expected": "SHA-256 of the pulled checkpoints equals the one written on the VM", "observed": "equal (best.pt, last.pt)", "status": "pass", "evidence": "weights.sha256"}
+]

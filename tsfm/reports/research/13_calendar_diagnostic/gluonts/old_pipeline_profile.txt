@@ -1,0 +1,22 @@
+Stage-by-stage RSS of the old preds-multi path, one config, one set (B0), WSL, 2026-12-10
+(old_pipeline_memprof.py; GIFT_EVAL=data/gift_eval ~/venvs/gifteval/bin/python old_pipeline_memprof.py <config> <npz>)
+
+electricity/15T/medium
+imports                                                 RSS   0.12 GB
+Dataset + test_data                                     RSS   0.16 GB
+keys pass (7400 instances)                              RSS   0.36 GB
+list(test.input)  [old _gluonts_snaive]                 RSS   0.56 GB
+   history values 1,000,598,400 (4.00 GB as f32, 8.00 GB f64), distinct bases 370, dtype float32, view=True
+after del                                               RSS   0.36 GB
+old _gluonts_snaive (list + qs + evaluate)              RSS   0.86 GB  peak 0.88 GB
+quantiles astype f64                                    RSS   1.11 GB
+gluonts_scores (QuantileForecast list + evaluate)       RSS   1.12 GB  peak 1.12 GB
+
+electricity/15T/long
+Dataset + test_data                                     RSS   0.16 GB
+keys pass (7400 instances)                              RSS   0.36 GB
+list(test.input)                                        RSS   0.56 GB
+   history values 981,950,400 (3.93 GB as f32), distinct bases 370, view=True
+old _gluonts_snaive                                     RSS   1.01 GB  peak 1.02 GB
+quantiles astype f64                                    RSS   1.38 GB
+gluonts_scores                                          RSS   1.38 GB  peak 1.39 GB

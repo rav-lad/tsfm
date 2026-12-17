@@ -32,7 +32,8 @@ from scipy.special import ive
 
 from .base import Generator, choose, log_uniform, sample_period
 
-STATIONARY = ("rbf", "matern", "periodic", "rational_quadratic")
+# "constant" (k = variance) is only used by the CauKer bank (generators/cauker.py), never by G3
+STATIONARY = ("rbf", "matern", "periodic", "rational_quadratic", "constant")
 BANK = {"rbf": 0.20, "matern": 0.20, "periodic": 0.25, "rational_quadratic": 0.10, "linear": 0.15, "white": 0.10}
 
 
@@ -59,6 +60,8 @@ class Kernel:
     def correlation(self, r: np.ndarray) -> np.ndarray:
         """Stationary correlation k(r) / k(0)."""
         p = self.p
+        if self.kind == "constant":
+            return np.ones_like(r, dtype=float)
         if self.kind == "rbf":
             return np.exp(-0.5 * (r / p["lengthscale"]) ** 2)
         if self.kind == "matern":
@@ -81,6 +84,8 @@ class Kernel:
     def frequencies(self, rng: np.random.Generator, D: int) -> np.ndarray:
         """D angular frequencies from the normalized spectral measure of k(r)/k(0)."""
         p = self.p
+        if self.kind == "constant":  # spectral measure: Dirac at 0
+            return np.zeros(D)
         if self.kind == "rbf":
             return rng.standard_normal(D) / p["lengthscale"]
         if self.kind == "matern":

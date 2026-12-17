@@ -1,0 +1,68 @@
+{
+ "run": "B0",
+ "split": "train/c17_s0",
+ "episodes": 65536,
+ "patches": 137621,
+ "episodes_active": 8569,
+ "share_active": 0.1307525634765625,
+ "by_family": {
+  "autoregressive": {
+   "n": 4345,
+   "active": 434,
+   "share_active": 0.0998849252013809
+  },
+  "calendar_seasonal": {
+   "n": 16485,
+   "active": 3892,
+   "share_active": 0.23609341825902336
+  },
+  "cauker": {
+   "n": 22815,
+   "active": 2057,
+   "share_active": 0.09015998246767477
+  },
+  "complex_periodic": {
+   "n": 3254,
+   "active": 269,
+   "share_active": 0.08266748617086662
+  },
+  "composite": {
+   "n": 3274,
+   "active": 361,
+   "share_active": 0.11026267562614539
+  },
+  "events_counts": {
+   "n": 2875,
+   "active": 266,
+   "share_active": 0.09252173913043478
+  },
+  "gaussian_process": {
+   "n": 2601,
+   "active": 281,
+   "share_active": 0.10803537101114956
+  },
+  "regime_sde": {
+   "n": 6475,
+   "active": 804,
+   "share_active": 0.12416988416988417
+  },
+  "trend_seasonal": {
+   "n": 3412,
+   "active": 205,
+   "share_active": 0.0600820633059789
+  }
+ },
+ "share_missing_phase_on_active_steps": 0.0003302112257221774,
+ "invariance_check_done": true,
+ "fn_calls": {
+  "n": 320,
+  "rows": 92742,
+  "s": 54.54476598900055
+ },
+ "wall_s": 189.21821487299985,
+ "cpu_s": 118.17273387200001,
+ "generation_s": 73.39167025099994,
+ "fit_s": 0.5218489010001122,
+ "train_loss_init": 0.026405420192260602,
+ "train_loss_final": 0.025806466323279816
+}

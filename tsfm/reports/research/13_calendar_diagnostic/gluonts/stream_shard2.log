@@ -1,0 +1,32 @@
+[1/24] sz_taxi/H/short                            rc=0    2.5 s
+[2/24] m_dense/H/short                            rc=0    8.5 s
+[3/24] m_dense/H/medium                           rc=0    2.8 s
+[4/24] m_dense/H/long                             rc=0    2.6 s
+[5/24] m_dense/D/short                            rc=0    1.6 s
+[6/24] ett1/15T/short                             rc=0    7.6 s
+[7/24] ett1/15T/medium                            rc=0    5.8 s
+[8/24] ett1/15T/long                              rc=0    4.7 s
+[9/24] ett1/H/short                               rc=0    2.7 s
+[10/24] ett1/H/medium                              rc=0   -0.3 s
+[11/24] ett1/H/long                                rc=0    1.6 s
+[12/24] ett1/D/short                               rc=0    1.3 s
+[13/24] ett1/W/short                               rc=0    1.4 s
+[14/24] ett2/15T/short                             rc=0    7.8 s
+[15/24] ett2/15T/medium                            rc=0    5.9 s
+[16/24] ett2/15T/long                              rc=0    4.4 s
+[17/24] ett2/H/short                               rc=0    2.9 s
+[18/24] ett2/H/medium                              rc=0    1.7 s
+[19/24] ett2/H/long                                rc=0    1.6 s
+[20/24] ett2/D/short                               rc=0    1.3 s
+[21/24] ett2/W/short                               rc=0    1.2 s
+[22/24] jena_weather/10T/short                     rc=0   13.3 s
+[23/24] jena_weather/10T/medium                    rc=0    9.8 s
+[24/24] jena_weather/10T/long                      rc=0    7.8 s
+
+24 configs; instance / id problems: none
+B0: 24 configs | max rel. diff MASE 4.6e-08 WQL 1.2e-07 | rel. MASE ours 0.791944 gluonts 0.791944 | rel. WQL ours 0.548125 gluonts 0.548125 | MASE / GluonTS-SNaive 0.791944
+B1: 24 configs | max rel. diff MASE 4.5e-08 WQL 1.2e-07 | rel. MASE ours 0.790781 gluonts 0.790781 | rel. WQL ours 0.551474 gluonts 0.551474 | MASE / GluonTS-SNaive 0.790781
+T0: 24 configs | max rel. diff MASE 4.3e-08 WQL 1.2e-07 | rel. MASE ours 0.789859 gluonts 0.789859 | rel. WQL ours 0.549119 gluonts 0.549119 | MASE / GluonTS-SNaive 0.789859
+T1: 24 configs | max rel. diff MASE 4.5e-08 WQL 1.2e-07 | rel. MASE ours 0.795258 gluonts 0.795258 | rel. WQL ours 0.554881 gluonts 0.554881 | MASE / GluonTS-SNaive 0.795258
+Seasonal-Naive MASE official vs GluonTS predictor: max rel. diff 5.3e-10; configs > 1e-6: []; peak worker RSS 0.22 GB (m_dense/H/long)
+rc=0

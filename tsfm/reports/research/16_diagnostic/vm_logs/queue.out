@@ -1,0 +1,13 @@
+2026-12-12T23:43:55Z eval B0 start
+2026-12-12T23:46:23Z eval B0 end: 96 configs in 142s | predictor time 87s | peak GPU memory 1504 MiB
+B0: GPU vs CPU reference, max relative MASE difference 1.18e-06
+2026-12-12T23:46:23Z probe B0 start
+2026-12-12T23:50:12Z probe B0 end
+2026-12-12T23:50:12Z pilot gate B0: PASS
+2026-12-12T23:50:12Z eval B1 start
+2026-12-12T23:52:37Z eval B1 end: 96 configs in 142s | predictor time 87s | peak GPU memory 1504 MiB
+B1: GPU vs CPU reference, max relative MASE difference 8.16e-07
+2026-12-12T23:52:37Z probe B1 start
+2026-12-12T23:56:24Z probe B1 end
+2026-12-12T23:56:24Z confirmation gate B1: PASS
+2026-12-12T23:56:24Z c16 queue done

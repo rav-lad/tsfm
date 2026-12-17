@@ -1,0 +1,72 @@
+{
+  "control": "control",
+  "targeted": [],
+  "comparisons": {
+    "deep_s1": {
+      "suites": 12,
+      "median_mase": {
+        "geomean_ratio": 0.9989940583175787,
+        "ci95": [
+          0.9974809999903149,
+          1.001491196218257
+        ],
+        "per_suite": {
+          "val2_ar": 1.000031273410875,
+          "val2_external": 1.0029429960396212,
+          "val2_heavy_tailed": 1.0015316311334015,
+          "val2_intermittent": 1.0012350202335007,
+          "val2_long_context": 0.993489524072913,
+          "val2_long_horizon": 1.000089443568452,
+          "val2_multi_seasonal": 0.9977586070712515,
+          "val2_random_walk": 0.996823847113076,
+          "val2_regime_shift": 0.997916931002103,
+          "val2_seasonal": 0.9956300506295946,
+          "val2_short_context": 1.006939899887267,
+          "val2_short_horizon": 0.9936246447711014
+        }
+      },
+      "mean_mase": {
+        "geomean_ratio": 1.000370675964619,
+        "ci95": [
+          0.9999890006534917,
+          1.0008239641220713
+        ],
+        "per_suite": {
+          "val2_ar": 1.0000086120757763,
+          "val2_external": 0.999551455763852,
+          "val2_heavy_tailed": 1.0001756220758964,
+          "val2_intermittent": 1.000489667664377,
+          "val2_long_context": 1.0005018641733425,
+          "val2_long_horizon": 1.000814825509857,
+          "val2_multi_seasonal": 1.0011527299895882,
+          "val2_random_walk": 0.9999134657927701,
+          "val2_regime_shift": 1.0006653592197778,
+          "val2_seasonal": 1.00140465951512,
+          "val2_short_context": 1.000001415903503,
+          "val2_short_horizon": 0.9997702042040898
+        }
+      },
+      "median_sql": {
+        "geomean_ratio": 0.9995868993707786,
+        "ci95": [
+          0.9986943023012033,
+          1.0022297549901005
+        ],
+        "per_suite": {
+          "val2_ar": 1.0005068849432117,
+          "val2_external": 1.0008268111987406,
+          "val2_heavy_tailed": 1.0011528451730651,
+          "val2_intermittent": 0.9996887949329445,
+          "val2_long_context": 0.9968607788569789,
+          "val2_long_horizon": 0.9975279054087967,
+          "val2_multi_seasonal": 0.999171541498589,
+          "val2_random_walk": 1.0003310254334814,
+          "val2_regime_shift": 1.0001130733023709,
+          "val2_seasonal": 0.9989348474484008,
+          "val2_short_context": 0.9993342484579248,
+          "val2_short_horizon": 1.0006035684488295
+        }
+      }
+    }
+  }
+}

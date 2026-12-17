@@ -1,0 +1,274 @@
+boot Mon Dec  7 19:06:29 UTC 2026
+start [ -f runs/r08/e0_s1/DONE ] || bash scripts/run_research08.sh e0_s1 configs/train_v6.yaml 2000000 1 Mon Dec  7 19:06:30 UTC 2026
+end rc=0 Mon Dec  7 19:21:57 UTC 2026
+start [ -f runs/r08/e4_s1/DONE ] || bash scripts/run_research08.sh e4_s1 configs/train_gen_e4_base_cauker.yaml 2000000 1 Mon Dec  7 19:21:57 UTC 2026
+end rc=0 Mon Dec  7 19:37:09 UTC 2026
+start [ -f runs/r08/b_ks/DONE ] || bash scripts/run_research08.sh b_ks configs/train_gen_b_ks.yaml 2000000 0 Mon Dec  7 19:37:09 UTC 2026
+end rc=143 Mon Dec  7 22:38:12 UTC 2026
+start [ -f runs/r08/b_noscm/DONE ] || bash scripts/run_research08.sh b_noscm configs/train_gen_b_noscm.yaml 2000000 0 Mon Dec  7 22:38:12 UTC 2026
+end rc=0 Mon Dec  7 22:53:22 UTC 2026
+start [ -f runs/r08/b_nomean/DONE ] || bash scripts/run_research08.sh b_nomean configs/train_gen_b_nomean.yaml 2000000 0 Mon Dec  7 22:53:22 UTC 2026
+end rc=0 Mon Dec  7 23:08:37 UTC 2026
+start [ -f runs/r08/b_linear/DONE ] || bash scripts/run_research08.sh b_linear configs/train_gen_b_linear.yaml 2000000 0 Mon Dec  7 23:08:37 UTC 2026
+end rc=0 Mon Dec  7 23:23:51 UTC 2026
+start [ -f runs/r08/b_nocomp/DONE ] || bash scripts/run_research08.sh b_nocomp configs/train_gen_b_nocomp.yaml 2000000 0 Mon Dec  7 23:23:51 UTC 2026
+end rc=0 Mon Dec  7 23:38:56 UTC 2026
+start [ -f runs/r08/b_gp/DONE ] || bash scripts/run_research08.sh b_gp configs/train_gen_b_gp.yaml 2000000 0 Mon Dec  7 23:38:56 UTC 2026
+end rc=0 Mon Dec  7 23:55:45 UTC 2026
+start [ -f runs/r08/m25/DONE ] || bash scripts/run_research08.sh m25 configs/train_gen_m25_base_cauker.yaml 2000000 0 Mon Dec  7 23:55:45 UTC 2026
+end rc=0 Tue Dec  8 00:11:00 UTC 2026
+start [ -f runs/r08/m75/DONE ] || bash scripts/run_research08.sh m75 configs/train_gen_m75_base_cauker.yaml 2000000 0 Tue Dec  8 00:11:00 UTC 2026
+boot Tue Dec  8 11:25:41 UTC 2026
+start [ -f runs/r08/e0_s1/DONE ] || bash scripts/run_research08.sh e0_s1 configs/train_v6.yaml 2000000 1 Tue Dec  8 11:25:41 UTC 2026
+end rc=0 Tue Dec  8 11:25:41 UTC 2026
+start [ -f runs/r08/e4_s1/DONE ] || bash scripts/run_research08.sh e4_s1 configs/train_gen_e4_base_cauker.yaml 2000000 1 Tue Dec  8 11:25:41 UTC 2026
+end rc=0 Tue Dec  8 11:25:41 UTC 2026
+start [ -f runs/r08/b_ks/DONE ] || bash scripts/run_research08.sh b_ks configs/train_gen_b_ks.yaml 2000000 0 Tue Dec  8 11:25:41 UTC 2026
+end rc=0 Tue Dec  8 11:29:46 UTC 2026
+start [ -f runs/r08/b_noscm/DONE ] || bash scripts/run_research08.sh b_noscm configs/train_gen_b_noscm.yaml 2000000 0 Tue Dec  8 11:29:46 UTC 2026
+end rc=0 Tue Dec  8 11:29:46 UTC 2026
+start [ -f runs/r08/b_nomean/DONE ] || bash scripts/run_research08.sh b_nomean configs/train_gen_b_nomean.yaml 2000000 0 Tue Dec  8 11:29:46 UTC 2026
+end rc=0 Tue Dec  8 11:29:46 UTC 2026
+start [ -f runs/r08/b_linear/DONE ] || bash scripts/run_research08.sh b_linear configs/train_gen_b_linear.yaml 2000000 0 Tue Dec  8 11:29:46 UTC 2026
+end rc=0 Tue Dec  8 11:29:46 UTC 2026
+start [ -f runs/r08/b_nocomp/DONE ] || bash scripts/run_research08.sh b_nocomp configs/train_gen_b_nocomp.yaml 2000000 0 Tue Dec  8 11:29:46 UTC 2026
+end rc=0 Tue Dec  8 11:29:46 UTC 2026
+start [ -f runs/r08/b_gp/DONE ] || bash scripts/run_research08.sh b_gp configs/train_gen_b_gp.yaml 2000000 0 Tue Dec  8 11:29:46 UTC 2026
+end rc=0 Tue Dec  8 11:29:46 UTC 2026
+start [ -f runs/r08/m25/DONE ] || bash scripts/run_research08.sh m25 configs/train_gen_m25_base_cauker.yaml 2000000 0 Tue Dec  8 11:29:46 UTC 2026
+end rc=0 Tue Dec  8 11:29:46 UTC 2026
+start [ -f runs/r08/m75/DONE ] || bash scripts/run_research08.sh m75 configs/train_gen_m75_base_cauker.yaml 2000000 0 Tue Dec  8 11:29:46 UTC 2026
+boot Tue Dec  8 11:47:52 UTC 2026
+start [ -f runs/r08/e0_s1/DONE ] || bash scripts/run_research08.sh e0_s1 configs/train_v6.yaml 2000000 1 Tue Dec  8 11:47:52 UTC 2026
+end rc=0 Tue Dec  8 11:47:52 UTC 2026
+start [ -f runs/r08/e4_s1/DONE ] || bash scripts/run_research08.sh e4_s1 configs/train_gen_e4_base_cauker.yaml 2000000 1 Tue Dec  8 11:47:52 UTC 2026
+end rc=0 Tue Dec  8 11:47:52 UTC 2026
+start [ -f runs/r08/b_ks/DONE ] || bash scripts/run_research08.sh b_ks configs/train_gen_b_ks.yaml 2000000 0 Tue Dec  8 11:47:52 UTC 2026
+end rc=0 Tue Dec  8 11:47:52 UTC 2026
+start [ -f runs/r08/b_noscm/DONE ] || bash scripts/run_research08.sh b_noscm configs/train_gen_b_noscm.yaml 2000000 0 Tue Dec  8 11:47:52 UTC 2026
+end rc=0 Tue Dec  8 11:47:52 UTC 2026
+start [ -f runs/r08/b_nomean/DONE ] || bash scripts/run_research08.sh b_nomean configs/train_gen_b_nomean.yaml 2000000 0 Tue Dec  8 11:47:52 UTC 2026
+end rc=0 Tue Dec  8 11:47:52 UTC 2026
+start [ -f runs/r08/b_linear/DONE ] || bash scripts/run_research08.sh b_linear configs/train_gen_b_linear.yaml 2000000 0 Tue Dec  8 11:47:52 UTC 2026
+end rc=0 Tue Dec  8 11:47:52 UTC 2026
+start [ -f runs/r08/b_nocomp/DONE ] || bash scripts/run_research08.sh b_nocomp configs/train_gen_b_nocomp.yaml 2000000 0 Tue Dec  8 11:47:52 UTC 2026
+end rc=0 Tue Dec  8 11:47:52 UTC 2026
+start [ -f runs/r08/b_gp/DONE ] || bash scripts/run_research08.sh b_gp configs/train_gen_b_gp.yaml 2000000 0 Tue Dec  8 11:47:52 UTC 2026
+end rc=0 Tue Dec  8 11:47:52 UTC 2026
+start [ -f runs/r08/m25/DONE ] || bash scripts/run_research08.sh m25 configs/train_gen_m25_base_cauker.yaml 2000000 0 Tue Dec  8 11:47:52 UTC 2026
+end rc=0 Tue Dec  8 11:47:52 UTC 2026
+start [ -f runs/r08/m75/DONE ] || bash scripts/run_research08.sh m75 configs/train_gen_m75_base_cauker.yaml 2000000 0 Tue Dec  8 11:47:52 UTC 2026
+end rc=0 Tue Dec  8 11:49:44 UTC 2026
+start [ -f runs/r08/m10/DONE ] || bash scripts/run_research08.sh m10 configs/train_gen_m10_base_cauker.yaml 2000000 0 Tue Dec  8 11:49:44 UTC 2026
+end rc=0 Tue Dec  8 12:04:57 UTC 2026
+start [ -f runs/r08/c_e0_s0/DONE ] || FINAL=1 LONG_DATA=configs/train_long.yaml bash scripts/run_research08.sh c_e0_s0 configs/train_v6.yaml 4000000 0 Tue Dec  8 12:04:57 UTC 2026
+boot Tue Dec  8 12:09:43 UTC 2026
+start [ -f runs/r08/e0_s1/DONE ] || bash scripts/run_research08.sh e0_s1 configs/train_v6.yaml 2000000 1 Tue Dec  8 12:09:43 UTC 2026
+end rc=0 Tue Dec  8 12:09:43 UTC 2026
+start [ -f runs/r08/e4_s1/DONE ] || bash scripts/run_research08.sh e4_s1 configs/train_gen_e4_base_cauker.yaml 2000000 1 Tue Dec  8 12:09:43 UTC 2026
+end rc=0 Tue Dec  8 12:09:43 UTC 2026
+start [ -f runs/r08/b_ks/DONE ] || bash scripts/run_research08.sh b_ks configs/train_gen_b_ks.yaml 2000000 0 Tue Dec  8 12:09:43 UTC 2026
+end rc=0 Tue Dec  8 12:09:43 UTC 2026
+start [ -f runs/r08/b_noscm/DONE ] || bash scripts/run_research08.sh b_noscm configs/train_gen_b_noscm.yaml 2000000 0 Tue Dec  8 12:09:43 UTC 2026
+end rc=0 Tue Dec  8 12:09:43 UTC 2026
+start [ -f runs/r08/b_nomean/DONE ] || bash scripts/run_research08.sh b_nomean configs/train_gen_b_nomean.yaml 2000000 0 Tue Dec  8 12:09:44 UTC 2026
+end rc=0 Tue Dec  8 12:09:44 UTC 2026
+start [ -f runs/r08/b_linear/DONE ] || bash scripts/run_research08.sh b_linear configs/train_gen_b_linear.yaml 2000000 0 Tue Dec  8 12:09:44 UTC 2026
+end rc=0 Tue Dec  8 12:09:44 UTC 2026
+start [ -f runs/r08/b_nocomp/DONE ] || bash scripts/run_research08.sh b_nocomp configs/train_gen_b_nocomp.yaml 2000000 0 Tue Dec  8 12:09:44 UTC 2026
+end rc=0 Tue Dec  8 12:09:44 UTC 2026
+start [ -f runs/r08/b_gp/DONE ] || bash scripts/run_research08.sh b_gp configs/train_gen_b_gp.yaml 2000000 0 Tue Dec  8 12:09:44 UTC 2026
+end rc=0 Tue Dec  8 12:09:44 UTC 2026
+start [ -f runs/r08/m25/DONE ] || bash scripts/run_research08.sh m25 configs/train_gen_m25_base_cauker.yaml 2000000 0 Tue Dec  8 12:09:44 UTC 2026
+end rc=0 Tue Dec  8 12:09:44 UTC 2026
+start [ -f runs/r08/m75/DONE ] || bash scripts/run_research08.sh m75 configs/train_gen_m75_base_cauker.yaml 2000000 0 Tue Dec  8 12:09:44 UTC 2026
+end rc=0 Tue Dec  8 12:09:44 UTC 2026
+start [ -f runs/r08/m10/DONE ] || bash scripts/run_research08.sh m10 configs/train_gen_m10_base_cauker.yaml 2000000 0 Tue Dec  8 12:09:44 UTC 2026
+end rc=0 Tue Dec  8 12:09:44 UTC 2026
+start [ -f runs/r08/c_e0_s0/DONE ] || FINAL=1 LONG_DATA=configs/train_long.yaml bash scripts/run_research08.sh c_e0_s0 configs/train_v6.yaml 4000000 0 Tue Dec  8 12:09:44 UTC 2026
+boot Tue Dec  8 12:31:31 UTC 2026
+start [ -f runs/r08/e0_s1/DONE ] || bash scripts/run_research08.sh e0_s1 configs/train_v6.yaml 2000000 1 Tue Dec  8 12:31:31 UTC 2026
+end rc=0 Tue Dec  8 12:31:31 UTC 2026
+start [ -f runs/r08/e4_s1/DONE ] || bash scripts/run_research08.sh e4_s1 configs/train_gen_e4_base_cauker.yaml 2000000 1 Tue Dec  8 12:31:31 UTC 2026
+end rc=0 Tue Dec  8 12:31:31 UTC 2026
+start [ -f runs/r08/b_ks/DONE ] || bash scripts/run_research08.sh b_ks configs/train_gen_b_ks.yaml 2000000 0 Tue Dec  8 12:31:31 UTC 2026
+end rc=0 Tue Dec  8 12:31:31 UTC 2026
+start [ -f runs/r08/b_noscm/DONE ] || bash scripts/run_research08.sh b_noscm configs/train_gen_b_noscm.yaml 2000000 0 Tue Dec  8 12:31:31 UTC 2026
+end rc=0 Tue Dec  8 12:31:31 UTC 2026
+start [ -f runs/r08/b_nomean/DONE ] || bash scripts/run_research08.sh b_nomean configs/train_gen_b_nomean.yaml 2000000 0 Tue Dec  8 12:31:31 UTC 2026
+end rc=0 Tue Dec  8 12:31:31 UTC 2026
+start [ -f runs/r08/b_linear/DONE ] || bash scripts/run_research08.sh b_linear configs/train_gen_b_linear.yaml 2000000 0 Tue Dec  8 12:31:31 UTC 2026
+end rc=0 Tue Dec  8 12:31:31 UTC 2026
+start [ -f runs/r08/b_nocomp/DONE ] || bash scripts/run_research08.sh b_nocomp configs/train_gen_b_nocomp.yaml 2000000 0 Tue Dec  8 12:31:31 UTC 2026
+end rc=0 Tue Dec  8 12:31:31 UTC 2026
+start [ -f runs/r08/b_gp/DONE ] || bash scripts/run_research08.sh b_gp configs/train_gen_b_gp.yaml 2000000 0 Tue Dec  8 12:31:31 UTC 2026
+end rc=0 Tue Dec  8 12:31:32 UTC 2026
+start [ -f runs/r08/m25/DONE ] || bash scripts/run_research08.sh m25 configs/train_gen_m25_base_cauker.yaml 2000000 0 Tue Dec  8 12:31:32 UTC 2026
+end rc=0 Tue Dec  8 12:31:32 UTC 2026
+start [ -f runs/r08/m75/DONE ] || bash scripts/run_research08.sh m75 configs/train_gen_m75_base_cauker.yaml 2000000 0 Tue Dec  8 12:31:32 UTC 2026
+end rc=0 Tue Dec  8 12:31:32 UTC 2026
+start [ -f runs/r08/m10/DONE ] || bash scripts/run_research08.sh m10 configs/train_gen_m10_base_cauker.yaml 2000000 0 Tue Dec  8 12:31:32 UTC 2026
+end rc=0 Tue Dec  8 12:31:32 UTC 2026
+start [ -f runs/r08/c_e0_s0/DONE ] || FINAL=1 LONG_DATA=configs/train_long.yaml bash scripts/run_research08.sh c_e0_s0 configs/train_v6.yaml 4000000 0 Tue Dec  8 12:31:32 UTC 2026
+boot Tue Dec  8 12:43:42 UTC 2026
+start [ -f runs/r08/e0_s1/DONE ] || bash scripts/run_research08.sh e0_s1 configs/train_v6.yaml 2000000 1 Tue Dec  8 12:43:42 UTC 2026
+end rc=0 Tue Dec  8 12:43:42 UTC 2026
+start [ -f runs/r08/e4_s1/DONE ] || bash scripts/run_research08.sh e4_s1 configs/train_gen_e4_base_cauker.yaml 2000000 1 Tue Dec  8 12:43:42 UTC 2026
+end rc=0 Tue Dec  8 12:43:42 UTC 2026
+start [ -f runs/r08/b_ks/DONE ] || bash scripts/run_research08.sh b_ks configs/train_gen_b_ks.yaml 2000000 0 Tue Dec  8 12:43:42 UTC 2026
+end rc=0 Tue Dec  8 12:43:43 UTC 2026
+start [ -f runs/r08/b_noscm/DONE ] || bash scripts/run_research08.sh b_noscm configs/train_gen_b_noscm.yaml 2000000 0 Tue Dec  8 12:43:43 UTC 2026
+end rc=0 Tue Dec  8 12:43:43 UTC 2026
+start [ -f runs/r08/b_nomean/DONE ] || bash scripts/run_research08.sh b_nomean configs/train_gen_b_nomean.yaml 2000000 0 Tue Dec  8 12:43:43 UTC 2026
+end rc=0 Tue Dec  8 12:43:43 UTC 2026
+start [ -f runs/r08/b_linear/DONE ] || bash scripts/run_research08.sh b_linear configs/train_gen_b_linear.yaml 2000000 0 Tue Dec  8 12:43:43 UTC 2026
+end rc=0 Tue Dec  8 12:43:43 UTC 2026
+start [ -f runs/r08/b_nocomp/DONE ] || bash scripts/run_research08.sh b_nocomp configs/train_gen_b_nocomp.yaml 2000000 0 Tue Dec  8 12:43:43 UTC 2026
+end rc=0 Tue Dec  8 12:43:43 UTC 2026
+start [ -f runs/r08/b_gp/DONE ] || bash scripts/run_research08.sh b_gp configs/train_gen_b_gp.yaml 2000000 0 Tue Dec  8 12:43:43 UTC 2026
+end rc=0 Tue Dec  8 12:43:43 UTC 2026
+start [ -f runs/r08/m25/DONE ] || bash scripts/run_research08.sh m25 configs/train_gen_m25_base_cauker.yaml 2000000 0 Tue Dec  8 12:43:43 UTC 2026
+end rc=0 Tue Dec  8 12:43:43 UTC 2026
+start [ -f runs/r08/m75/DONE ] || bash scripts/run_research08.sh m75 configs/train_gen_m75_base_cauker.yaml 2000000 0 Tue Dec  8 12:43:43 UTC 2026
+end rc=0 Tue Dec  8 12:43:43 UTC 2026
+start [ -f runs/r08/m10/DONE ] || bash scripts/run_research08.sh m10 configs/train_gen_m10_base_cauker.yaml 2000000 0 Tue Dec  8 12:43:43 UTC 2026
+end rc=0 Tue Dec  8 12:43:43 UTC 2026
+start [ -f runs/r08/c_e0_s0/DONE ] || FINAL=1 LONG_DATA=configs/train_long.yaml bash scripts/run_research08.sh c_e0_s0 configs/train_v6.yaml 4000000 0 Tue Dec  8 12:43:43 UTC 2026
+end rc=0 Tue Dec  8 13:15:04 UTC 2026
+start [ -f runs/r08/c_e4_s0/DONE ] || FINAL=1  bash scripts/run_research08.sh c_e4_s0 configs/train_gen_e4_base_cauker.yaml 4000000 0 Tue Dec  8 13:15:04 UTC 2026
+end rc=0 Tue Dec  8 13:59:30 UTC 2026
+start [ -f runs/r08/c_e0_s1/DONE ] || FINAL=1 LONG_DATA=configs/train_long.yaml bash scripts/run_research08.sh c_e0_s1 configs/train_v6.yaml 4000000 1 Tue Dec  8 13:59:30 UTC 2026
+end rc=0 Tue Dec  8 14:44:16 UTC 2026
+start [ -f runs/r08/c_e4_s1/DONE ] || FINAL=1  bash scripts/run_research08.sh c_e4_s1 configs/train_gen_e4_base_cauker.yaml 4000000 1 Tue Dec  8 14:44:16 UTC 2026
+boot Tue Dec  8 16:11:46 UTC 2026
+start [ -f runs/r08/e0_s1/DONE ] || bash scripts/run_research08.sh e0_s1 configs/train_v6.yaml 2000000 1 Tue Dec  8 16:11:47 UTC 2026
+end rc=0 Tue Dec  8 16:11:47 UTC 2026
+start [ -f runs/r08/e4_s1/DONE ] || bash scripts/run_research08.sh e4_s1 configs/train_gen_e4_base_cauker.yaml 2000000 1 Tue Dec  8 16:11:47 UTC 2026
+end rc=0 Tue Dec  8 16:11:47 UTC 2026
+start [ -f runs/r08/b_ks/DONE ] || bash scripts/run_research08.sh b_ks configs/train_gen_b_ks.yaml 2000000 0 Tue Dec  8 16:11:47 UTC 2026
+end rc=0 Tue Dec  8 16:11:47 UTC 2026
+start [ -f runs/r08/b_noscm/DONE ] || bash scripts/run_research08.sh b_noscm configs/train_gen_b_noscm.yaml 2000000 0 Tue Dec  8 16:11:47 UTC 2026
+end rc=0 Tue Dec  8 16:11:47 UTC 2026
+start [ -f runs/r08/b_nomean/DONE ] || bash scripts/run_research08.sh b_nomean configs/train_gen_b_nomean.yaml 2000000 0 Tue Dec  8 16:11:47 UTC 2026
+end rc=0 Tue Dec  8 16:11:47 UTC 2026
+start [ -f runs/r08/b_linear/DONE ] || bash scripts/run_research08.sh b_linear configs/train_gen_b_linear.yaml 2000000 0 Tue Dec  8 16:11:47 UTC 2026
+end rc=0 Tue Dec  8 16:11:47 UTC 2026
+start [ -f runs/r08/b_nocomp/DONE ] || bash scripts/run_research08.sh b_nocomp configs/train_gen_b_nocomp.yaml 2000000 0 Tue Dec  8 16:11:47 UTC 2026
+end rc=0 Tue Dec  8 16:11:47 UTC 2026
+start [ -f runs/r08/b_gp/DONE ] || bash scripts/run_research08.sh b_gp configs/train_gen_b_gp.yaml 2000000 0 Tue Dec  8 16:11:47 UTC 2026
+end rc=0 Tue Dec  8 16:11:47 UTC 2026
+start [ -f runs/r08/m25/DONE ] || bash scripts/run_research08.sh m25 configs/train_gen_m25_base_cauker.yaml 2000000 0 Tue Dec  8 16:11:47 UTC 2026
+end rc=0 Tue Dec  8 16:11:47 UTC 2026
+start [ -f runs/r08/m75/DONE ] || bash scripts/run_research08.sh m75 configs/train_gen_m75_base_cauker.yaml 2000000 0 Tue Dec  8 16:11:47 UTC 2026
+end rc=0 Tue Dec  8 16:11:47 UTC 2026
+start [ -f runs/r08/m10/DONE ] || bash scripts/run_research08.sh m10 configs/train_gen_m10_base_cauker.yaml 2000000 0 Tue Dec  8 16:11:47 UTC 2026
+end rc=0 Tue Dec  8 16:11:47 UTC 2026
+start [ -f runs/r08/c_e0_s0/DONE ] || FINAL=1 LONG_DATA=configs/train_long.yaml bash scripts/run_research08.sh c_e0_s0 configs/train_v6.yaml 4000000 0 Tue Dec  8 16:11:47 UTC 2026
+end rc=0 Tue Dec  8 16:11:47 UTC 2026
+start [ -f runs/r08/c_e4_s0/DONE ] || FINAL=1  bash scripts/run_research08.sh c_e4_s0 configs/train_gen_e4_base_cauker.yaml 4000000 0 Tue Dec  8 16:11:47 UTC 2026
+end rc=0 Tue Dec  8 16:11:47 UTC 2026
+start [ -f runs/r08/c_e0_s1/DONE ] || FINAL=1 LONG_DATA=configs/train_long.yaml bash scripts/run_research08.sh c_e0_s1 configs/train_v6.yaml 4000000 1 Tue Dec  8 16:11:47 UTC 2026
+end rc=0 Tue Dec  8 16:11:47 UTC 2026
+start [ -f runs/r08/c_e4_s1/DONE ] || FINAL=1  bash scripts/run_research08.sh c_e4_s1 configs/train_gen_e4_base_cauker.yaml 4000000 1 Tue Dec  8 16:11:47 UTC 2026
+boot Tue Dec  8 16:38:33 UTC 2026
+start [ -f runs/r08/e0_s1/DONE ] || bash scripts/run_research08.sh e0_s1 configs/train_v6.yaml 2000000 1 Tue Dec  8 16:38:33 UTC 2026
+end rc=0 Tue Dec  8 16:38:33 UTC 2026
+start [ -f runs/r08/e4_s1/DONE ] || bash scripts/run_research08.sh e4_s1 configs/train_gen_e4_base_cauker.yaml 2000000 1 Tue Dec  8 16:38:33 UTC 2026
+end rc=0 Tue Dec  8 16:38:33 UTC 2026
+start [ -f runs/r08/b_ks/DONE ] || bash scripts/run_research08.sh b_ks configs/train_gen_b_ks.yaml 2000000 0 Tue Dec  8 16:38:33 UTC 2026
+end rc=0 Tue Dec  8 16:38:33 UTC 2026
+start [ -f runs/r08/b_noscm/DONE ] || bash scripts/run_research08.sh b_noscm configs/train_gen_b_noscm.yaml 2000000 0 Tue Dec  8 16:38:33 UTC 2026
+end rc=0 Tue Dec  8 16:38:33 UTC 2026
+start [ -f runs/r08/b_nomean/DONE ] || bash scripts/run_research08.sh b_nomean configs/train_gen_b_nomean.yaml 2000000 0 Tue Dec  8 16:38:33 UTC 2026
+end rc=0 Tue Dec  8 16:38:33 UTC 2026
+start [ -f runs/r08/b_linear/DONE ] || bash scripts/run_research08.sh b_linear configs/train_gen_b_linear.yaml 2000000 0 Tue Dec  8 16:38:33 UTC 2026
+end rc=0 Tue Dec  8 16:38:33 UTC 2026
+start [ -f runs/r08/b_nocomp/DONE ] || bash scripts/run_research08.sh b_nocomp configs/train_gen_b_nocomp.yaml 2000000 0 Tue Dec  8 16:38:33 UTC 2026
+end rc=0 Tue Dec  8 16:38:33 UTC 2026
+start [ -f runs/r08/b_gp/DONE ] || bash scripts/run_research08.sh b_gp configs/train_gen_b_gp.yaml 2000000 0 Tue Dec  8 16:38:34 UTC 2026
+end rc=0 Tue Dec  8 16:38:34 UTC 2026
+start [ -f runs/r08/m25/DONE ] || bash scripts/run_research08.sh m25 configs/train_gen_m25_base_cauker.yaml 2000000 0 Tue Dec  8 16:38:34 UTC 2026
+end rc=0 Tue Dec  8 16:38:34 UTC 2026
+start [ -f runs/r08/m75/DONE ] || bash scripts/run_research08.sh m75 configs/train_gen_m75_base_cauker.yaml 2000000 0 Tue Dec  8 16:38:34 UTC 2026
+end rc=0 Tue Dec  8 16:38:34 UTC 2026
+start [ -f runs/r08/m10/DONE ] || bash scripts/run_research08.sh m10 configs/train_gen_m10_base_cauker.yaml 2000000 0 Tue Dec  8 16:38:34 UTC 2026
+end rc=0 Tue Dec  8 16:38:34 UTC 2026
+start [ -f runs/r08/c_e0_s0/DONE ] || FINAL=1 LONG_DATA=configs/train_long.yaml bash scripts/run_research08.sh c_e0_s0 configs/train_v6.yaml 4000000 0 Tue Dec  8 16:38:34 UTC 2026
+end rc=0 Tue Dec  8 16:38:34 UTC 2026
+start [ -f runs/r08/c_e4_s0/DONE ] || FINAL=1  bash scripts/run_research08.sh c_e4_s0 configs/train_gen_e4_base_cauker.yaml 4000000 0 Tue Dec  8 16:38:34 UTC 2026
+end rc=0 Tue Dec  8 16:38:34 UTC 2026
+start [ -f runs/r08/c_e0_s1/DONE ] || FINAL=1 LONG_DATA=configs/train_long.yaml bash scripts/run_research08.sh c_e0_s1 configs/train_v6.yaml 4000000 1 Tue Dec  8 16:38:34 UTC 2026
+end rc=0 Tue Dec  8 16:38:34 UTC 2026
+start [ -f runs/r08/c_e4_s1/DONE ] || FINAL=1  bash scripts/run_research08.sh c_e4_s1 configs/train_gen_e4_base_cauker.yaml 4000000 1 Tue Dec  8 16:38:34 UTC 2026
+end rc=0 Tue Dec  8 16:51:07 UTC 2026
+start for i in $(seq 1 270); do [ -f runs/queue_c.ready ] && break; sleep 20; done; [ -f runs/queue_c.ready ] && while read -r l; do [ -z "$l" ] && continue; echo "start(c) $l $(date -u)" >> runs/queue.log; bash -c "$l" < /dev/null; echo "end(c) rc=$? $(date -u)" >> runs/queue.log; done < runs/queue_c.txt Tue Dec  8 16:51:07 UTC 2026
+start(c) [ -f runs/r08/b_ks/DONE ] || bash scripts/run_research08.sh b_ks configs/train_gen_b_ks.yaml 2000000 0 Tue Dec  8 16:51:07 UTC 2026
+end(c) rc=0 Tue Dec  8 16:51:07 UTC 2026
+start(c) [ -f runs/r08/b_ks_s1/DONE ] || bash scripts/run_research08.sh b_ks_s1 configs/train_gen_b_ks.yaml 2000000 1 Tue Dec  8 16:51:07 UTC 2026
+end(c) rc=0 Tue Dec  8 17:06:03 UTC 2026
+start(c) [ -f runs/r08/b_noscm_s1/DONE ] || bash scripts/run_research08.sh b_noscm_s1 configs/train_gen_b_noscm.yaml 2000000 1 Tue Dec  8 17:06:03 UTC 2026
+end(c) rc=0 Tue Dec  8 17:21:04 UTC 2026
+start(c) [ -f runs/r08/b_nomean_s1/DONE ] || bash scripts/run_research08.sh b_nomean_s1 configs/train_gen_b_nomean.yaml 2000000 1 Tue Dec  8 17:21:04 UTC 2026
+end(c) rc=0 Tue Dec  8 17:36:17 UTC 2026
+start(c) [ -f runs/r08/b_linear_s1/DONE ] || bash scripts/run_research08.sh b_linear_s1 configs/train_gen_b_linear.yaml 2000000 1 Tue Dec  8 17:36:17 UTC 2026
+end(c) rc=0 Tue Dec  8 17:51:22 UTC 2026
+start(c) [ -f runs/r08/b_nocomp_s1/DONE ] || bash scripts/run_research08.sh b_nocomp_s1 configs/train_gen_b_nocomp.yaml 2000000 1 Tue Dec  8 17:51:22 UTC 2026
+end(c) rc=0 Tue Dec  8 18:06:34 UTC 2026
+start(c) [ -f runs/r08/b_gp_s1/DONE ] || bash scripts/run_research08.sh b_gp_s1 configs/train_gen_b_gp.yaml 2000000 1 Tue Dec  8 18:06:34 UTC 2026
+end(c) rc=0 Tue Dec  8 18:23:24 UTC 2026
+start(c) for i in $(seq 1 180); do [ -f runs/queue_d.ready ] && break; sleep 20; done; [ -f runs/queue_d.ready ] && while read -r l; do [ -z "$l" ] && continue; echo "start(d) $l $(date -u)" >> runs/queue.log; bash -c "$l" < /dev/null; echo "end(d) rc=$? $(date -u)" >> runs/queue.log; done < runs/queue_d.txt Tue Dec  8 18:23:24 UTC 2026
+end(c) rc=1 Tue Dec  8 19:23:24 UTC 2026
+end rc=0 Tue Dec  8 19:23:24 UTC 2026
+start touch runs/READY_TO_PULL; for i in $(seq 1 90); do [ -f runs/PULLED ] && break; sleep 20; done Tue Dec  8 19:23:24 UTC 2026
+end rc=0 Tue Dec  8 19:53:24 UTC 2026
+queue done Tue Dec  8 19:53:24 UTC 2026
+boot Tue Dec  8 19:58:45 UTC 2026
+start [ -f runs/r08/e0_s1/DONE ] || bash scripts/run_research08.sh e0_s1 configs/train_v6.yaml 2000000 1 Tue Dec  8 19:58:45 UTC 2026
+end rc=0 Tue Dec  8 19:58:45 UTC 2026
+start [ -f runs/r08/e4_s1/DONE ] || bash scripts/run_research08.sh e4_s1 configs/train_gen_e4_base_cauker.yaml 2000000 1 Tue Dec  8 19:58:45 UTC 2026
+end rc=0 Tue Dec  8 19:58:45 UTC 2026
+start [ -f runs/r08/b_ks/DONE ] || bash scripts/run_research08.sh b_ks configs/train_gen_b_ks.yaml 2000000 0 Tue Dec  8 19:58:45 UTC 2026
+end rc=0 Tue Dec  8 19:58:45 UTC 2026
+start [ -f runs/r08/b_noscm/DONE ] || bash scripts/run_research08.sh b_noscm configs/train_gen_b_noscm.yaml 2000000 0 Tue Dec  8 19:58:45 UTC 2026
+end rc=0 Tue Dec  8 19:58:45 UTC 2026
+start [ -f runs/r08/b_nomean/DONE ] || bash scripts/run_research08.sh b_nomean configs/train_gen_b_nomean.yaml 2000000 0 Tue Dec  8 19:58:45 UTC 2026
+end rc=0 Tue Dec  8 19:58:45 UTC 2026
+start [ -f runs/r08/b_linear/DONE ] || bash scripts/run_research08.sh b_linear configs/train_gen_b_linear.yaml 2000000 0 Tue Dec  8 19:58:45 UTC 2026
+end rc=0 Tue Dec  8 19:58:45 UTC 2026
+start [ -f runs/r08/b_nocomp/DONE ] || bash scripts/run_research08.sh b_nocomp configs/train_gen_b_nocomp.yaml 2000000 0 Tue Dec  8 19:58:45 UTC 2026
+end rc=0 Tue Dec  8 19:58:45 UTC 2026
+start [ -f runs/r08/b_gp/DONE ] || bash scripts/run_research08.sh b_gp configs/train_gen_b_gp.yaml 2000000 0 Tue Dec  8 19:58:45 UTC 2026
+end rc=0 Tue Dec  8 19:58:45 UTC 2026
+start [ -f runs/r08/m25/DONE ] || bash scripts/run_research08.sh m25 configs/train_gen_m25_base_cauker.yaml 2000000 0 Tue Dec  8 19:58:45 UTC 2026
+end rc=0 Tue Dec  8 19:58:45 UTC 2026
+start [ -f runs/r08/m75/DONE ] || bash scripts/run_research08.sh m75 configs/train_gen_m75_base_cauker.yaml 2000000 0 Tue Dec  8 19:58:45 UTC 2026
+end rc=0 Tue Dec  8 19:58:45 UTC 2026
+start [ -f runs/r08/m10/DONE ] || bash scripts/run_research08.sh m10 configs/train_gen_m10_base_cauker.yaml 2000000 0 Tue Dec  8 19:58:45 UTC 2026
+end rc=0 Tue Dec  8 19:58:45 UTC 2026
+start [ -f runs/r08/c_e0_s0/DONE ] || FINAL=1 LONG_DATA=configs/train_long.yaml bash scripts/run_research08.sh c_e0_s0 configs/train_v6.yaml 4000000 0 Tue Dec  8 19:58:45 UTC 2026
+end rc=0 Tue Dec  8 19:58:45 UTC 2026
+start [ -f runs/r08/c_e4_s0/DONE ] || FINAL=1  bash scripts/run_research08.sh c_e4_s0 configs/train_gen_e4_base_cauker.yaml 4000000 0 Tue Dec  8 19:58:45 UTC 2026
+end rc=0 Tue Dec  8 19:58:45 UTC 2026
+start [ -f runs/r08/c_e0_s1/DONE ] || FINAL=1 LONG_DATA=configs/train_long.yaml bash scripts/run_research08.sh c_e0_s1 configs/train_v6.yaml 4000000 1 Tue Dec  8 19:58:45 UTC 2026
+end rc=0 Tue Dec  8 19:58:45 UTC 2026
+start [ -f runs/r08/c_e4_s1/DONE ] || FINAL=1  bash scripts/run_research08.sh c_e4_s1 configs/train_gen_e4_base_cauker.yaml 4000000 1 Tue Dec  8 19:58:45 UTC 2026
+end rc=0 Tue Dec  8 19:58:45 UTC 2026
+start for i in $(seq 1 270); do [ -f runs/queue_c.ready ] && break; sleep 20; done; [ -f runs/queue_c.ready ] && while read -r l; do [ -z "$l" ] && continue; echo "start(c) $l $(date -u)" >> runs/queue.log; bash -c "$l" < /dev/null; echo "end(c) rc=$? $(date -u)" >> runs/queue.log; done < runs/queue_c.txt Tue Dec  8 19:58:45 UTC 2026
+start(c) [ -f runs/r08/b_ks/DONE ] || bash scripts/run_research08.sh b_ks configs/train_gen_b_ks.yaml 2000000 0 Tue Dec  8 19:58:45 UTC 2026
+end(c) rc=0 Tue Dec  8 19:58:45 UTC 2026
+start(c) [ -f runs/r08/b_ks_s1/DONE ] || bash scripts/run_research08.sh b_ks_s1 configs/train_gen_b_ks.yaml 2000000 1 Tue Dec  8 19:58:45 UTC 2026
+end(c) rc=0 Tue Dec  8 19:58:45 UTC 2026
+start(c) [ -f runs/r08/b_noscm_s1/DONE ] || bash scripts/run_research08.sh b_noscm_s1 configs/train_gen_b_noscm.yaml 2000000 1 Tue Dec  8 19:58:45 UTC 2026
+end(c) rc=0 Tue Dec  8 19:58:45 UTC 2026
+start(c) [ -f runs/r08/b_nomean_s1/DONE ] || bash scripts/run_research08.sh b_nomean_s1 configs/train_gen_b_nomean.yaml 2000000 1 Tue Dec  8 19:58:45 UTC 2026
+end(c) rc=0 Tue Dec  8 19:58:45 UTC 2026
+start(c) [ -f runs/r08/b_linear_s1/DONE ] || bash scripts/run_research08.sh b_linear_s1 configs/train_gen_b_linear.yaml 2000000 1 Tue Dec  8 19:58:45 UTC 2026
+end(c) rc=0 Tue Dec  8 19:58:45 UTC 2026
+start(c) [ -f runs/r08/b_nocomp_s1/DONE ] || bash scripts/run_research08.sh b_nocomp_s1 configs/train_gen_b_nocomp.yaml 2000000 1 Tue Dec  8 19:58:45 UTC 2026
+end(c) rc=0 Tue Dec  8 19:58:45 UTC 2026
+start(c) [ -f runs/r08/b_gp_s1/DONE ] || bash scripts/run_research08.sh b_gp_s1 configs/train_gen_b_gp.yaml 2000000 1 Tue Dec  8 19:58:45 UTC 2026
+end(c) rc=0 Tue Dec  8 19:58:45 UTC 2026
+start(c) for i in $(seq 1 180); do [ -f runs/queue_d.ready ] && break; sleep 20; done; [ -f runs/queue_d.ready ] && while read -r l; do [ -z "$l" ] && continue; echo "start(d) $l $(date -u)" >> runs/queue.log; bash -c "$l" < /dev/null; echo "end(d) rc=$? $(date -u)" >> runs/queue.log; done < runs/queue_d.txt Tue Dec  8 19:58:45 UTC 2026
+end(c) rc=1 Tue Dec  8 20:58:46 UTC 2026
+end rc=0 Tue Dec  8 20:58:46 UTC 2026
+start touch runs/READY_TO_PULL; for i in $(seq 1 90); do [ -f runs/PULLED ] && break; sleep 20; done Tue Dec  8 20:58:46 UTC 2026

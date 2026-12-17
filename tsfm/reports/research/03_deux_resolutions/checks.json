@@ -1,0 +1,15 @@
+[
+  {"name": "short_history_equals_n3", "expected": "history <= 512 steps gives exactly the single-resolution forecast", "observed": "equal", "status": "pass", "evidence": "tests/models/test_two_resolution.py::test_short_history_gives_the_single_resolution_forecast; ../vm_logs/res-d-pytest.log"},
+  {"name": "boundary_511_512_513", "expected": "token counts at the 511/512/513 boundary", "observed": "as expected", "status": "pass", "evidence": "tests/models/test_two_resolution.py::test_boundary_token_counts"},
+  {"name": "no_omission_no_double_count", "expected": "every step in exactly one token", "observed": "pass", "status": "pass", "evidence": "tests/models/test_two_resolution.py::test_each_step_is_in_exactly_one_token"},
+  {"name": "coarse_block_means", "expected": "coarse values = mean of observed values per block of 4, with observed fraction (fully missing block handled)", "observed": "pass", "status": "pass", "evidence": "tests/models/test_two_resolution.py::test_coarse_values_are_block_means_with_observed_fraction"},
+  {"name": "left_padding", "expected": "left padding does not change the forecast", "observed": "unchanged", "status": "pass", "evidence": "tests/models/test_two_resolution.py::test_left_padding_does_not_change_the_forecast"},
+  {"name": "single_observation", "expected": "finite forecast and training step with one observation", "observed": "pass", "status": "pass", "evidence": "tests/models/test_two_resolution.py::test_single_observation_and_training_step"},
+  {"name": "test_suite", "expected": "all tests pass on the launch code", "observed": "228 passed, 1 skipped", "status": "pass", "evidence": "../vm_logs/res-d-pytest.log"},
+  {"name": "synthetic_provenance", "expected": "training data generated only by configs/train_v6.yaml", "observed": "train_v6.yaml for both arms, same generator seed", "status": "pass", "evidence": "runs/approach1/jepa_e0_n3_{ctrl,tr512}/run.json"},
+  {"name": "n_parameters", "expected": "4248096 tr512, 4247904 n3ctrl (<= 6,000,000)", "observed": "4248096 / 4247904", "status": "pass", "evidence": "series/tr512_s0.json, series/n3ctrl_s0.json; test_preset_adds_only_the_scale_vector"},
+  {"name": "finite_values", "expected": "no NaN/inf in per-series metrics", "observed": "0 non-finite of 11000 rows per arm", "status": "pass", "evidence": "series/*.csv"},
+  {"name": "same_series_as_control", "expected": "identical (suite, episode, channel) keys for both arms", "observed": "identical, 11000 series", "status": "pass", "evidence": "paired.json (compare_paired.py asserts the keys)"},
+  {"name": "preemption_resume", "expected": "training completes 62,500 steps after a preemption", "observed": "resumed from last.pt at step 25,000, finished at 62,500", "status": "pass", "evidence": "runs/approach1/jepa_e0_n3_tr512/train.log; ../vm_logs/res-d-queue.log"},
+  {"name": "weights_recoverable", "expected": "SHA-256 of the pulled best.pt equals the one written on the VM", "observed": "equal", "status": "pass", "evidence": "weights.sha256"}
+]

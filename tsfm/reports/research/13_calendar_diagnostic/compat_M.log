@@ -1,0 +1,10 @@
+1. config M vs B: 4 differing keys, unexpected: none; effective mix identical: True
+    stage: c10_cal25 | c13_M
+    univariate_generators.calendar_seasonal.motif_drift.p: None | 0.5
+    univariate_generators.calendar_seasonal.motif_drift.rho: None | [0.3, 1.0]
+    univariate_generators.calendar_seasonal.motif_drift.tau: None | [2.0, 30.0]
+2. changed since 7857d33 (code + config chain, committed or not): ['src/tsfm/data/generators/calendar_seasonal.py'] (allowed: src/tsfm/data/generators/calendar_seasonal.py)
+3. B training stream, 60 batches x 64 episodes: code 7857d33 985181801a110a2e | current 985181801a110a2e -> identical
+4. seed 0: B init runs/r09/r09_ctx2_s0_long/last.pt sha256 fec6dbafa1779a05... (same); total_episodes=1000000, batch_size=64, lr=0.0003
+4. seed 1: B init runs/r09/r09_ctx2_s1_long/last.pt sha256 dc64a60a64a266dc... (same); total_episodes=1000000, batch_size=64, lr=0.0003
+B reusable as the control of M: True

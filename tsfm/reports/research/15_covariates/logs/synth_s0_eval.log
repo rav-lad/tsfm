@@ -1,0 +1,94 @@
+{'base_frozen': 4247904, 'fusion_trainable': 442944, 'total': 4690848}
+validation sets built in 9s; tau median 20, channels 3.03
+init: forecasts == B on every set: True; |grad| on W_o 4.354e+00, other fusion params 0.000e+00
+{
+ "steps": 3000,
+ "batch": 32,
+ "episodes_seen": 96000,
+ "train_seconds": 0.013669967651367188,
+ "peak_rss_gb": 0.606414794921875,
+ "params": {
+  "base_frozen": 4247904,
+  "fusion_trainable": 442944,
+  "total": 4690848
+ },
+ "init_forecast_equals_B": true,
+ "init_grad_out": 4.354483604431152,
+ "init_grad_other": 0.0,
+ "none_equals_B_after_training": true,
+ "future_values_change_nothing": true,
+ "aux_history_perturbation_effect": 0.11403977870941162,
+ "loss_first_50": NaN,
+ "loss_last_50": NaN,
+ "tau_median": 20.0,
+ "sets": {
+  "info": {
+   "pinball_B": 0.2236771434545517,
+   "pinball_F": 0.2202770709991455,
+   "pinball_ratio": 0.9847992062568665,
+   "pinball_ratio_h_le_tau": 0.9854642152786255,
+   "pinball_ratio_h_gt_tau": 0.983905553817749,
+   "ae_B": 0.5702508687973022,
+   "ae_F": 0.5609697103500366,
+   "ae_ratio": 0.9837244153022766,
+   "ae_ratio_h_le_tau": 0.9846908450126648,
+   "ae_ratio_h_gt_tau": 0.9824308753013611,
+   "pinball_paired_gmean": 0.9848154783248901,
+   "pinball_paired_ci": [
+    0.9784784317016602,
+    0.9910330176353455
+   ],
+   "share_better": 0.5625
+  },
+  "indep": {
+   "pinball_B": 0.24991893768310547,
+   "pinball_F": 0.25193119049072266,
+   "pinball_ratio": 1.0080516338348389,
+   "ae_B": 0.6243804693222046,
+   "ae_F": 0.6300829648971558,
+   "ae_ratio": 1.0091331005096436,
+   "pinball_paired_gmean": 1.0043810606002808,
+   "pinball_paired_ci": [
+    0.9974743127822876,
+    1.0112247467041016
+   ],
+   "share_better": 0.453125
+  },
+  "shuffled": {
+   "pinball_B": 0.2236771434545517,
+   "pinball_F": 0.2227189987897873,
+   "pinball_ratio": 0.995716392993927,
+   "pinball_ratio_h_le_tau": 0.9960916042327881,
+   "pinball_ratio_h_gt_tau": 0.995212197303772,
+   "ae_B": 0.5702508687973022,
+   "ae_F": 0.567589521408081,
+   "ae_ratio": 0.9953330159187317,
+   "ae_ratio_h_le_tau": 0.9964737892150879,
+   "ae_ratio_h_gt_tau": 0.9938062429428101,
+   "pinball_paired_gmean": 0.9967003464698792,
+   "pinball_paired_ci": [
+    0.9915698766708374,
+    1.0022605657577515
+   ],
+   "share_better": 0.517578125
+  },
+  "none": {
+   "pinball_B": 0.2236771434545517,
+   "pinball_F": 0.2236771434545517,
+   "pinball_ratio": 1.0,
+   "pinball_ratio_h_le_tau": 1.0,
+   "pinball_ratio_h_gt_tau": 1.0,
+   "ae_B": 0.5702508687973022,
+   "ae_F": 0.5702508687973022,
+   "ae_ratio": 1.0,
+   "ae_ratio_h_le_tau": 1.0,
+   "ae_ratio_h_gt_tau": 1.0,
+   "pinball_paired_gmean": 1.0,
+   "pinball_paired_ci": [
+    1.0,
+    1.0
+   ],
+   "share_better": 0.0
+  }
+ }
+}

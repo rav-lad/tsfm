@@ -133,11 +133,13 @@ class SeriesForecaster(nn.Module):
         channel_roles: Tensor,
         lengths: Tensor,
         horizon: int | None = None,
+        hook=None,
         **_unused: Tensor,
     ) -> dict[str, Tensor]:
         """Batch from ``split_batch`` -> ``prediction`` [B, C, horizon] (the median,
         normalized space, zero on non-target channels), ``quantiles`` [B, C, horizon, Q]
-        and ``target_channels`` [B, C]."""
+        and ``target_channels`` [B, C]. ``hook`` is passed to the first ``forecast_series`` pass
+        only (rollout passes run without it)."""
         leaked = [k for k in FORBIDDEN_INPUTS if k in _unused]
         if leaked:
             raise ValueError(f"labels passed to model.forward: {leaked} (use split_batch)")
@@ -153,7 +155,8 @@ class SeriesForecaster(nn.Module):
         steps: list[Tensor] = []
         done = 0
         while done < horizon:
-            y = self.forecast_series(x, observed, real, horizon - done)
+            y = (self.forecast_series(x, observed, real, horizon - done) if hook is None or done
+                 else self.forecast_series(x, observed, real, horizon - done, hook=hook))
             steps.append(y)
             done += y.shape[1]
             if done < horizon:  # rollout: the median becomes observed history

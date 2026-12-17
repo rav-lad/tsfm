@@ -1,0 +1,59 @@
+{
+ "run": "B0",
+ "split": "train/c19_s0",
+ "holdout_split": "val_id/c19_holdout_s0",
+ "grad_checks": {
+  "loss_is_mean_of_9_pinballs": true,
+  "max_abs_common_translation_grad_vs_formula": 2.9103830456733704e-11,
+  "max_abs_raw_median_grad_vs_common_translation": 2.9103830456733704e-11,
+  "max_abs_median_only_grad_vs_formula": 0.0,
+  "mean_abs_grad_9q": 1.206369142892072e-05,
+  "mean_abs_grad_median": 2.1891421056352556e-05,
+  "positions": 22840,
+  "ties": 0
+ },
+ "checks": {
+  "parts_equal_forecast_series": true,
+  "init_identity": true,
+  "label_invariance": true
+ }
+}
+batch 0 {'A_pinball9': 0.13869915490178805, 'M_pinball50': 0.18583535408803029} 4s eta 61.4 min rss 596 MiB
+batch 1 {'A_pinball9': 0.14646574291904735, 'M_pinball50': 0.19123141634002364} 5s eta 46.2 min rss 666 MiB
+batch 2 {'A_pinball9': 0.14506097575377447, 'M_pinball50': 0.1896166634289504} 7s eta 39.6 min rss 670 MiB
+batch 64 {'A_pinball9': 0.12007467450624239, 'M_pinball50': 0.1567008727375033} 109s eta 26.9 min rss 2659 MiB
+batch 128 {'A_pinball9': 0.11825100271121133, 'M_pinball50': 0.15590361564290345} 161s eta 18.6 min rss 2659 MiB
+batch 192 {'A_pinball9': 0.14119144669354838, 'M_pinball50': 0.18510769556646275} 211s eta 15.1 min rss 2659 MiB
+batch 256 {'A_pinball9': 0.20054260403879998, 'M_pinball50': 0.2627003666393868} 251s eta 12.5 min rss 2659 MiB
+batch 320 {'A_pinball9': 0.143433050983982, 'M_pinball50': 0.18714782749427028} 307s eta 11.2 min rss 2659 MiB
+batch 384 {'A_pinball9': 0.13282985636473224, 'M_pinball50': 0.17233503059017458} 372s eta 10.3 min rss 2659 MiB
+batch 448 {'A_pinball9': 0.13105264184956533, 'M_pinball50': 0.16925400007625915} 432s eta 9.2 min rss 2659 MiB
+batch 512 {'A_pinball9': 0.14332500924589087, 'M_pinball50': 0.1845314118380756} 495s eta 8.2 min rss 2659 MiB
+batch 576 {'A_pinball9': 0.18670299189584658, 'M_pinball50': 0.2400310452084406} 551s eta 7.1 min rss 2659 MiB
+batch 640 {'A_pinball9': 0.20720028221322945, 'M_pinball50': 0.2724469869809512} 600s eta 6.0 min rss 2659 MiB
+batch 704 {'A_pinball9': 0.14148490993160545, 'M_pinball50': 0.18638800782024836} 651s eta 4.9 min rss 2659 MiB
+batch 768 {'A_pinball9': 0.12589433117910762, 'M_pinball50': 0.16452563306231388} 734s eta 4.1 min rss 2659 MiB
+batch 832 {'A_pinball9': 0.14427045769130922, 'M_pinball50': 0.1886616495214452} 801s eta 3.1 min rss 2659 MiB
+batch 896 {'A_pinball9': 0.14768279724060965, 'M_pinball50': 0.18954806504003607} 859s eta 2.0 min rss 2659 MiB
+batch 960 {'A_pinball9': 0.21670769629250372, 'M_pinball50': 0.28042360876704564} 913s eta 1.0 min rss 2659 MiB
+{
+ "holdout": {
+  "B": {
+   "pinball9": 0.1585366563679273,
+   "mae": 0.41228226308125454
+  },
+  "A": {
+   "pinball9": 0.1583717397284443,
+   "mae": 0.4118151255651612
+  },
+  "M": {
+   "pinball9": 0.15837760700174314,
+   "mae": 0.4117857900276474
+  }
+ },
+ "theta_norms": {
+  "A": 0.10537338066169463,
+  "M": 0.10412165312484785
+ },
+ "wall_s": 1042.691023924
+}

@@ -1,0 +1,115 @@
+m4_yearly/A/short                        B 3.72547 C16 3.72547 bound 3.72547
+m4_quarterly/Q/short                     B 1.29259 C16 1.29429 bound 1.24647
+m4_monthly/M/short                       B 0.95748 C16 0.95773 bound 0.92928
+m4_weekly/W/short                        B 2.48033 C16 2.43320 bound 2.39113
+m4_daily/D/short                         B 3.30759 C16 3.36689 bound 3.23047
+m4_hourly/H/short                        B 1.00327 C16 0.95338 bound 0.83746
+electricity/15T/short                    B 0.70625 C16 0.68860 bound 0.62914
+electricity/15T/medium                   B 0.99697 C16 0.98204 bound 0.89221
+electricity/15T/long                     B 0.90879 C16 0.91075 bound 0.84938
+electricity/H/short                      B 0.76144 C16 0.73556 bound 0.66496
+electricity/H/medium                     B 1.02639 C16 0.99458 bound 0.89132
+electricity/H/long                       B 1.08670 C16 1.07033 bound 0.99967
+electricity/D/short                      B 1.24382 C16 1.24518 bound 1.18874
+electricity/W/short                      B 1.30768 C16 1.30377 bound 1.24725
+solar/10T/short                          B 1.47816 C16 1.56159 bound 1.37405
+solar/10T/medium                         B 1.49873 C16 1.46591 bound 1.21522
+solar/10T/long                           B 1.12355 C16 1.07173 bound 0.82128
+solar/H/short                            B 1.29026 C16 1.31643 bound 1.22347
+solar/H/medium                           B 1.10894 C16 1.08830 bound 0.96016
+solar/H/long                             B 1.08157 C16 1.06822 bound 0.95135
+solar/D/short                            B 0.98230 C16 0.98723 bound 0.97760
+solar/W/short                            B 0.82451 C16 0.82451 bound 0.82451
+hospital/M/short                         B 0.81846 C16 0.81509 bound 0.79953
+covid_deaths/D/short                     B 38.72455 C16 38.91299 bound 38.43550
+us_births/D/short                        B 0.38264 C16 0.37757 bound 0.35974
+us_births/M/short                        B 0.96492 C16 0.87201 bound 0.72374
+us_births/W/short                        B 0.90821 C16 0.85164 bound 0.74963
+saugeen/D/short                          B 0.98518 C16 0.97419 bound 0.90515
+saugeen/M/short                          B 0.56413 C16 0.54816 bound 0.51431
+saugeen/W/short                          B 1.43021 C16 1.43021 bound 1.43021
+temperature_rain/D/short                 B 1.54143 C16 1.53705 bound 1.48591
+kdd_cup_2018/H/short                     B 0.72787 C16 0.73612 bound 0.69009
+kdd_cup_2018/H/medium                    B 0.86606 C16 0.87747 bound 0.82492
+kdd_cup_2018/H/long                      B 0.85810 C16 0.88931 bound 0.78333
+kdd_cup_2018/D/short                     B 1.02223 C16 1.02673 bound 1.02195
+restaurant/D/short                       B 0.73278 C16 0.73185 bound 0.72833
+hierarchical_sales/D/short               B 0.80954 C16 0.80987 bound 0.79528
+hierarchical_sales/W/short               B 0.78548 C16 0.77861 bound 0.74706
+loop_seattle/5T/short                    B 0.76398 C16 0.74567 bound 0.66501
+loop_seattle/5T/medium                   B 1.00996 C16 0.93589 bound 0.72002
+loop_seattle/5T/long                     B 0.93235 C16 0.86119 bound 0.67002
+loop_seattle/H/short                     B 0.78122 C16 0.76654 bound 0.70851
+loop_seattle/H/medium                    B 0.78095 C16 0.74987 bound 0.67530
+loop_seattle/H/long                      B 0.75725 C16 0.73866 bound 0.67853
+loop_seattle/D/short                     B 0.62414 C16 0.62558 bound 0.61809
+sz_taxi/15T/short                        B 0.48456 C16 0.48571 bound 0.47501
+sz_taxi/15T/medium                       B 0.48148 C16 0.48171 bound 0.47259
+sz_taxi/15T/long                         B 0.48631 C16 0.48343 bound 0.47598
+sz_taxi/H/short                          B 0.47200 C16 0.46889 bound 0.45193
+m_dense/H/short                          B 0.71245 C16 0.67402 bound 0.60337
+m_dense/H/medium                         B 0.86620 C16 0.86208 bound 0.81080
+m_dense/H/long                           B 0.93739 C16 0.93818 bound 0.89761
+m_dense/D/short                          B 0.96144 C16 0.94515 bound 0.92435
+ett1/15T/short                           B 0.50186 C16 0.50841 bound 0.46041
+ett1/15T/medium                          B 0.95100 C16 0.93571 bound 0.85366
+ett1/15T/long                            B 1.00839 C16 1.01232 bound 0.92707
+ett1/H/short                             B 1.02506 C16 1.01812 bound 0.91580
+ett1/H/medium                            B 1.13472 C16 1.11416 bound 0.99282
+ett1/H/long                              B 1.11575 C16 1.11113 bound 1.06403
+ett1/D/short                             B 1.20722 C16 1.21787 bound 1.19882
+ett1/W/short                             B 1.34824 C16 1.35578 bound 1.34824
+ett2/15T/short                           B 0.62881 C16 0.63302 bound 0.60081
+ett2/15T/medium                          B 1.37397 C16 1.40148 bound 1.28773
+ett2/15T/long                            B 1.62360 C16 1.65402 bound 1.56317
+ett2/H/short                             B 1.02575 C16 0.99015 bound 0.87527
+ett2/H/medium                            B 2.01162 C16 1.97157 bound 1.77191
+ett2/H/long                              B 1.86573 C16 1.86784 bound 1.61722
+ett2/D/short                             B 2.65134 C16 2.62009 bound 2.55543
+ett2/W/short                             B 1.45506 C16 1.40210 bound 1.27379
+jena_weather/10T/short                   B 0.35417 C16 0.37014 bound 0.32170
+jena_weather/10T/medium                  B 0.69067 C16 0.67495 bound 0.57525
+jena_weather/10T/long                    B 0.79846 C16 0.79686 bound 0.73480
+jena_weather/H/short                     B 0.72298 C16 0.68260 bound 0.58031
+jena_weather/H/medium                    B 1.10609 C16 1.10796 bound 1.07948
+jena_weather/H/long                      B 1.18977 C16 1.18868 bound 1.10185
+jena_weather/D/short                     B 1.29926 C16 1.35140 bound 1.28058
+bitbrains_fast_storage/5T/short          B 0.76675 C16 0.75959 bound 0.69110
+bitbrains_fast_storage/5T/medium         B 1.04504 C16 1.03686 bound 0.93974
+bitbrains_fast_storage/5T/long           B 1.28812 C16 1.27000 bound 1.16062
+bitbrains_fast_storage/H/short           B 1.18055 C16 1.15638 bound 1.06505
+bitbrains_rnd/5T/short                   B 0.69392 C16 0.67917 bound 0.61235
+bitbrains_rnd/5T/medium                  B 0.92657 C16 0.90060 bound 0.78305
+bitbrains_rnd/5T/long                    B 1.01101 C16 0.97108 bound 0.86223
+bitbrains_rnd/H/short                    B 1.52830 C16 1.50960 bound 1.39990
+bizitobs_application/10S/short           B 0.68129 C16 0.64603 bound 0.56173
+bizitobs_application/10S/medium          B 0.87970 C16 0.82218 bound 0.64613
+bizitobs_application/10S/long            B 0.86473 C16 0.80041 bound 0.62271
+bizitobs_service/10S/short               B 0.63615 C16 0.61566 bound 0.56008
+bizitobs_service/10S/medium              B 0.80850 C16 0.75457 bound 0.58185
+bizitobs_service/10S/long                B 0.83524 C16 0.79645 bound 0.65548
+bizitobs_l2c/5T/short                    B 0.25280 C16 0.25660 bound 0.23085
+bizitobs_l2c/5T/medium                   B 0.64113 C16 0.58621 bound 0.40831
+bizitobs_l2c/5T/long                     B 0.93228 C16 0.80404 bound 0.41354
+bizitobs_l2c/H/short                     B 0.48467 C16 0.48126 bound 0.45994
+bizitobs_l2c/H/medium                    B 0.44411 C16 0.41485 bound 0.34095
+bizitobs_l2c/H/long                      B 0.45961 C16 0.45961 bound 0.45961
+{
+ "run": "B1",
+ "mode": "bound",
+ "configs": 96,
+ "rel_MASE_B": 0.7726579189535875,
+ "rel_WQL_B": 0.6163544009010448,
+ "rel_MASE_C16": 0.7600643152906394,
+ "rel_WQL_C16": 0.611195526876803,
+ "rel_MASE_B_wo10S": 0.7622821539536544,
+ "rel_MASE_C16_wo10S": 0.7519333576087254,
+ "threshold": 0.7570643152906394,
+ "max_rel_B_vs_cpu_csv": 8.160325211765471e-07,
+ "rel_MASE_bound": 0.6904220088350097,
+ "rel_MASE_bound_wo10S": 0.6876398104887042,
+ "max_rel_dev_col0_vs_C16": 3.6233850803111974e-16,
+ "margin_ok": true,
+ "wall_s": 30.31519339099998,
+ "cpu_s": 30.308206204999998
+}

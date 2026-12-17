@@ -1,0 +1,23 @@
+{
+  "arm": "control",
+  "seed": 1,
+  "checkpoint": "runs/deep_control/last.pt",
+  "sha256": "66fb337e69abe80b217c73b520a822a47aeead80e7a5d3f6ce200f17df421f9f",
+  "n_parameters": 4247904,
+  "root": "data/holdouts/holdout_v2",
+  "suites": [
+    "val2_ar",
+    "val2_external",
+    "val2_heavy_tailed",
+    "val2_intermittent",
+    "val2_long_context",
+    "val2_long_horizon",
+    "val2_multi_seasonal",
+    "val2_random_walk",
+    "val2_regime_shift",
+    "val2_seasonal",
+    "val2_short_context",
+    "val2_short_horizon"
+  ],
+  "inference": "full-horizon queries, single pass, context <= 2048"
+}

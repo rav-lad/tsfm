@@ -1,0 +1,188 @@
+{
+ "run": "B0",
+ "configs": 96,
+ "seconds_total": 226.14024043499995,
+ "fn_calls": {
+  "n": 1150,
+  "rows": 452052,
+  "s": 165.65516659200063
+ },
+ "max_fn_vs_saved_rel": 5.094715343479085e-07,
+ "max_B_rescore_vs_csv_rel": 1.1840348858972426e-06,
+ "B": {
+  "rel_MASE": 0.77027236712397,
+  "rel_WQL": 0.6108986074310374,
+  "paired_MASE_ratio": 1.0,
+  "rel_MASE_without_10S": 0.756495510117083,
+  "paired_without_10S": 1.0,
+  "coverage_10_90_mean": 0.8175947799135349,
+  "share_windows_modified_mean": 0.0,
+  "configs_better": 0,
+  "configs_worse": 0,
+  "share_of_log_gain_from_10S": NaN,
+  "worst_regressions": []
+ },
+ "clip": {
+  "rel_MASE": 0.7671814274304743,
+  "rel_WQL": 0.6069564197711562,
+  "paired_MASE_ratio": 0.9959872120234087,
+  "rel_MASE_without_10S": 0.7534423357102893,
+  "paired_without_10S": 0.9959640548212624,
+  "coverage_10_90_mean": 0.8176242686239908,
+  "share_windows_modified_mean": 0.22858018306973918,
+  "configs_better": 55,
+  "configs_worse": 0,
+  "share_of_log_gain_from_10S": 0.05707887264715834,
+  "worst_regressions": []
+ },
+ "round": {
+  "rel_MASE": 0.769895351804799,
+  "rel_WQL": 0.610772720925753,
+  "paired_MASE_ratio": 0.9995105428478777,
+  "rel_MASE_without_10S": 0.7561035118233126,
+  "paired_without_10S": 0.9994818233703597,
+  "coverage_10_90_mean": 0.8219946845540691,
+  "share_windows_modified_mean": 0.19837677753246638,
+  "configs_better": 25,
+  "configs_worse": 12,
+  "share_of_log_gain_from_10S": 0.007476820008624833,
+  "worst_regressions": [
+   [
+    "bizitobs_l2c/5T/long",
+    0.003717430246238204
+   ],
+   [
+    "m4_hourly/H/short",
+    5.8586037937118085e-05
+   ],
+   [
+    "us_births/W/short",
+    4.7319111729877614e-05
+   ],
+   [
+    "bizitobs_application/10S/short",
+    2.1448954138386656e-05
+   ],
+   [
+    "m4_daily/D/short",
+    4.37862854152371e-06
+   ],
+   [
+    "bizitobs_application/10S/medium",
+    3.892829289820973e-06
+   ],
+   [
+    "bizitobs_application/10S/long",
+    1.1878642806606443e-06
+   ],
+   [
+    "jena_weather/10T/short",
+    5.625066696879344e-07
+   ],
+   [
+    "electricity/15T/short",
+    1.2857388487219623e-08
+   ],
+   [
+    "electricity/15T/medium",
+    6.788489484682147e-09
+   ]
+  ]
+ },
+ "support": {
+  "rel_MASE": 0.7668138631295065,
+  "rel_WQL": 0.6068455924127731,
+  "paired_MASE_ratio": 0.9955100245808159,
+  "rel_MASE_without_10S": 0.7530602581600981,
+  "paired_without_10S": 0.9954589922728647,
+  "coverage_10_90_mean": 0.8220241732645249,
+  "share_windows_modified_mean": 0.38517384562837337,
+  "configs_better": 59,
+  "configs_worse": 7,
+  "share_of_log_gain_from_10S": 0.05182024715435831,
+  "worst_regressions": [
+   [
+    "bizitobs_l2c/5T/long",
+    0.003717430246238204
+   ],
+   [
+    "us_births/W/short",
+    4.7319111729877614e-05
+   ],
+   [
+    "m4_hourly/H/short",
+    3.441037171650341e-05
+   ],
+   [
+    "bizitobs_application/10S/short",
+    2.1448954138386656e-05
+   ],
+   [
+    "m4_daily/D/short",
+    4.0535697509724855e-06
+   ],
+   [
+    "bizitobs_application/10S/medium",
+    3.892829289820973e-06
+   ],
+   [
+    "bizitobs_application/10S/long",
+    1.1878642806606443e-06
+   ]
+  ]
+ },
+ "seasonal": {
+  "rel_MASE": 0.7574848152765082,
+  "rel_WQL": 0.6059500834537636,
+  "paired_MASE_ratio": 0.9833986620924653,
+  "rel_MASE_without_10S": 0.7472721032125392,
+  "paired_without_10S": 0.9878077175856387,
+  "coverage_10_90_mean": 0.8199966209663402,
+  "share_windows_modified_mean": 0.46970892598701114,
+  "configs_better": 63,
+  "configs_worse": 29,
+  "share_of_log_gain_from_10S": 0.3130199138511612,
+  "worst_regressions": [
+   [
+    "jena_weather/10T/short",
+    0.048013714294577015
+   ],
+   [
+    "jena_weather/D/short",
+    0.047288166407452675
+   ],
+   [
+    "kdd_cup_2018/H/long",
+    0.03676808986488393
+   ],
+   [
+    "solar/10T/short",
+    0.03259785964508316
+   ],
+   [
+    "ett2/15T/medium",
+    0.02326248730071645
+   ],
+   [
+    "ett2/15T/long",
+    0.02284435932863449
+   ],
+   [
+    "bizitobs_l2c/5T/short",
+    0.021233373668411826
+   ],
+   [
+    "m4_daily/D/short",
+    0.018065813158548494
+   ],
+   [
+    "ett2/15T/short",
+    0.0165905136299061
+   ],
+   [
+    "solar/H/short",
+    0.01466157759556136
+   ]
+  ]
+ }
+}

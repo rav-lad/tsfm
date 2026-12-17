@@ -1,0 +1,14 @@
+# Research 08 stage B (control): the 50 % CauKer share is given to our own GP generator (G3)
+# instead. Tests whether E4's gain is "more smooth GP-like series" or specific to CauKer.
+extends: train_v6.yaml
+overrides:
+  stage: gen_b_gp
+  generator_mix:
+    trend_seasonal: 0.05
+    complex_periodic: 0.05
+    gaussian_process: 0.54
+    autoregressive: 0.065
+    regime_sde: 0.10
+    events_counts: 0.045
+    composite: 0.05
+    calendar_seasonal: 0.10

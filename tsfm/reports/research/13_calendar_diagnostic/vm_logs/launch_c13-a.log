@@ -1,0 +1,16 @@
+fec6dbafa1779a055f24edb37197393bbcc13a01e1695fb8d19b51cdc6723bc2  runs/r09/r09_ctx2_s0_long/last.pt
+dc64a60a64a266dcbf8d5236b4eeebf5df595f2c61dcbf983174869c789867ac  runs/r09/r09_ctx2_s1_long/last.pt
+fec6dbafa1779a055f24edb37197393bbcc13a01e1695fb8d19b51cdc6723bc2  runs/r09/r09_ctx2_s0_long/last.pt
+dc64a60a64a266dcbf8d5236b4eeebf5df595f2c61dcbf983174869c789867ac  runs/r09/r09_ctx2_s1_long/last.pt
+pytest skipped (run locally before launch)
+NVIDIA L40S
+1796933467
+SEED1=1 bash scripts/cycle13.sh
+touch runs/READY_TO_PULL
+for i in $(seq 1 120); do [ -f runs/PULLED ] && break; sleep 20; done
+Created symlink /etc/systemd/system/multi-user.target.wants/tsfm-queue.service → /etc/systemd/system/tsfm-queue.service.
+.venv/bin/python -u scripts/train.py --model tsfm --data-config configs/train_c13_N.yaml --run-dir runs/c13/c13_N_s0 --total-episodes 1000000 --batch-size 64 --
+boot Thu Dec 10 19:49:31 UTC 2026
+start SEED1=1 bash scripts/cycle13.sh Thu Dec 10 19:49:31 UTC 2026
+LAUNCHED
+launch rc=0

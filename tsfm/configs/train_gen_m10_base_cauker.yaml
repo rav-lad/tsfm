@@ -1,0 +1,14 @@
+# Research 08 stage B (mixture): 10 % CauKer + 90 % baseline (train_v6 proportions scaled).
+extends: train_v6.yaml
+overrides:
+  stage: gen_m10_base_cauker
+  generator_mix:
+    trend_seasonal: 0.09
+    complex_periodic: 0.09
+    gaussian_process: 0.072
+    autoregressive: 0.117
+    regime_sde: 0.18
+    events_counts: 0.081
+    composite: 0.09
+    calendar_seasonal: 0.18
+    cauker: 0.1

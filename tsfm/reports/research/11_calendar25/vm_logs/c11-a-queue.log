@@ -1,0 +1,6 @@
+boot Wed Dec  9 23:43:59 UTC 2026
+start bash scripts/cycle11.sh Wed Dec  9 23:44:00 UTC 2026
+end rc=0 Thu Dec 10 00:14:27 UTC 2026
+start touch runs/READY_TO_PULL Thu Dec 10 00:14:27 UTC 2026
+end rc=0 Thu Dec 10 00:14:27 UTC 2026
+start for i in $(seq 1 120); do [ -f runs/PULLED ] && break; sleep 20; done Thu Dec 10 00:14:27 UTC 2026

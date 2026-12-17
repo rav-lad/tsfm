@@ -1,0 +1,91 @@
+{
+ "steps": 1500,
+ "batch": 32,
+ "episodes_seen": 48000,
+ "train_seconds": 775.7493031024933,
+ "peak_rss_gb": 0.6932792663574219,
+ "params": {
+  "base_frozen": 4247904,
+  "fusion_trainable": 442944,
+  "total": 4690848
+ },
+ "init_forecast_equals_B": true,
+ "init_grad_out": 4.354483604431152,
+ "init_grad_other": 0.0,
+ "none_equals_B_after_training": true,
+ "future_values_change_nothing": true,
+ "aux_history_perturbation_effect": 0.13622021675109863,
+ "loss_first_50": NaN,
+ "loss_last_50": 0.15940990447998046,
+ "tau_median": 20.0,
+ "sets": {
+  "info": {
+   "pinball_B": 0.2236771434545517,
+   "pinball_F": 0.22162197530269623,
+   "pinball_ratio": 0.9908118844032288,
+   "pinball_ratio_h_le_tau": 0.9914776086807251,
+   "pinball_ratio_h_gt_tau": 0.9899172186851501,
+   "ae_B": 0.5702508687973022,
+   "ae_F": 0.5644851326942444,
+   "ae_ratio": 0.9898891448974609,
+   "ae_ratio_h_le_tau": 0.9915691018104553,
+   "ae_ratio_h_gt_tau": 0.9876406788825989,
+   "pinball_paired_gmean": 0.9936666488647461,
+   "pinball_paired_ci": [
+    0.9865185022354126,
+    1.0015060901641846
+   ],
+   "share_better": 0.53515625
+  },
+  "indep": {
+   "pinball_B": 0.24991893768310547,
+   "pinball_F": 0.25545647740364075,
+   "pinball_ratio": 1.0221573114395142,
+   "ae_B": 0.6243804693222046,
+   "ae_F": 0.6376699209213257,
+   "ae_ratio": 1.0212842226028442,
+   "pinball_paired_gmean": 1.0277893543243408,
+   "pinball_paired_ci": [
+    1.0176467895507812,
+    1.0383487939834595
+   ],
+   "share_better": 0.357421875
+  },
+  "shuffled": {
+   "pinball_B": 0.2236771434545517,
+   "pinball_F": 0.22356732189655304,
+   "pinball_ratio": 0.9995090365409851,
+   "pinball_ratio_h_le_tau": 0.9998843669891357,
+   "pinball_ratio_h_gt_tau": 0.9990045428276062,
+   "ae_B": 0.5702508687973022,
+   "ae_F": 0.5695472955703735,
+   "ae_ratio": 0.9987661838531494,
+   "ae_ratio_h_le_tau": 0.9992067217826843,
+   "ae_ratio_h_gt_tau": 0.9981768727302551,
+   "pinball_paired_gmean": 1.0039167404174805,
+   "pinball_paired_ci": [
+    0.9976873397827148,
+    1.011074423789978
+   ],
+   "share_better": 0.462890625
+  },
+  "none": {
+   "pinball_B": 0.2236771434545517,
+   "pinball_F": 0.2236771434545517,
+   "pinball_ratio": 1.0,
+   "pinball_ratio_h_le_tau": 1.0,
+   "pinball_ratio_h_gt_tau": 1.0,
+   "ae_B": 0.5702508687973022,
+   "ae_F": 0.5702508687973022,
+   "ae_ratio": 1.0,
+   "ae_ratio_h_le_tau": 1.0,
+   "ae_ratio_h_gt_tau": 1.0,
+   "pinball_paired_gmean": 1.0,
+   "pinball_paired_ci": [
+    1.0,
+    1.0
+   ],
+   "share_better": 0.0
+  }
+ }
+}

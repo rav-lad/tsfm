@@ -1,0 +1,36 @@
+21:59:44 host_free_gb=13.6 vmmemWSL_gb=1.59
+22:00:15 host_free_gb=13.46 vmmemWSL_gb=1.59
+22:00:46 host_free_gb=13.58 vmmemWSL_gb=1.59
+22:01:17 host_free_gb=13.6 vmmemWSL_gb=1.47
+22:01:48 host_free_gb=13.36 vmmemWSL_gb=1.47
+22:02:19 host_free_gb=13.35 vmmemWSL_gb=1.49
+22:02:50 host_free_gb=13.6 vmmemWSL_gb=1.45
+22:03:22 host_free_gb=13.38 vmmemWSL_gb=1.44
+22:03:53 host_free_gb=13.38 vmmemWSL_gb=1.44
+22:04:24 host_free_gb=12.97 vmmemWSL_gb=1.75
+22:04:55 host_free_gb=12.89 vmmemWSL_gb=1.78
+22:05:26 host_free_gb=12.98 vmmemWSL_gb=1.79
+22:05:58 host_free_gb=12.8 vmmemWSL_gb=1.84
+22:06:29 host_free_gb=1.67 vmmemWSL_gb=13.07
+22:06:29 host free 1.67 GB < 5 GB: stopping validate_gluonts in WSL
+22:18:36 host_free_gb=13.54 vmmemWSL_gb=2.52 before loop_seattle/5T/short
+22:27:07 host_free_gb=13.59 vmmemWSL_gb=2.44 before loop_seattle/5T/medium
+22:36:58 host_free_gb=18.4 vmmemWSL_gb=2.52 before loop_seattle/5T/long
+22:46:48 host_free_gb=18.38 vmmemWSL_gb=3.2 before loop_seattle/H/short
+22:48:07 host_free_gb=18.62 vmmemWSL_gb=2.91 before loop_seattle/H/medium
+22:48:20 host_free_gb=18.55 vmmemWSL_gb=2.96 before loop_seattle/H/long
+22:48:33 host_free_gb=18.49 vmmemWSL_gb=2.86 before loop_seattle/D/short
+22:48:39 host_free_gb=18.28 vmmemWSL_gb=2.93 before sz_taxi/15T/short
+22:48:50 host_free_gb=18.56 vmmemWSL_gb=2.93 before sz_taxi/15T/medium
+22:48:55 host_free_gb=18.58 vmmemWSL_gb=2.92 before sz_taxi/15T/long
+22:49:01 host_free_gb=18.56 vmmemWSL_gb=2.94 before bizitobs_application/10S/medium
+22:49:04 host_free_gb=18.56 vmmemWSL_gb=2.92 before bizitobs_application/10S/long
+22:49:07 host_free_gb=18.66 vmmemWSL_gb=2.82 before bizitobs_service/10S/short
+22:49:15 host_free_gb=18.77 vmmemWSL_gb=2.66 before bizitobs_service/10S/medium
+22:49:18 host_free_gb=18.98 vmmemWSL_gb=2.65 before bizitobs_service/10S/long
+22:49:21 host_free_gb=19.04 vmmemWSL_gb=2.59 before bizitobs_l2c/5T/short
+22:49:27 host_free_gb=18.95 vmmemWSL_gb=2.53 before bizitobs_l2c/5T/medium
+22:49:31 host_free_gb=18.83 vmmemWSL_gb=2.53 before bizitobs_l2c/5T/long
+22:49:35 host_free_gb=18.64 vmmemWSL_gb=2.82 before bizitobs_l2c/H/short
+22:49:37 host_free_gb=18.68 vmmemWSL_gb=2.74 before bizitobs_l2c/H/medium
+22:49:40 host_free_gb=18.7 vmmemWSL_gb=2.72 before bizitobs_l2c/H/long

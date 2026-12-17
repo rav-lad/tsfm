@@ -1,0 +1,163 @@
+{
+  "control": "n3ctrl",
+  "targeted": [
+    "val2_multi_seasonal",
+    "val2_long_context"
+  ],
+  "comparisons": {
+    "weekly_s0": {
+      "suites": 12,
+      "median_mase": {
+        "geomean_ratio": 0.9992218222331125,
+        "ci95": [
+          0.9875187222726145,
+          1.0106230500696434
+        ],
+        "per_suite": {
+          "val2_ar": 0.9948911638669525,
+          "val2_external": 1.0005319694317212,
+          "val2_heavy_tailed": 1.0075709666728725,
+          "val2_intermittent": 0.9959331599414074,
+          "val2_long_context": 0.9938371027942134,
+          "val2_long_horizon": 0.9930532999099029,
+          "val2_multi_seasonal": 1.0170078418525481,
+          "val2_random_walk": 1.0065334069187581,
+          "val2_regime_shift": 0.9866068840846483,
+          "val2_seasonal": 0.9918919865556881,
+          "val2_short_context": 0.9802408612072969,
+          "val2_short_horizon": 1.0234083473155955
+        }
+      },
+      "mean_mase": {
+        "geomean_ratio": 0.9961700930393199,
+        "ci95": [
+          0.9840943754357393,
+          1.0137159990447746
+        ],
+        "per_suite": {
+          "val2_ar": 1.0000122346126565,
+          "val2_external": 1.0189877183992024,
+          "val2_heavy_tailed": 0.9965858160919226,
+          "val2_intermittent": 1.003340807789507,
+          "val2_long_context": 0.8640277192158772,
+          "val2_long_horizon": 0.9800634396008623,
+          "val2_multi_seasonal": 1.037196994589575,
+          "val2_random_walk": 1.0052910940371316,
+          "val2_regime_shift": 1.0140603007776448,
+          "val2_seasonal": 0.994326812793666,
+          "val2_short_context": 1.0120359130836631,
+          "val2_short_horizon": 1.0402572355506843
+        }
+      },
+      "median_sql": {
+        "geomean_ratio": 1.0066474867478363,
+        "ci95": [
+          0.9939447575605255,
+          1.015656277973665
+        ],
+        "per_suite": {
+          "val2_ar": 0.9921621444863234,
+          "val2_external": 0.9986434784533117,
+          "val2_heavy_tailed": 1.030577435545266,
+          "val2_intermittent": 1.0003671136045287,
+          "val2_long_context": 0.9908396265400905,
+          "val2_long_horizon": 1.0038974936158853,
+          "val2_multi_seasonal": 1.0244158798706233,
+          "val2_random_walk": 0.9933371354563922,
+          "val2_regime_shift": 1.0087957785953163,
+          "val2_seasonal": 0.9948817542378019,
+          "val2_short_context": 1.0048298668182691,
+          "val2_short_horizon": 1.038395593328502
+        }
+      },
+      "targeted_median_mase": {
+        "geomean_ratio": 1.0053557216556397,
+        "ci95": [
+          0.9714665382687395,
+          1.0372634947751926
+        ],
+        "per_suite": {
+          "val2_multi_seasonal": 1.0170078418525481,
+          "val2_long_context": 0.9938371027942134
+        }
+      }
+    },
+    "weekly_s1": {
+      "suites": 12,
+      "median_mase": {
+        "geomean_ratio": 0.9959490756601309,
+        "ci95": [
+          0.9861013249595332,
+          1.0055635316771354
+        ],
+        "per_suite": {
+          "val2_ar": 1.0009428355385743,
+          "val2_external": 1.0155193656855404,
+          "val2_heavy_tailed": 0.9913962341588773,
+          "val2_intermittent": 0.9981658678802794,
+          "val2_long_context": 0.9788132122048565,
+          "val2_long_horizon": 0.9996368178370529,
+          "val2_multi_seasonal": 0.9942627798076763,
+          "val2_random_walk": 0.99398886503154,
+          "val2_regime_shift": 0.9848157872424932,
+          "val2_seasonal": 0.9875396351789739,
+          "val2_short_context": 0.9965353415016108,
+          "val2_short_horizon": 1.0103483101723154
+        }
+      },
+      "mean_mase": {
+        "geomean_ratio": 0.9824319740021524,
+        "ci95": [
+          0.9582543434040296,
+          1.0141089810296724
+        ],
+        "per_suite": {
+          "val2_ar": 1.002877194232291,
+          "val2_external": 0.999479860524302,
+          "val2_heavy_tailed": 1.0012008125707155,
+          "val2_intermittent": 0.9999474413384856,
+          "val2_long_context": 0.908978921008176,
+          "val2_long_horizon": 0.90468370288903,
+          "val2_multi_seasonal": 0.9958758305896407,
+          "val2_random_walk": 1.0029314408375678,
+          "val2_regime_shift": 1.005681083013938,
+          "val2_seasonal": 0.9795183913704862,
+          "val2_short_context": 1.0060028337278963,
+          "val2_short_horizon": 0.9897160071458351
+        }
+      },
+      "median_sql": {
+        "geomean_ratio": 0.9947286672675364,
+        "ci95": [
+          0.9839228954841316,
+          1.0030218277674077
+        ],
+        "per_suite": {
+          "val2_ar": 1.002524376991678,
+          "val2_external": 0.9887577539893926,
+          "val2_heavy_tailed": 0.9895600450495295,
+          "val2_intermittent": 0.9987064587782185,
+          "val2_long_context": 0.981798871399721,
+          "val2_long_horizon": 0.9997275903386935,
+          "val2_multi_seasonal": 1.0101892534117833,
+          "val2_random_walk": 0.9848222175914005,
+          "val2_regime_shift": 0.9835011968516512,
+          "val2_seasonal": 0.9934351940975802,
+          "val2_short_context": 1.0004043605118669,
+          "val2_short_horizon": 1.0037740338905408
+        }
+      },
+      "targeted_median_mase": {
+        "geomean_ratio": 0.9865077522651718,
+        "ci95": [
+          0.9553647568941799,
+          1.0234295653963574
+        ],
+        "per_suite": {
+          "val2_multi_seasonal": 0.9942627798076763,
+          "val2_long_context": 0.9788132122048565
+        }
+      }
+    }
+  }
+}

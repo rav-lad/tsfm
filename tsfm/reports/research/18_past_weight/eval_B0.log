@@ -1,0 +1,237 @@
+m4_yearly/A/short                        B 3.55642 C16 3.55642 C18 3.55642 win 3.55642 patch 3.55642
+m4_quarterly/Q/short                     B 1.29353 C16 1.29577 C18 1.32563 win 1.24839 patch 1.24839
+m4_monthly/M/short                       B 0.95378 C16 0.95447 C18 0.97128 win 0.92951 patch 0.92671
+m4_weekly/W/short                        B 2.49891 C16 2.46018 C18 2.55255 win 2.42400 patch 2.42400
+m4_daily/D/short                         B 3.32504 C16 3.38566 C18 3.49104 win 3.25337 patch 3.25337
+m4_hourly/H/short                        B 1.02481 C16 0.94345 C18 0.91722 win 0.82742 patch 0.80372
+electricity/15T/short                    B 0.69936 C16 0.68798 C18 0.69092 win 0.65366 patch 0.63401
+electricity/15T/medium                   B 1.00031 C16 0.98582 C18 0.98652 win 0.95695 patch 0.90169
+electricity/15T/long                     B 0.91240 C16 0.91278 C18 0.91630 win 0.88977 patch 0.85481
+electricity/H/short                      B 0.76990 C16 0.73971 C18 0.73398 win 0.68838 patch 0.66457
+electricity/H/medium                     B 1.02026 C16 0.99157 C18 0.99047 win 0.95272 patch 0.89031
+electricity/H/long                       B 1.08803 C16 1.07204 C18 1.07242 win 1.04282 patch 1.00145
+electricity/D/short                      B 1.26278 C16 1.25821 C18 1.27842 win 1.20913 patch 1.19569
+electricity/W/short                      B 1.28897 C16 1.28876 C18 1.30769 win 1.24607 patch 1.24607
+solar/10T/short                          B 1.56072 C16 1.61243 C18 1.73000 win 1.48283 patch 1.45439
+solar/10T/medium                         B 1.42600 C16 1.41229 C18 1.41459 win 1.35078 patch 1.26606
+solar/10T/long                           B 1.08941 C16 1.04732 C18 1.04363 win 0.97514 patch 0.80976
+solar/H/short                            B 1.37884 C16 1.39921 C18 1.47262 win 1.35232 patch 1.32891
+solar/H/medium                           B 1.07936 C16 1.05872 C18 1.05214 win 1.02813 patch 0.92812
+solar/H/long                             B 1.09375 C16 1.07431 C18 1.07263 win 1.06276 patch 0.93411
+solar/D/short                            B 1.00722 C16 1.01108 C18 1.01873 win 1.00653 patch 1.00276
+solar/W/short                            B 0.80881 C16 0.80881 C18 0.80881 win 0.80881 patch 0.80881
+hospital/M/short                         B 0.81573 C16 0.81171 C18 0.81401 win 0.79737 patch 0.79737
+covid_deaths/D/short                     B 38.63186 C16 38.90628 C18 39.78080 win 38.39499 patch 38.38992
+us_births/D/short                        B 0.36191 C16 0.36191 C18 0.36191 win 0.36191 patch 0.36191
+us_births/M/short                        B 0.81432 C16 0.77369 C18 0.75837 win 0.71131 patch 0.71131
+us_births/W/short                        B 1.00234 C16 0.93669 C18 0.88749 win 0.80743 patch 0.80743
+saugeen/D/short                          B 0.90484 C16 0.90777 C18 0.91437 win 0.90484 patch 0.90424
+saugeen/M/short                          B 0.56829 C16 0.55076 C18 0.53665 win 0.51770 patch 0.51770
+saugeen/W/short                          B 1.63655 C16 1.52876 C18 1.52876 win 1.26611 patch 1.26611
+temperature_rain/D/short                 B 1.52488 C16 1.52063 C18 1.53494 win 1.48289 patch 1.47390
+kdd_cup_2018/H/short                     B 0.73415 C16 0.74086 C18 0.75459 win 0.71564 patch 0.69827
+kdd_cup_2018/H/medium                    B 0.86724 C16 0.87829 C18 0.88447 win 0.86297 patch 0.82856
+kdd_cup_2018/H/long                      B 0.85844 C16 0.89059 C18 0.94866 win 0.85069 patch 0.78089
+kdd_cup_2018/D/short                     B 1.02818 C16 1.03115 C18 1.03605 win 1.02807 patch 1.02782
+restaurant/D/short                       B 0.73404 C16 0.73220 C18 0.73259 win 0.72843 patch 0.72719
+hierarchical_sales/D/short               B 0.80752 C16 0.80917 C18 0.81544 win 0.79967 patch 0.79471
+hierarchical_sales/W/short               B 0.77240 C16 0.76580 C18 0.76617 win 0.73176 patch 0.73176
+loop_seattle/5T/short                    B 0.64192 C16 0.63718 C18 0.64220 win 0.60427 patch 0.58914
+loop_seattle/5T/medium                   B 0.93813 C16 0.88639 C18 0.86209 win 0.80822 patch 0.71690
+loop_seattle/5T/long                     B 0.87032 C16 0.82403 C18 0.80825 win 0.76719 patch 0.67989
+loop_seattle/H/short                     B 0.78684 C16 0.77315 C18 0.77090 win 0.73242 patch 0.71261
+loop_seattle/H/medium                    B 0.76350 C16 0.73971 C18 0.72828 win 0.71611 patch 0.67479
+loop_seattle/H/long                      B 0.75474 C16 0.73671 C18 0.73170 win 0.71967 patch 0.67718
+loop_seattle/D/short                     B 0.62168 C16 0.62174 C18 0.62526 win 0.61655 patch 0.61477
+sz_taxi/15T/short                        B 0.48441 C16 0.48600 C18 0.48705 win 0.48039 patch 0.47629
+sz_taxi/15T/medium                       B 0.47881 C16 0.47713 C18 0.47666 win 0.47252 patch 0.46650
+sz_taxi/15T/long                         B 0.49827 C16 0.49318 C18 0.49137 win 0.48783 patch 0.48360
+sz_taxi/H/short                          B 0.47260 C16 0.46826 C18 0.46847 win 0.46018 patch 0.45439
+m_dense/H/short                          B 0.73178 C16 0.68880 C18 0.64782 win 0.62543 patch 0.60914
+m_dense/H/medium                         B 0.89619 C16 0.89115 C18 0.89368 win 0.87329 patch 0.84610
+m_dense/H/long                           B 0.95965 C16 0.96252 C18 0.97432 win 0.94414 patch 0.92045
+m_dense/D/short                          B 0.92393 C16 0.91825 C18 0.93856 win 0.90912 patch 0.90717
+ett1/15T/short                           B 0.55515 C16 0.54245 C18 0.56516 win 0.49990 patch 0.48209
+ett1/15T/medium                          B 1.00637 C16 0.99081 C18 0.99205 win 0.94846 patch 0.91319
+ett1/15T/long                            B 1.03126 C16 1.03899 C18 1.04832 win 1.02445 patch 0.94765
+ett1/H/short                             B 1.00035 C16 0.97211 C18 0.94493 win 0.89612 patch 0.86492
+ett1/H/medium                            B 1.11749 C16 1.10561 C18 1.10542 win 1.08695 patch 1.03264
+ett1/H/long                              B 1.11461 C16 1.11534 C18 1.11292 win 1.10244 patch 1.06940
+ett1/D/short                             B 1.17585 C16 1.19198 C18 1.19964 win 1.17585 patch 1.17187
+ett1/W/short                             B 1.28595 C16 1.26757 C18 1.27617 win 1.23848 patch 1.23848
+ett2/15T/short                           B 0.65195 C16 0.66286 C18 0.68012 win 0.64203 patch 0.63347
+ett2/15T/medium                          B 1.38048 C16 1.41297 C18 1.42553 win 1.34787 patch 1.31074
+ett2/15T/long                            B 1.64020 C16 1.67810 C18 1.70276 win 1.63215 patch 1.59611
+ett2/H/short                             B 0.99115 C16 0.97761 C18 0.99861 win 0.95335 patch 0.91580
+ett2/H/medium                            B 2.01745 C16 1.99225 C18 2.00200 win 1.90984 patch 1.81200
+ett2/H/long                              B 1.85339 C16 1.84396 C18 1.94320 win 1.76970 patch 1.60447
+ett2/D/short                             B 2.77855 C16 2.78205 C18 2.79290 win 2.77846 patch 2.77720
+ett2/W/short                             B 1.32732 C16 1.29032 C18 1.26601 win 1.21083 patch 1.21083
+jena_weather/10T/short                   B 0.35445 C16 0.37188 C18 0.40732 win 0.34321 patch 0.33505
+jena_weather/10T/medium                  B 0.71090 C16 0.70003 C18 0.67149 win 0.65235 patch 0.60397
+jena_weather/10T/long                    B 0.80073 C16 0.80430 C18 0.81397 win 0.78940 patch 0.73293
+jena_weather/H/short                     B 0.67835 C16 0.64317 C18 0.63854 win 0.59222 patch 0.55684
+jena_weather/H/medium                    B 1.08738 C16 1.08980 C18 1.10319 win 1.08405 patch 1.05894
+jena_weather/H/long                      B 1.15761 C16 1.14986 C18 1.13497 win 1.10164 patch 1.05896
+jena_weather/D/short                     B 1.22340 C16 1.28264 C18 1.43692 win 1.21506 patch 1.21272
+bitbrains_fast_storage/5T/short          B 0.76544 C16 0.75629 C18 0.76567 win 0.69661 patch 0.68766
+bitbrains_fast_storage/5T/medium         B 1.05513 C16 1.04715 C18 1.05665 win 0.98042 patch 0.94736
+bitbrains_fast_storage/5T/long           B 1.27957 C16 1.26290 C18 1.25801 win 1.20316 patch 1.15324
+bitbrains_fast_storage/H/short           B 1.16980 C16 1.14575 C18 1.11812 win 1.07466 patch 1.06004
+bitbrains_rnd/5T/short                   B 0.68735 C16 0.67281 C18 0.66220 win 0.61615 patch 0.60730
+bitbrains_rnd/5T/medium                  B 0.91768 C16 0.89297 C18 0.84388 win 0.80684 patch 0.78167
+bitbrains_rnd/5T/long                    B 0.98580 C16 0.96654 C18 0.95175 win 0.88648 patch 0.86396
+bitbrains_rnd/H/short                    B 1.52033 C16 1.50683 C18 1.48893 win 1.41729 patch 1.40160
+bizitobs_application/10S/short           B 0.83301 C16 0.76018 C18 0.68500 win 0.62375 patch 0.59534
+bizitobs_application/10S/medium          B 0.98456 C16 0.86940 C18 0.74365 win 0.67358 patch 0.55801
+bizitobs_application/10S/long            B 0.83797 C16 0.76155 C18 0.67690 win 0.67446 patch 0.59200
+bizitobs_service/10S/short               B 0.68461 C16 0.64626 C18 0.61174 win 0.57543 patch 0.55687
+bizitobs_service/10S/medium              B 0.85648 C16 0.79111 C18 0.71877 win 0.67857 patch 0.58641
+bizitobs_service/10S/long                B 0.81516 C16 0.77191 C18 0.72171 win 0.70633 patch 0.62372
+bizitobs_l2c/5T/short                    B 0.24774 C16 0.25306 C18 0.27590 win 0.22915 patch 0.22687
+bizitobs_l2c/5T/medium                   B 0.64213 C16 0.59166 C18 0.60495 win 0.48530 patch 0.42250
+bizitobs_l2c/5T/long                     B 0.94368 C16 0.81373 C18 0.70915 win 0.54352 patch 0.41710
+bizitobs_l2c/H/short                     B 0.44262 C16 0.44119 C18 0.44341 win 0.43106 patch 0.42305
+bizitobs_l2c/H/medium                    B 0.40194 C16 0.38388 C18 0.37931 win 0.37465 patch 0.32357
+bizitobs_l2c/H/long                      B 0.46651 C16 0.46651 C18 0.46651 win 0.46651 patch 0.46651
+{
+ "run": "B0",
+ "configs": 96,
+ "instances": 247343,
+ "rel_MASE_B": 0.77027236712397,
+ "rel_MASE_B_wo10S": 0.756495510117083,
+ "rel_MASE_C16": 0.7574848152765082,
+ "rel_MASE_C16_wo10S": 0.7472721032125392,
+ "rel_MASE_C18": 0.7556115705911634,
+ "rel_MASE_C18_wo10S": 0.7502549927115536,
+ "rel_MASE_bound_window": 0.7169176150723193,
+ "rel_MASE_bound_window_wo10S": 0.7120026285782552,
+ "rel_MASE_bound_patch": 0.6890010651474948,
+ "rel_MASE_bound_patch_wo10S": 0.687555065147547,
+ "rel_WQL_B": 0.6108986074310374,
+ "rel_WQL_C16": 0.6059500834537636,
+ "rel_WQL_C18": 0.6157894906346842,
+ "threshold": 0.7544848152765082,
+ "gate": {
+  "mase": false,
+  "wql": false,
+  "gain_wo10S": false
+ },
+ "pass": false,
+ "configs_better_vs_C16": 38,
+ "configs_worse_vs_C16": 53,
+ "configs_equal_C16": 5,
+ "window_classes": {
+  "up": {
+   "windows": 66431,
+   "delta_sum": 1.0496327998772592
+  },
+  "down": {
+   "windows": 2032,
+   "delta_sum": -0.015179695989727402
+  },
+  "equal": {
+   "windows": 15231,
+   "delta_sum": 0.0
+  }
+ },
+ "lead_buckets_summed_MASE_contrib": {
+  "0-15": {
+   "C18_minus_C16": 0.8449616848921612,
+   "C16_minus_B": -0.16811359405305043
+  },
+  "16-95": {
+   "C18_minus_C16": 0.6321352165696383,
+   "C16_minus_B": -0.12127538029173493
+  },
+  "96-383": {
+   "C18_minus_C16": -0.20453844353796224,
+   "C16_minus_B": -0.42905327348792716
+  },
+  "384+": {
+   "C18_minus_C16": -0.23810535403630564,
+   "C16_minus_B": -0.3677073148708299
+  }
+ },
+ "alpha_active": {
+  "n": 83694,
+  "share_eq_025": 0.18198437163954406,
+  "share_gt": 0.793736707529811,
+  "share_lt": 0.02427892083064497,
+  "quantiles_05_25_50_75_95": [
+   0.25,
+   0.28453707897593944,
+   0.5592665919237906,
+   1.0,
+   1.0
+  ]
+ },
+ "dataset_log_share_C18_vs_C16_worst": [
+  [
+   "jena_weather",
+   0.0017382621700585284
+  ],
+  [
+   "solar",
+   0.0012431985395431548
+  ],
+  [
+   "ett2",
+   0.0011726155316543864
+  ],
+  [
+   "kdd_cup_2018",
+   0.0009717734521640162
+  ],
+  [
+   "m4_weekly",
+   0.00038393281000369473
+  ],
+  [
+   "ett1",
+   0.00035084010577815907
+  ],
+  [
+   "electricity",
+   0.0003207451006537699
+  ],
+  [
+   "m4_daily",
+   0.000319265648971054
+  ]
+ ],
+ "dataset_log_share_C18_vs_C16_best": [
+  [
+   "bizitobs_application",
+   -0.003939621302667972
+  ],
+  [
+   "bizitobs_service",
+   -0.0022711953767526236
+  ],
+  [
+   "bitbrains_rnd",
+   -0.0010397119128288258
+  ],
+  [
+   "us_births",
+   -0.0007703330340646401
+  ],
+  [
+   "loop_seattle",
+   -0.0006143463120442803
+  ]
+ ],
+ "checks_max_rel": {
+  "col0_window": 0.0,
+  "col0_patch": 0.0,
+  "patch_gt_window": 3.7481080305301755e-16,
+  "window_gt_c16": 0.0,
+  "window_gt_c18": 0.0,
+  "B_vs_csv": 1.1840348859148975e-06,
+  "C16_vs_probe": 0.0
+ },
+ "wall_s": 36.358823080000036,
+ "cpu_s": 36.349256169,
+ "peak_rss_mib": 2218.109375
+}

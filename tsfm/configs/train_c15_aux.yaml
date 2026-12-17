@@ -1,0 +1,22 @@
+# Cycle 15 (reports/research/15_covariates/PLAN.md): training data of the auxiliary fusion on top of
+# frozen B. B's own data distribution (train_c10_cal25.yaml: generator mix, context lengths up to 8192,
+# horizons, missingness, augmentations) with every episode drawn from the existing multivariate
+# generator (tsfm.data.multivariate), whose univariate sources are B's generator mix. Univariate
+# episodes are left out: they give the fusion no gradient (no auxiliary channel -> B's path).
+# Generator settings are its defaults except the channel count: up to 9 channels (1-2 targets + up to
+# 8 covariates = the model's max_aux), so that the module meets as many auxiliary channels as it reads
+# on GIFT-Eval. Known-future covariates are read as history only by the model.
+extends: train_c10_cal25.yaml
+overrides:
+  stage: c15_aux
+  multivariate:
+    enabled: true
+    min_channels: 2
+    max_channels: 9
+    max_targets: 2
+    probability: 1.0
+  curriculum:
+    total_episodes: 1
+    milestones:
+      - {progress: 0.0, multivariate_probability: 1.0}
+      - {progress: 1.0, multivariate_probability: 1.0}

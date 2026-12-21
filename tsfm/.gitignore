@@ -9,7 +9,7 @@ wheels/
 # Virtual environments
 .venv
 
-# generated data and checkpoints; evaluation reports (reports/gift_eval, reports/suites) are tracked
+# generated data and checkpoints; reports are tracked
 /reports/data/
 /data/
 /runs/

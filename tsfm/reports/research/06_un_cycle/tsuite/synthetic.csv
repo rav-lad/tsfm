@@ -1,5 +1,0 @@
-arm,seed,suite,n_series,mase_median,mase_mean,coverage_10_90,sql_median,sql_mean,series_file
-n3ctrl,0,val3_one_cycle,1000,2.817690,6.695183,0.841386,2.297421,5.254251,series/n3ctrl_s0.csv
-n3ctrl,0,val3_weekly_5t,1000,2.017436,5.191353,0.767516,1.659558,4.098063,series/n3ctrl_s0.csv
-onecyc,0,val3_one_cycle,1000,1.965260,4.799127,0.793350,1.669738,3.848140,series/onecyc_s0.csv
-onecyc,0,val3_weekly_5t,1000,1.792801,4.274295,0.791404,1.427802,3.406419,series/onecyc_s0.csv

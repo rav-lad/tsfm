@@ -1,6 +1,0 @@
-# Research 08 stage B (CauKer ablation, 50 % mix as E4): no mean functions (SCM over zero-mean composed GPs)
-extends: train_gen_e4_base_cauker.yaml
-overrides:
-  stage: gen_b_nomean
-  univariate_generators:
-    cauker: {use_mean: false}

@@ -1,4 +1,4 @@
-"""Horizon / context distributions with ranges ("17-32"), roadmap §8.1."""
+"""Horizon / context distributions with ranges ("17-32")."""
 
 from __future__ import annotations
 
@@ -35,13 +35,13 @@ def test_fixed_lengths_keep_the_random_stream():
     assert [_draw(a, keys, p) for _ in range(50)] == [int(b.choice([24, 96], p=p)) for _ in range(50)]
 
 
-# the short-horizon distribution of experiment H1 (roadmap §8.1): 55 % of horizons <= 64
+# the short-horizon distribution of a short-horizon experiment: 55 % of horizons <= 64
 H1_HORIZONS = {"1-16": 0.15, "17-32": 0.20, "33-64": 0.20, "65-128": 0.15, "129-256": 0.10,
                "257-512": 0.08, "513-1024": 0.12}
 
 
 def test_horizon_ranges_follow_their_distribution():
-    cfg = deep_merge(load_config(CONFIGS / "train_v6.yaml"), {"sequence": {"horizons": H1_HORIZONS}})
+    cfg = deep_merge(load_config(CONFIGS / "base_mix.yaml"), {"sequence": {"horizons": H1_HORIZONS}})
     src = SyntheticEpisodeSource(cfg, split="debug")
     H = np.array([src.episode(i).prediction_length for i in range(400)])
     assert H.min() >= 1 and H.max() <= 1024
@@ -56,15 +56,15 @@ def test_per_batch_context_buckets_keep_the_marginal_distribution():
     from tsfm.data.dataset import batch_context_bucket
     from tsfm.training.loader import SyntheticBatchDataset
 
-    src = SyntheticEpisodeSource(load_config(CONFIGS / "train_long.yaml"), split="debug")
+    src = SyntheticEpisodeSource(load_config(CONFIGS / "long_context.yaml"), split="debug")
     buckets = np.array([batch_context_bucket(src, k) for k in range(4000)])
     np.testing.assert_allclose(np.bincount(buckets, minlength=4) / len(buckets), src._pL, atol=0.03)
-    ds = SyntheticBatchDataset(CONFIGS / "train_long.yaml", split="debug", batch_size=4)
+    ds = SyntheticBatchDataset(CONFIGS / "long_context.yaml", split="debug", batch_size=4)
     for k in range(3):
         lo, hi = src._L[batch_context_bucket(src, k)]
         L = ds.batch(k)["lengths"][:, 0]
         assert ((L >= lo) & (L <= hi)).all()
-    assert batch_context_bucket(SyntheticEpisodeSource(load_config(CONFIGS / "train_v6.yaml")), 0) is None
+    assert batch_context_bucket(SyntheticEpisodeSource(load_config(CONFIGS / "base_mix.yaml")), 0) is None
 
 
 def test_capped_distribution_drops_and_cuts_buckets():
@@ -78,10 +78,15 @@ def test_capped_distribution_drops_and_cuts_buckets():
     assert k.tolist() == [[24, 24]] and q.tolist() == [1.0]
 
 
-@pytest.mark.parametrize("name,cap", [("train_r09_ctx2.yaml", 2), ("train_r09_cap2.yaml", 2),
-                                      ("train_r09_cap2_long.yaml", 2), ("train_r09_ctx2_long.yaml", 2)])
-def test_horizon_ratio_cap_holds(name, cap):
-    src = SyntheticEpisodeSource(load_config(CONFIGS / name), split="debug")
+def _with_cap(name, cap, mode="context"):
+    return deep_merge(load_config(CONFIGS / name), {"sequence": {"max_horizon_ratio": cap, "ratio_mode": mode}})
+
+
+@pytest.mark.parametrize("mode", ["context", "horizon"])
+@pytest.mark.parametrize("name", ["pretrain.yaml", "long_context.yaml"])
+def test_horizon_ratio_cap_holds(name, mode):
+    cap = 2
+    src = SyntheticEpisodeSource(_with_cap(name, cap, mode), split="debug")
     assert src.max_horizon_ratio == cap
     for i in range(150):
         ep = src.episode(i)
@@ -91,9 +96,9 @@ def test_horizon_ratio_cap_holds(name, cap):
 
 
 def test_no_cap_keeps_the_random_stream():
-    base = SyntheticEpisodeSource(load_config(CONFIGS / "train_gen_e4_base_cauker.yaml"), split="debug")
+    base = SyntheticEpisodeSource(_with_cap("pretrain.yaml", None), split="debug")
     assert base.max_horizon_ratio is None
-    capped = SyntheticEpisodeSource(load_config(CONFIGS / "train_r09_cap2.yaml"), split="debug")
+    capped = SyntheticEpisodeSource(_with_cap("pretrain.yaml", 2, "horizon"), split="debug")
     same = 0
     for i in range(60):
         a, b = base.episode(i), capped.episode(i)
@@ -110,8 +115,8 @@ def test_floored_distribution_and_context_mode_keeps_horizons():
     assert k.tolist() == [[64, 100], [2048, 2048]]
     np.testing.assert_allclose(q, [0.375, 0.625])
     assert _floored(keys, p, 4096)[0].tolist() == [[2048, 2048]]
-    base = SyntheticEpisodeSource(load_config(CONFIGS / "train_gen_e4_base_cauker.yaml"), split="debug")
-    ctx = SyntheticEpisodeSource(load_config(CONFIGS / "train_r09_ctx2.yaml"), split="debug")
+    base = SyntheticEpisodeSource(_with_cap("pretrain.yaml", None), split="debug")
+    ctx = SyntheticEpisodeSource(load_config(CONFIGS / "pretrain.yaml"), split="debug")
     for i in range(60):  # without batch buckets the horizon is never touched, only the context
         a, b = base.episode(i), ctx.episode(i)
         assert a.prediction_length == b.prediction_length

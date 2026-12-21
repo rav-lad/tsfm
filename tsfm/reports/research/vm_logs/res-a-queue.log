@@ -1,3 +1,0 @@
-start GIFT=0 bash scripts/run_experiment.sh jepa_e0_n3_causal Mon Nov 30 11:26:03 UTC 2026
-end rc=0 Mon Nov 30 11:54:27 UTC 2026
-start GIFT=0 SEED=1 bash scripts/run_experiment.sh jepa_e0_n3_causal jepa_e0_n3_causal_s1 Mon Nov 30 11:54:27 UTC 2026

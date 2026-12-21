@@ -159,7 +159,7 @@ SPLITS = ("test", "dev", "dev_clean")
 
 def config_family(cfg: GiftConfig) -> str:
     """Configs of one family hold the same series at other terms or frequencies
-    (ett1/15T, ett1/H, ... share item ids; verified in cycle 16)."""
+    (ett1/15T, ett1/H, ... share item ids)."""
     return cfg.name.split("/")[0]
 
 
@@ -268,7 +268,7 @@ def load_task(root: str | Path, cfg: GiftConfig, split: str = "test") -> GiftTas
     dropped; a config may end up empty (caller skips it).
 
     ``dev`` only avoids the config's OWN test region: on 65 of 96 configs its labels fall in the
-    test region of another term or frequency of the same series (cycle 16 audit). Kept unchanged
+    test region of another term or frequency of the same series. Kept unchanged
     to reproduce earlier results. ``split="dev_clean"`` cuts each series before the earliest test
     region of its whole family (every term and frequency, matched by series id; ``clean_limits``),
     then applies the same window rule."""

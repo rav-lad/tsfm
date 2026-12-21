@@ -13,9 +13,7 @@
 - A step with a non-finite gradient is skipped (counted in ``skipped_steps``);
   ``MAX_CONSECUTIVE_SKIPS`` in a row abort the run with ``crash.pt``.
 - Periodic evaluation on frozen suites, ``last.pt`` / ``best.pt`` checkpoints.
-- ``init_from``: post-training stage (weights only, new optimizer and schedule).
-- Dense models (``dense_weight`` > 0 in the model config): that weight x the auxiliary
-  next-patch MAE (``out["dense_loss"]``) added to the forecast loss.
+- ``init_from``: next training stage (weights only, new optimizer and schedule).
 """
 
 from __future__ import annotations
@@ -36,7 +34,6 @@ from tsfm.models import MODEL_PRESETS, ModelConfig, build_model, config_from_dic
 from .evaluate import evaluate_suite
 from .loader import make_train_loader, split_batch, to_torch
 from .losses import masked_pinball
-from tsfm.models.forecaster import ASINH_CLAMP
 
 MAX_CONSECUTIVE_SKIPS = 20  # non-finite steps in a row before giving up
 
@@ -44,7 +41,7 @@ MAX_CONSECUTIVE_SKIPS = 20  # non-finite steps in a row before giving up
 @dataclass
 class TrainConfig:
     model: str = "tsfm"  # architecture preset, see tsfm.models.MODEL_PRESETS
-    data_config: str = "configs/train_v6.yaml"
+    data_config: str = "configs/pretrain.yaml"
     run_dir: str = "runs/tsfm"
     total_episodes: int | None = None  # default: curriculum.total_episodes of the data config
     batch_size: int = 64
@@ -66,10 +63,6 @@ class TrainConfig:
     best_metric_suite: str = "val_id"
     loss_reduction: str = "series"  # series (mean per series first, then over series) | position
     init_from: str | None = None  # start from these weights (same model config), new optimizer / schedule
-    # pinball space for re-normalizing models: "model" = after the model's transform (asinh for
-    # *_asinh); "affine" = after its affine step only, i.e. sinh of the model-space quantiles against
-    # (y - loc) / scale: errors on large deviations are not compressed (cycle-10 objective test C)
-    loss_space: str = "model"
 
 
 def resolve_device(device: str) -> torch.device:
@@ -115,12 +108,9 @@ class Trainer:
         if model_cfg is None and cfg.model not in MODEL_PRESETS:
             raise ValueError(f"unknown model preset {cfg.model!r}: {sorted(MODEL_PRESETS)}")
         self.model_cfg = model_cfg or MODEL_PRESETS[cfg.model]
-        if cfg.loss_space not in ("model", "affine"):
-            raise ValueError(f"unknown loss_space {cfg.loss_space!r}: model | affine")
         if cfg.loss_reduction not in ("position", "series"):
             raise ValueError(f"unknown loss_reduction {cfg.loss_reduction!r}: position | series")
         self.model = build_model(self.model_cfg).to(self.device)
-        self.loss_parts: dict[str, torch.Tensor] = {}
         self.opt = make_optimizer(self.model, cfg.lr, cfg.weight_decay)
         self.sched = torch.optim.lr_scheduler.LambdaLR(
             self.opt, lambda s: lr_factor(s, cfg.warmup_steps, self.total_steps, cfg.min_lr_ratio)
@@ -186,21 +176,12 @@ class Trainer:
     def loss(self, out: dict[str, torch.Tensor], labels: dict[str, torch.Tensor]) -> torch.Tensor:
         y, mask = labels["target_future"], labels["loss_mask"]
         q = out["quantiles"]
-        if "quantiles_model" in out:  # the model re-normalizes: pinball loss in its own space
+        if "quantiles_model" in out:  # training mode: pinball loss in the model's normalized space
             q, (B, C, H) = out["quantiles_model"], y.shape
             loc, scale = out["space_loc"].reshape(-1), out["space_scale"].reshape(-1)
-            if self.cfg.loss_space == "affine" and getattr(self.model, "norm_asinh", False):
-                q = torch.sinh(q.float().clamp(-ASINH_CLAMP, ASINH_CLAMP))
-                y = ((y.reshape(B * C, H) - loc[:, None]) / scale[:, None]).reshape(B, C, H)
-            else:
-                y = self.model.to_model_space(y.reshape(B * C, H), loc, scale).reshape(B, C, H)
-        loss = masked_pinball(q.float(), y, mask, self.model.quantile_levels,
+            y = self.model.to_model_space(y.reshape(B * C, H), loc, scale).reshape(B, C, H)
+        return masked_pinball(q.float(), y, mask, self.model.quantile_levels,
                               per_series=self.cfg.loss_reduction == "series")
-        if "dense_loss" in out:  # auxiliary next-patch supervision (model config dense_weight)
-            dense = out["dense_loss"]
-            self.loss_parts = {"pinball": loss.detach(), "dense": dense.detach()}
-            loss = loss + self.model.cfg.dense_weight * dense
-        return loss
 
     def evaluate(self, suites: list[str], max_batches: int | None) -> dict[str, dict[str, Any]]:
         out = {}
@@ -245,7 +226,6 @@ class Trainer:
         consecutive_skips = 0
         loss_sum = torch.zeros((), device=self.device)
         grad_sum = torch.zeros((), device=self.device)
-        parts_sum: dict[str, torch.Tensor] = {}
         while self.step < stop_at:
             t_wait = time.perf_counter()
             batch = next(it)
@@ -276,8 +256,6 @@ class Trainer:
             if finite:
                 loss_sum += loss.detach()
                 grad_sum += grad_norm.detach()
-                for k, v in self.loss_parts.items():  # tensors: summed on device, read at log time
-                    parts_sum[k] = parts_sum.get(k, 0.0) + v
 
             if self.step % cfg.log_every == 0 or self.step == stop_at:
                 if self.device.type == "cuda":
@@ -296,18 +274,15 @@ class Trainer:
                     "lr": self.sched.get_last_lr()[0],
                     "episodes_per_s": win_steps * cfg.batch_size / dt,
                     "data_wait_frac": win_wait / dt,
-                    **{k: float(v) / kept for k, v in parts_sum.items()},
                 }
                 self._log(rec)
                 print(f"step {self.step:>6}/{self.total_steps} | loss {rec['loss']:.4f} | "
                       f"grad {rec['grad_norm']:.2f} | lr {rec['lr']:.2e} | "
                       f"{rec['episodes_per_s']:.0f} ep/s | data wait {rec['data_wait_frac']:.0%}"
-                      + "".join(f" | {k} {float(v) / kept:.4f}" for k, v in parts_sum.items())
                       + (f" | skipped {win_skips} non-finite" if win_skips else ""))
                 win_t0, win_wait, win_steps, win_skips = time.perf_counter(), 0.0, 0, 0
                 loss_sum.zero_()
                 grad_sum.zero_()
-                parts_sum.clear()
 
             if self.step % cfg.eval_every == 0 or self.step == stop_at:
                 t_eval = time.perf_counter()

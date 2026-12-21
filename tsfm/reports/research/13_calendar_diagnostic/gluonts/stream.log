@@ -1,6 +1,0 @@
-[1/97] m4_yearly/A/short                          rc=0  101.3 s
-[2/97] m4_quarterly/Q/short                       rc=0  300.2 s
-[3/97] m4_monthly/M/short                         rc=0  236.5 s
-[4/97] m4_weekly/W/short                          rc=0    3.1 s
-[5/97] m4_daily/D/short                           rc=0   26.0 s
-[6/97] m4_hourly/H/short                          rc=0    3.5 s

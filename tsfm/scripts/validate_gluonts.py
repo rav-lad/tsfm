@@ -299,8 +299,7 @@ def preds_multi(root: str, sets: list[str], out_csv: str | None, only: list[str]
 # ---------------------------------------------------------------------------------------------
 # Bounded-memory re-scoring of saved forecasts (modes ``stream`` / ``stream-worker``).
 #
-# Why: the one-process ``preds-multi`` pass grows across configs (see
-# reports/research/13_calendar_diagnostic/gluonts_memory.md); it also builds, per set, a float64 copy
+# Why: the one-process ``preds-multi`` pass grows across configs; it also builds, per set, a float64 copy
 # of the whole quantile array, a transposed copy inside every ``QuantileForecast`` held in a list, and
 # ``list(test_data.input)`` for Seasonal Naive. Here:
 # - one worker process per config (the OS frees everything between configs), and inside it one
@@ -423,8 +422,8 @@ def _write_json(path: Path, obj: dict) -> None:
 
 
 def _reuse_any_batch() -> bool:
-    """TSFM_REUSE_ANY_BATCH=1: accept a finished pair computed with another --batch-size (batch-size
-    invariance checked in reports/research/13_calendar_diagnostic/gluonts/batch_invariance)."""
+    """TSFM_REUSE_ANY_BATCH=1: accept a finished pair computed with another --batch-size (the scores
+    do not depend on it)."""
     return os.environ.get("TSFM_REUSE_ANY_BATCH") == "1"
 
 

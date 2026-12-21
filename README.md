@@ -1,12 +1,12 @@
 <h1 align="center">tsfm</h1>
 
 <p align="center">
-  A 4.25M-parameter forecasting model trained only on synthetic time series,<br>
+  A 4.25M-parameter time-series foundation model trained only on synthetic data,<br>
   evaluated zero-shot on <a href="https://huggingface.co/datasets/Salesforce/GiftEval">GIFT-Eval</a>.
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/GIFT--Eval%20rel.%20MASE-0.790-2a78d6" alt="GIFT-Eval relative MASE 0.790">
+  <img src="https://img.shields.io/badge/GIFT--Eval%20rel.%20MASE-0.767-2a78d6" alt="GIFT-Eval relative MASE 0.767">
   <img src="https://img.shields.io/badge/parameters-4.25M-52514e" alt="4.25M parameters">
   <img src="https://img.shields.io/badge/training%20data-synthetic%20only-eb6834" alt="synthetic training data only">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-52514e" alt="MIT license"></a>
@@ -16,6 +16,15 @@
   <img src="docs/assets/architecture.svg" width="100%" alt="Animated diagram of the model: the history is normalized and cut into 16-step patches, an encoder reads the patch tokens, a predictor attends over the encoded history and learned future queries, and a head turns each query into 16 steps by 9 quantiles.">
 </p>
 
+The model never sees a real series during training: every example comes from a synthetic generator
+and is drawn on the fly. On the 97 GIFT-Eval configurations it scores **0.767 relative MASE**,
+23 % better than Seasonal Naive and ahead of Chronos-Bolt-Small, which is 11 times larger and
+trained on real data.
+
+The project covers the whole chain: synthetic data generators, model, training, a re-implementation
+of the benchmark checked against the official scorer, and about twenty experiments with decision
+rules written before the results.
+
 ## Results
 
 <p align="center"><img src="docs/assets/gift_eval.svg" width="100%" alt="GIFT-Eval relative MASE by model"></p>
@@ -24,153 +33,137 @@
 |:--|--:|:--|--:|--:|--:|--:|--:|
 | Timestral-28M | 28M | — | 0.678 | 0.652 | 0.701 | 0.725 | 0.461 |
 | Timestral-5M | 5M | — | 0.705 | 0.673 | 0.737 | 0.759 | 0.479 |
-| **tsfm** | **4.25M** | **synthetic** | **0.790** | **0.765** | **0.807** | **0.842** | **0.552** |
+| **tsfm** | **4.25M** | **synthetic** | **0.767** | **0.737** | **0.795** | **0.823** | **0.537** |
 | Chronos-Bolt-Small | 48M | real + synthetic | 0.822 | 0.742 | 0.920 | 0.962 | 0.577 |
 | Seasonal Naive | — | — | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
 | Naive | — | — | 1.270 | 1.143 | 1.463 | 1.453 | 1.591 |
 
-Scores are relative to Seasonal Naive (1.0). Lower is better.
-Per-dataset results: [seed 0](tsfm/reports/gift_eval/tsfm_long_best_sym_fh_ctx2048.md), [seed 1](tsfm/reports/gift_eval/tsfm_long_s1_best_sym_fh_ctx2048.md).
+Scores are geometric means over configurations, relative to Seasonal Naive; lower is better.
+Reference models use the official leaderboard numbers. tsfm is the mean of two training seeds, with
+a 4096-step context: per-configuration results for
+[seed 0](tsfm/reports/gift_eval/tsfm_seed0.md) and [seed 1](tsfm/reports/gift_eval/tsfm_seed1.md).
+
+GIFT-Eval was also consulted during development, so these are not scores on a blind test set. See
+[evaluation protocol and limits](docs/evaluation.md).
 
 ### Synthetic capability suites
 
-Model choices are made on these synthetic tests, not on GIFT-Eval. Median MASE, lower is better.
+Twelve frozen synthetic suites, each isolating one ability. Median MASE, lower is better. Measured on a
+retraining of seed 0 with the same recipe, not on the checkpoint behind the GIFT-Eval scores above.
 
 | suite | what it tests | Seasonal Naive | best baseline | tsfm |
 |:--|:--|--:|--:|--:|
-| long context | histories of 4096–8192 steps | 2.455 | 2.034 | **1.000** |
-| multi-seasonal | nested daily and weekly cycles | 1.723 | 1.353 | **0.805** |
-| seasonal | period identification | 1.984 | 1.608 | **0.882** |
-| long horizon | 720–1024 steps ahead | 2.922 | 2.316 | **1.560** |
-| unseen simulator | SARIMA, a family absent from training | 1.496 | 1.202 | **0.974** |
-| heavy-tailed | jumps and outliers | 2.199 | 1.649 | **1.562** |
-| intermittent | sparse counts | 1.024 | 0.780 | **0.742** |
-| short horizon | 1–16 steps ahead | 1.176 | 0.867 | **0.862** |
-| short context | 16–64 steps of history | 1.663 | 1.328 | **1.312** |
-| AR | local linear dynamics | 1.009 | **0.735** | 0.742 |
-| regime shift | level and drift switches | 4.210 | **3.237** | 3.848 |
-| random walk | persistence | 5.583 | **4.509** | 5.447 |
+| long context | histories of 4096–8192 steps | 2.455 | 2.034 | **1.026** |
+| multi-seasonal | nested daily and weekly cycles | 1.723 | 1.353 | **0.791** |
+| seasonal | period identification | 1.984 | 1.608 | **0.865** |
+| long horizon | 720–1024 steps ahead | 2.922 | 2.316 | **1.563** |
+| unseen simulator | SARIMA, a family absent from training | 1.496 | 1.202 | **0.950** |
+| heavy-tailed | jumps and outliers | 2.199 | 1.649 | **1.530** |
+| intermittent | sparse counts | 1.024 | 0.780 | **0.747** |
+| short horizon | 1–16 steps ahead | 1.176 | 0.867 | **0.834** |
+| short context | 16–64 steps of history | 1.663 | **1.328** | 1.351 |
+| AR | local linear dynamics | 1.009 | **0.735** | 0.743 |
+| regime shift | level and drift switches | 4.210 | **3.237** | 3.868 |
+| random walk | persistence | 5.583 | **4.509** | 5.497 |
 
-Main weakness: random walks and regime shifts.
+The model beats the best simple baseline on 8 of 12 suites. Its main weakness is persistence:
+on random walks and regime shifts it is well behind. Full report, with interval coverage:
+[suites](tsfm/reports/suites/tsfm_seed0.md).
 
 ### Progress
 
 <p align="center"><img src="docs/assets/progress.svg" width="100%" alt="GIFT-Eval relative MASE after each kept change"></p>
 
-| change | GIFT-Eval |
+| change kept | GIFT-Eval |
 |:--|--:|
 | V0: patch Transformer, point forecast | 1.103 |
-| V1: 9 quantiles, short contexts, 30M episodes | 0.966 |
+| 9 quantiles, short contexts, 30M episodes | 0.966 |
 | symmetric averaging: forecast `x` and `-x`, average the mirrored quantiles | 0.927 |
-| E0: encoder + predictor with future queries, median anchored on the last value | 0.895 |
-| data v6: calendar seasonality generator, rebalanced mixture | 0.865 |
-| full-horizon queries at inference, as in training (3 seeds) | 0.855 |
-| N3: per-series mean / std + asinh normalization inside the model (2 seeds) | 0.796 |
-| post-training on contexts up to 8192 (2 seeds) | **0.790** |
+| encoder + predictor with future queries, median anchored on the last value | 0.895 |
+| calendar seasonality generator, rebalanced mixture | 0.865 |
+| full-horizon queries at inference, as in training | 0.855 |
+| per-series mean / std + asinh normalization inside the model | 0.796 |
+| training stage on contexts up to 8192 | 0.790 |
+| half of the mixture from a Gaussian-process + causal-graph generator (CauKer) | 0.778 |
+| horizon capped at twice the context | 0.772 |
+| last training stage with more nested calendar cycles, 4096-step context | **0.767** |
 
-Ideas that did not help:
-
-| idea | result | reference |
-|:--|--:|--:|
-| JEPA latent-prediction loss on top of E0 | 0.911 | 0.895 |
-| 7.5× more training data (30M episodes) | 0.891 | 0.895 |
-| future tokens without level anchoring | 1.009 | 0.963 |
-| horizon loss weights 1/h, naive-scale weights | 0.971, 1.029 | 0.963 |
-| TiRex-style augmentations | 1.023 | 0.963 |
-| last-value / difference normalization | 0.936 | 0.855 |
-| sampling more short horizons | 0.809 | 0.796 |
-| four more generators (causal graphs, non-stationary SDEs, rhythms, ETS) | 0.801–0.810 | 0.796 |
-
-All runs: [experiment log](tsfm/reports/EXPERIMENTS.md) (in French).
+Most ideas did not survive their test: a JEPA latent-prediction loss, 7.5× more data, a causal
+encoder, a deeper or two-resolution encoder, gated attention, loss reweighting, five other
+generators, inference-context ensembles. The full list, with numbers, is in the
+[experiment log](tsfm/reports/EXPERIMENTS.md) .
 
 ## Model
 
-Preset `tsfm` in [`forecaster.py`](tsfm/src/tsfm/models/forecaster.py).
+[`forecaster.py`](tsfm/src/tsfm/models/forecaster.py), about 150 lines.
 
 - **Normalization.** Each series is rescaled from its visible history:
   `u = asinh((x - mean) / std)`. The asinh keeps spikes and heavy tails in a bounded range.
   The forecast is mapped back with the inverse.
 - **Tokens.** The history is cut into patches of 16 steps. A residual MLP turns each patch,
   16 values and 16 observation-mask bits, into a 192-d token. Missing values are allowed anywhere.
-- **Encoder.** Six pre-norm Transformer blocks over the history tokens: RMSNorm,
-  bidirectional attention with RoPE (3 heads), SwiGLU.
-- **Predictor.** Three more blocks over the encoded history plus K learned future queries, one
-  per 16 future steps. K covers horizons up to 1024 in a single pass, with no autoregressive rollout.
+- **Encoder.** Six pre-norm Transformer blocks: RMSNorm, bidirectional attention with RoPE
+  (3 heads), SwiGLU.
+- **Predictor.** Three more blocks over the encoded history plus learned future queries, one per
+  16 future steps, up to 1024 steps in a single pass.
 - **Head.** Each query becomes 16 steps × 9 quantiles (0.1 … 0.9). The median is the last
-  observed value plus a learned offset, so a random walk needs an offset of zero. The other
-  quantiles are the median ± cumulative softplus widths, so they cannot cross.
-- **Inference.** Symmetric averaging (forecast `x` and `-x`), always query 1024 steps and keep
-  the first `h`, and use the last 2048 steps of context.
-
-## Training data
-
-Eight generator families, mixed as follows in [`train_v6.yaml`](tsfm/configs/train_v6.yaml):
-
-| family | share | content |
-|:--|--:|:--|
-| `regime_sde` | 20 % | regime-switching SDEs: Ornstein–Uhlenbeck, drift, stochastic volatility, jumps |
-| `calendar_seasonal` | 20 % | nested daily / weekly / yearly cycles with realistic profiles |
-| `autoregressive` | 13 % | stable AR / ARMA, random walks, mean reversion |
-| `trend_seasonal` | 10 % | trends and harmonic seasonalities with damping |
-| `complex_periodic` | 10 % | square, sawtooth, pulse trains, multi-period, frequency modulation |
-| `composite` | 10 % | non-linear combinations of the families above |
-| `events_counts` | 9 % | intermittent demand, counts, spikes, level shifts, promotions |
-| `gaussian_process` | 8 % | random compositions of kernels (KernelSynth-style) |
-
-Contexts of 32 to 2048 steps, horizons of 24 to 1024, with missing values. Every example is
-generated on the fly. Details: [data guide](docs/data.md), [specification](docs/data_reference.md).
+  observed value plus a learned offset; the other quantiles are the median ± cumulative softplus
+  widths, so they cannot cross.
+- **Inference.** Average the forecasts of `x` and `-x`, always query 1024 steps and keep the first
+  `h`, use the last 4096 steps of context.
 
 ## Training
 
-- Pinball loss over the 9 quantiles, computed in the normalized space and averaged per series.
-- AdamW, learning rate 1e-3 with warmup and cosine decay, batch 64, 4M episodes, fp32 (bf16
-  broke the level anchoring).
-- Then 1M episodes on contexts up to 8192 ([`train_long.yaml`](tsfm/configs/train_long.yaml)),
-  learning rate 3e-4.
-- 4M episodes take about 25 minutes on one L40S, at about 2400 episodes per second.
+Three stages, each starting from the weights of the previous one, with the pinball loss over the
+9 quantiles, AdamW, cosine decay, batch 64, fp32.
+
+| stage | config | episodes | peak lr | what changes |
+|:--|:--|--:|--:|:--|
+| pretrain | [`pretrain.yaml`](tsfm/configs/pretrain.yaml) | 4M | 1e-3 | half hand-written generators, half CauKer; contexts up to 2048 |
+| long context | [`long_context.yaml`](tsfm/configs/long_context.yaml) | 1M | 3e-4 | contexts up to 8192 |
+| finetune | [`finetune.yaml`](tsfm/configs/finetune.yaml) | 1M | 3e-4 | more nested calendar cycles |
+
+About an hour of training on one L40S GPU. The generators are described in the
+[data guide](docs/data.md).
 
 ## Reproduce
 
 ```bash
 cd tsfm
 uv sync
-uv run python scripts/build_holdouts.py                       # frozen validation suites
-uv run python scripts/build_holdouts.py --holdout configs/holdout_v2.yaml --out data/holdouts/holdout_v2
-uv run python scripts/eval_gift.py --download                 # GIFT-Eval, 1.6 GB
-
-# N3: training, then GIFT-Eval, capability suites and the anchoring probe
-WORKERS=44 bash scripts/run_experiment.sh tsfm
-
-# long-context post-training (the reported model)
-DATA=configs/train_long.yaml INIT=runs/tsfm/best.pt LR=3e-4 WARMUP=200 \
-    WORKERS=44 bash scripts/run_experiment.sh tsfm tsfm_long 1000000
+uv run pytest -q
+bash scripts/reproduce.sh          # three training stages + GIFT-Eval (needs a GPU)
+SEED=1 bash scripts/reproduce.sh
 ```
 
-Forecasting with a checkpoint:
+Forecasting with a trained checkpoint:
 
 ```python
 from tsfm.training.trainer import load_model
 from tsfm.benchmarks.predictor import model_predictor
 
-model = load_model("runs/tsfm_long/best.pt")
-predict = model_predictor(model, max_context=2048, full_horizon=True)
+model = load_model("runs/seed0/finetune/last.pt")
+predict = model_predictor(model, max_context=4096, full_horizon=True)
 median, quantiles = predict(contexts, prediction_length=48, seasonality=24)  # contexts: list of 1-D arrays
 ```
+
+Model weights are not stored in the repository.
 
 ## Repository
 
 ```
-docs/                     data guide, data specification, research roadmap, figures
-tsfm/src/tsfm/data/       episodes, generators, masks, augmentations, frozen suites
-tsfm/src/tsfm/models/     the forecaster (forecaster.py) and its blocks (layers.py)
-tsfm/src/tsfm/training/   on-the-fly data loader, trainer, loss, suite evaluation
-tsfm/src/tsfm/benchmarks/ GIFT-Eval implementation and model wrapper
-tsfm/configs/             training distributions and frozen suites
-tsfm/scripts/             training, evaluation, analysis
-tsfm/reports/             experiment log, GIFT-Eval and suite reports for every run
+tsfm/src/tsfm/data/        synthetic generators, episodes, masks, augmentations, frozen suites
+tsfm/src/tsfm/models/      the forecaster and its blocks
+tsfm/src/tsfm/training/    on-the-fly data loader, trainer, loss, suite evaluation
+tsfm/src/tsfm/benchmarks/  GIFT-Eval implementation and model wrapper
+tsfm/configs/              training distributions and frozen suites
+tsfm/scripts/              training and evaluation
+tsfm/reports/              experiment log and GIFT-Eval results of the reported model
+docs/                      data guide, evaluation protocol, figures
 ```
 
-Code from rejected experiments is under the git tag `pre-cleanup`.
+The code, reports and scripts of every past experiment are kept under the git tag
+`archive-research`.
 
 ## License
 

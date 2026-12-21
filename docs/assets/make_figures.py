@@ -2,7 +2,7 @@
 
     python docs/assets/make_figures.py          # writes docs/assets/{architecture,gift_eval,progress}.svg
 
-Scores are copied from tsfm/reports/EXPERIMENTS.md and tsfm/benchmarks/gift_eval/reference/.
+Scores are copied from README.md, tsfm/reports/EXPERIMENTS.md and tsfm/benchmarks/gift_eval/reference/.
 Colors: blue = data and our model, orange = forecast, neutral inks for text and references.
 Every figure carries its own light and dark palette (prefers-color-scheme).
 """
@@ -137,11 +137,11 @@ def architecture() -> str:
     o: list[str] = []
     a = o.append
     a('<text x="40" y="46" class="title">How the model forecasts</text>')
-    a('<text x="40" y="68" class="sub">E0 forecaster with N3 normalization · 4.25M parameters · '
+    a('<text x="40" y="68" class="sub">Encoder, predictor and quantile head · 4.25M parameters · '
       'trained on synthetic data only</text>')
 
     # ---- time axis: history | forecast
-    a(f'<text x="{X0}" y="104" class="small">history (any length, up to 8192 steps)</text>')
+    a(f'<text x="{X0}" y="104" class="small">history (any length, the last 4096 steps)</text>')
     a(f'<text x="{ORIGIN + 12}" y="104" class="small">forecast (up to 1024 steps in one pass)</text>')
     grid = tl.fade(2.0)
     for k in range(1, NP):
@@ -236,7 +236,7 @@ def architecture() -> str:
 GIFT = [  # model, detail, rel. MASE, ours
     ("Timestral-28M", "28M parameters", 0.678, False),
     ("Timestral-5M", "5M parameters", 0.705, False),
-    ("tsfm (ours)", "4.25M · synthetic data only", 0.790, True),
+    ("tsfm (ours)", "4.25M · synthetic data only", 0.767, True),
     ("Chronos-Bolt-Small", "48M · real + synthetic data", 0.822, False),
     ("Seasonal Naive", "baseline", 1.000, False),
     ("Naive", "baseline", 1.270, False),
@@ -281,13 +281,14 @@ def gift_eval() -> str:
     css = "".join(rules) + "@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}" \
           "@media (prefers-reduced-motion:reduce){*{animation:none!important}}"
     return svg(W, H, o, css, "Bar chart of GIFT-Eval relative MASE: Timestral-28M 0.678, Timestral-5M 0.705, "
-               "tsfm 0.790, Chronos-Bolt-Small 0.822, Seasonal Naive 1.000, Naive 1.270.")
+               "tsfm 0.767, Chronos-Bolt-Small 0.822, Seasonal Naive 1.000, Naive 1.270.")
 
 
 # ====================================================================== progress line
 STEPS = [  # label, rel. MASE
     ("V0", 1.103), ("V1", 0.966), ("+ sym. avg.", 0.927), ("E0", 0.895),
-    ("data v6", 0.865), ("full horizon", 0.855), ("N3 norm.", 0.796), ("long context", 0.790),
+    ("calendar", 0.865), ("full horizon", 0.855), ("asinh norm.", 0.796), ("long context", 0.790),
+    ("CauKer", 0.778), ("horizon cap", 0.772), ("finetune", 0.767),
 ]
 REFS = [("Seasonal Naive", 1.000), ("Chronos-Bolt-Small", 0.822), ("Timestral-5M", 0.705)]
 
@@ -305,7 +306,7 @@ def progress() -> str:
 
     o: list[str] = []
     a = o.append
-    a('<text x="40" y="46" class="title">From 1.103 to 0.790</text>')
+    a('<text x="40" y="46" class="title">From 1.103 to 0.767</text>')
     a('<text x="40" y="68" class="sub">GIFT-Eval relative MASE after each change that was kept · lower is better</text>')
     for v in (0.7, 0.8, 0.9, 1.0, 1.1):
         y = sy(v)
@@ -331,7 +332,7 @@ def progress() -> str:
         a(f'<g class="p{i}"><circle cx="{x:.1f}" cy="{y:.1f}" r="5" fill="var(--blue)" stroke="var(--bg)" stroke-width="2"/>'
           f'<text x="{x:.1f}" y="{ty:.1f}" text-anchor="middle" class="num halo" '
           f'style="font-weight:{600 if last else 400}">{v:.3f}</text></g>')
-        a(f'<text x="{x:.1f}" y="{B + 24}" text-anchor="middle" class="small">{name}</text>')
+        a(f'<text x="{x:.1f}" y="{B + 22 + 16 * (i % 2)}" text-anchor="middle" class="small">{name}</text>')
     a(f'<line x1="{L}" y1="{B}" x2="{R}" y2="{B}" class="axis"/>')
     css = "".join(rules) + "@media (prefers-reduced-motion:reduce){*{animation:none!important}}"
     return svg(W, H, o, css, "Line chart of GIFT-Eval relative MASE across the kept changes: "

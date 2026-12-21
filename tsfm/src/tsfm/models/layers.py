@@ -57,41 +57,29 @@ def rope(x: Tensor, positions: Tensor, base: float) -> Tensor:
 
 
 class Attention(nn.Module):
-    def __init__(self, cfg: ModelConfig, causal: bool = False) -> None:
+    def __init__(self, cfg: ModelConfig) -> None:
         super().__init__()
         if cfg.d_model % cfg.n_heads:
             raise ValueError("d_model must be divisible by n_heads")
         self.n_heads = cfg.n_heads
-        self.causal = causal
         self.rope_base = cfg.rope_base
         self.qkv = nn.Linear(cfg.d_model, 3 * cfg.d_model, bias=False)
         self.out = nn.Linear(cfg.d_model, cfg.d_model, bias=False)
-        # gated attention (roadmap §11.3): elementwise sigmoid gate on the SDPA output, computed
-        # from the block input, before the output projection (G1 of Qiu et al. 2025)
-        self.gate = nn.Linear(cfg.d_model, cfg.d_model) if cfg.gated_attn else None
 
     def forward(self, h: Tensor, positions: Tensor, key_mask: Tensor) -> Tensor:
         N, P, D = h.shape
         q, k, v = self.qkv(h).view(N, P, 3, self.n_heads, D // self.n_heads).permute(2, 0, 3, 1, 4)
         q, k = rope(q, positions, self.rope_base), rope(k, positions, self.rope_base)
         # key_mask [N, P]: True = real patch. Bidirectional: the whole history is known.
-        mask = key_mask[:, None, None, :]
-        if self.causal:  # each patch sees itself and earlier patches; always itself, so that
-            # left-padded rows never get an all-False row (NaN that 0-weights would still spread)
-            idx = torch.arange(P, device=h.device)
-            mask = (mask & (idx[None, :] <= idx[:, None])) | (idx[None, :] == idx[:, None])
-        o = F.scaled_dot_product_attention(q, k, v, attn_mask=mask)
-        o = o.transpose(1, 2).reshape(N, P, D)
-        if self.gate is not None:
-            o = o * torch.sigmoid(self.gate(h))
-        return self.out(o)
+        o = F.scaled_dot_product_attention(q, k, v, attn_mask=key_mask[:, None, None, :])
+        return self.out(o.transpose(1, 2).reshape(N, P, D))
 
 
 class Block(nn.Module):
-    def __init__(self, cfg: ModelConfig, causal: bool = False) -> None:
+    def __init__(self, cfg: ModelConfig) -> None:
         super().__init__()
         self.norm1 = nn.RMSNorm(cfg.d_model)
-        self.attn = Attention(cfg, causal)
+        self.attn = Attention(cfg)
         self.norm2 = nn.RMSNorm(cfg.d_model)
         self.ffn = SwiGLU(cfg.d_model, cfg.ffn_hidden)
 
@@ -133,13 +121,11 @@ class SeriesForecaster(nn.Module):
         channel_roles: Tensor,
         lengths: Tensor,
         horizon: int | None = None,
-        hook=None,
         **_unused: Tensor,
     ) -> dict[str, Tensor]:
         """Batch from ``split_batch`` -> ``prediction`` [B, C, horizon] (the median,
         normalized space, zero on non-target channels), ``quantiles`` [B, C, horizon, Q]
-        and ``target_channels`` [B, C]. ``hook`` is passed to the first ``forecast_series`` pass
-        only (rollout passes run without it)."""
+        and ``target_channels`` [B, C]."""
         leaked = [k for k in FORBIDDEN_INPUTS if k in _unused]
         if leaked:
             raise ValueError(f"labels passed to model.forward: {leaked} (use split_batch)")
@@ -155,8 +141,7 @@ class SeriesForecaster(nn.Module):
         steps: list[Tensor] = []
         done = 0
         while done < horizon:
-            y = (self.forecast_series(x, observed, real, horizon - done) if hook is None or done
-                 else self.forecast_series(x, observed, real, horizon - done, hook=hook))
+            y = self.forecast_series(x, observed, real, horizon - done)
             steps.append(y)
             done += y.shape[1]
             if done < horizon:  # rollout: the median becomes observed history

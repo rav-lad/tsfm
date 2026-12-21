@@ -1,6 +1,0 @@
-# Research 08 stage B (CauKer ablation, 50 % mix as E4): no kernel composition: one kernel per GP root (SCM and means kept)
-extends: train_gen_e4_base_cauker.yaml
-overrides:
-  stage: gen_b_nocomp
-  univariate_generators:
-    cauker: {composition: false}

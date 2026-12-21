@@ -1,7 +1,0 @@
-# Research 08 (reports/research/08_synthetic_generators): E2, forecasting-adapted CauKer only.
-# Same as train_v6.yaml except generator_mix (the baseline part keeps the train_v6 proportions).
-extends: train_v6.yaml
-overrides:
-  stage: gen_e2_cauker
-  generator_mix:
-    cauker: 1.0

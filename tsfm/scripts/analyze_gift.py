@@ -1,4 +1,4 @@
-"""Failure analysis of GIFT-Eval results (roadmap §5.4): where does the gap come from?
+"""Failure analysis of GIFT-Eval results: where does the gap come from?
 
     uv run python scripts/analyze_gift.py reports/gift_eval/e0_v6_best_sym.csv
     uv run python scripts/analyze_gift.py --summary reports/gift_eval/*.csv

@@ -1,13 +1,13 @@
-# Capability validation suites (roadmap §13), frozen like holdout_v1, seeds in the "val_ood/v2_*"
+# Capability validation suites, frozen like holdout_v1, seeds in the "val_ood/v2_*"
 # namespace (disjoint from training and from holdout_v1). One suite per capability so that
 # development decisions can be taken on synthetic data instead of GIFT-Eval.
 #
-# Base = train_v6 priors; augmentations are off so each suite isolates one mechanism (except
+# Base = base_mix priors; augmentations are off so each suite isolates one mechanism (except
 # heavy_tailed, which is about outliers). Missingness keeps the training default.
 # val2_external uses the G9 SARIMA family, which is not in the default training mix: it is a
 # whole held-out simulator, not just a held-out parameter range. Generators added to the
 # training mix later must not be used here.
-base_config: train_v6.yaml
+base_config: base_mix.yaml
 version: holdout_v2
 
 common_overrides:

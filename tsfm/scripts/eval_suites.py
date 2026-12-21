@@ -1,8 +1,8 @@
-"""Score checkpoints on the frozen capability suites (roadmap §13, configs/holdout_v2.yaml).
+"""Score checkpoints on the frozen capability suites (configs/holdout_v2.yaml).
 
     uv run python scripts/build_holdouts.py --holdout configs/holdout_v2.yaml --out data/holdouts/holdout_v2
-    uv run python scripts/eval_suites.py --models runs/tsfm/best.pt runs/tsfm_long/best.pt
-    uv run python scripts/eval_suites.py --models runs/tsfm_long/best.pt --max-context 2048 8192
+    uv run python scripts/eval_suites.py --models runs/seed0/finetune/last.pt
+    uv run python scripts/eval_suites.py --models runs/seed0/finetune/last.pt --max-context 2048 8192
 
 Per suite: median MASE of the model and of the best baseline, win rate against the best
 baseline and [q0.1, q0.9] coverage (nominal 80 %). The aggregate is the geometric mean over

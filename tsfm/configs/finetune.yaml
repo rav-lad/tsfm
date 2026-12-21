@@ -1,0 +1,15 @@
+# Stage 3 (1M episodes): same as long_context.yaml with more nested calendar cycles
+# (calendar_seasonal 10 % -> 25 %, taken from CauKer 50 % -> 35 %).
+extends: long_context.yaml
+overrides:
+  stage: finetune
+  generator_mix:
+    trend_seasonal: 0.05
+    complex_periodic: 0.05
+    gaussian_process: 0.04
+    autoregressive: 0.065
+    regime_sde: 0.10
+    events_counts: 0.045
+    composite: 0.05
+    calendar_seasonal: 0.25
+    cauker: 0.35

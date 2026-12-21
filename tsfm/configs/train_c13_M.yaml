@@ -1,9 +1,0 @@
-extends: train_c10_cal25.yaml
-# Cycle 13, arm M (reports/research/13_calendar_diagnostic/PLAN_M.md): B + slow drift of the shape of
-# the primary cycle in the calendar generator (intraday frequencies except 10S, half of the series).
-# Everything else, including the family and frequency mixes, is B's.
-overrides:
-  stage: c13_M
-  univariate_generators:
-    calendar_seasonal:
-      motif_drift: {p: 0.5, tau: [2.0, 30.0], rho: [0.3, 1.0]}

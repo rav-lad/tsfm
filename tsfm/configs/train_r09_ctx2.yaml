@@ -1,9 +1,0 @@
-# Experiment 09 (reports/research/09_ratio_horizon_contexte, roadmap §8.2): E4 prior with
-# horizon <= 2 x context, enforced by redrawing a longer context (the horizon distribution is
-# unchanged). Only sequence.max_horizon_ratio / ratio_mode change.
-extends: train_gen_e4_base_cauker.yaml
-overrides:
-  stage: r09_ctx2
-  sequence:
-    max_horizon_ratio: 2
-    ratio_mode: context

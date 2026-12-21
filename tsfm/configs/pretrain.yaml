@@ -1,0 +1,20 @@
+# Stage 1 of the reported model (4M episodes from scratch).
+# The hand-written generators of base_mix.yaml share the mixture with CauKer (Gaussian-process
+# kernel compositions + structural causal model). When the drawn horizon exceeds twice the context,
+# a longer context is redrawn; the horizon distribution is unchanged.
+extends: base_mix.yaml
+overrides:
+  stage: pretrain
+  sequence:
+    max_horizon_ratio: 2
+    ratio_mode: context
+  generator_mix:
+    trend_seasonal: 0.05
+    complex_periodic: 0.05
+    gaussian_process: 0.04
+    autoregressive: 0.065
+    regime_sde: 0.10
+    events_counts: 0.045
+    composite: 0.05
+    calendar_seasonal: 0.10
+    cauker: 0.5

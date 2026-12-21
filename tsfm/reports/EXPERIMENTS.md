@@ -1,358 +1,338 @@
-# TSFM — journal de toutes les expériences
+# TSFM — log of all experiments
 
-État au 2026-11-29. Toutes les expériences suivent l'approche 1 : données synthétiques générées
-à la volée, aucune donnée réelle à l'entraînement. Les runs sont dans `runs/` (non
-versionnés) et les rapports dans `reports/gift_eval/` et `reports/suites/` (versionnés).
+As of 2026-12-21. All experiments follow the same rule: synthetic data generated on the fly, no real
+data in training.
 
-> **Nettoyage du dépôt (2026-11-29).** Le code ne garde que le modèle E0 et ses variantes
-> encore en test. Le code des expériences rejetées a été retiré : modèles V0 / V1 / V2, JEPA E1,
-> générateurs G10 à G13, augmentations TiRex, pondérations de perte, AMP, configs
-> `train_v0` … `train_v5`, `train_v7`, `train_v1_aug`, `train_h1`, `train_g9` … `train_g13`,
-> et les scripts de lancement de `approaches/`. Ce journal y renvoie encore : tout ce code est
-> dans le tag git **`pre-cleanup`** (`git checkout pre-cleanup`). `configs/train_v6.yaml` hérite
-> maintenant directement de `data_v1.yaml`, avec une config effective identique. Le lanceur
-> `run_jepa.sh` est devenu `scripts/run_experiment.sh`.
+> **Where is the code of past experiments?** The repository only keeps the selected model. The code,
+> configs, scripts and detailed reports of each experiment are under the git tag
+> **`archive-research`** (`git checkout archive-research`, folder `tsfm/reports/research/` for
+> numbers 00 to 19). Paths cited below refer to that tag. Code older than 2026-11-29
+> (V0 / V1 / V2 models, JEPA, dropped generators) is under the tag `pre-cleanup`.
 
-**Métrique principale :** GIFT-Eval, rel. MASE = moyenne géométrique sur les 97 configs de
-MASE / MASE de Seasonal Naive (plus bas = meilleur, < 1 bat Seasonal Naive). On donne aussi
-short / medium / long et la rel. WQL (CRPS, recalculée par `scripts/analyze_gift.py --summary`).
-Les scores `_sym` utilisent le *symmetric averaging* à l'inférence (on prévoit x et −x, puis
-on moyenne). C'est le défaut depuis le 2026-11-13.
+**Selected model: "B", 0.767 rel. MASE on GIFT-Eval (2 seeds, context 4096).** See part 4.
 
-**Références officielles :** Seasonal Naive 1.000 · Naive 1.270 · chronos_bolt_small 0.822 ·
+**Main metric:** GIFT-Eval, rel. MASE = geometric mean over the 97 configs of
+MASE / Seasonal Naive MASE (lower is better, < 1 beats Seasonal Naive). We also give
+short / medium / long and rel. WQL (CRPS, recomputed by `scripts/analyze_gift.py --summary`).
+`_sym` scores use *symmetric averaging* at inference (forecast x and −x, then average). It has
+been the default since 2026-11-13.
+
+**Official references:** Seasonal Naive 1.000 · Naive 1.270 · chronos_bolt_small 0.822 ·
 Timestral-5M 0.705 · Timestral-28M 0.678.
 
-**Probe d'ancrage du niveau** (`scripts/probe_anchoring.py`) : sur des random walks
-synthétiques, MAE à 1 pas / MAE naive (1.0 = parfait, car le naive est optimal). On le donne
-aux contextes 128 / 512 / 1024.
+**Level-anchoring probe** (`scripts/probe_anchoring.py`): on synthetic random walks, 1-step MAE /
+naive MAE (1.0 = perfect, since naive is optimal). Reported at contexts 128 / 512 / 1024.
 
 ---
 
-## 0. Tableau récapitulatif
+## 0. Summary table
 
-| run | modèle | params | données | épisodes | GIFT all | short | med | long | WQL | RW probe (128/512/1024) |
+| run | model | params | data | episodes | GIFT all | short | med | long | WQL | RW probe (128/512/1024) |
 |---|---|---:|---|---:|---:|---:|---:|---:|---:|---|
 | v0 | V0 (point) | 5.17M | train_v0 | 0.5M | 1.103 | 0.987 | 1.237 | 1.312 | 0.894 | — |
 | v1 | V1 (quantiles) | 6.64M | train_v0 | 0.5M | 1.096 | 0.977 | 1.252 | 1.295 | 0.746 | — |
 | v1_long | V1 | 6.64M | train_v1 | 4M | 1.011 (sym 0.963) | 0.874 | 1.068 | 1.117 | 0.682 (sym 0.677) | 1.09 / 1.13 / 1.18 |
 | v1_gpu_8h | V1, bf16 | 6.64M | train_v1 | 30M | 0.966 (sym 0.927) | 0.836 | 1.032 | 1.092 | 0.660 (sym 0.651) | ~1.29 (L=1024) |
-| abl_harmonic | V1 + loss 1/h | 6.64M | train_v1 | 4M | 0.971 | 0.852 | 1.125 | 1.182 | 0.688 | 1.06 |
-| abl_naive_scale | V1 + poids naive-scale | 6.64M | train_v1 | 4M | 1.029 | 0.933 | 1.146 | 1.193 | 0.732 | — |
-| abl_aug | V1 + augmentations TiRex | 6.64M | train_v1_aug | 4M | 1.023 | 0.912 | 1.176 | 1.203 | 0.736 | — |
+| abl_harmonic | V1 + 1/h loss | 6.64M | train_v1 | 4M | 0.971 | 0.852 | 1.125 | 1.182 | 0.688 | 1.06 |
+| abl_naive_scale | V1 + naive-scale weights | 6.64M | train_v1 | 4M | 1.029 | 0.933 | 1.146 | 1.193 | 0.732 | — |
+| abl_aug | V1 + TiRex augmentations | 6.64M | train_v1_aug | 4M | 1.023 | 0.912 | 1.176 | 1.203 | 0.736 | — |
 | v2_3h | V2 (future tokens) | 5.26M | train_v2 | 10M | 1.009 | 0.999 | 1.014 | 1.031 | 0.698 | 2.42 |
-| e0 | E0 (pas de JEPA) | 4.25M | train_v2 | 4M | 0.895 | 0.863 | 0.925 | 0.955 | 0.632 | 1.14 / 1.06 / 1.06 |
+| e0 | E0 (no JEPA) | 4.25M | train_v2 | 4M | 0.895 | 0.863 | 0.925 | 0.955 | 0.632 | 1.14 / 1.06 / 1.06 |
 | jepa_e1 | E1 (+JEPA) | 4.28M | train_v2 | 4M | 0.911 | 0.866 | 0.953 | 0.994 | 0.640 | 1.09 / 1.08 / 1.10 |
 | e0_30m | E0 | 4.25M | train_v2 | 30M | 0.891 | 0.861 | 0.909 | 0.953 | 0.619 | 1.17 / 1.04 / 1.05 |
 | e0_v3b | E0 | 4.25M | train_v3 | 4M | 0.892 | 0.856 | 0.931 | 0.954 | 0.615 | 1.13 / 1.05 / 1.07 |
-| e0_v4 | E0 | 4.25M | train_v4 (supprimée) | 4M | 0.914 | 0.897 | 0.919 | 0.952 | 0.640 | 2.17 / 1.67 / 1.65 |
+| e0_v4 | E0 | 4.25M | train_v4 (removed) | 4M | 0.914 | 0.897 | 0.919 | 0.952 | 0.640 | 2.17 / 1.67 / 1.65 |
 | e0_v5 | E0 | 4.25M | train_v5 | 4M | 0.891 | 0.884 | 0.878 | 0.923 | 0.624 | 1.98 / 1.41 / 1.32 |
 | **e0_v6** | **E0** | **4.25M** | **train_v6** | **4M** | **0.865** | **0.846** | **0.874** | **0.908** | **0.603** | 1.19 / 1.07 / 1.08 |
 | e0_v7 | E0 | 4.25M | train_v7 | 4M | 0.894 | 0.875 | 0.903 | 0.938 | 0.627 | 1.25 / 1.07 / 1.12 |
-| e0_v7b | E0 + loss 1/√h | 4.25M | train_v6 | 4M | 0.879 | 0.859 | 0.889 | 0.922 | 0.613 | 1.61 / 1.45 / 1.33 |
-| e0_v6 `_fh` (3 seeds) | E0, inférence full-horizon | 4.25M | train_v6 | 4M | 0.855 ± 0.014 | 0.822 | 0.885 | 0.918 | 0.598 | 1.02 / 1.01 / 1.04 |
+| e0_v7b | E0 + 1/√h loss | 4.25M | train_v6 | 4M | 0.879 | 0.859 | 0.889 | 0.922 | 0.613 | 1.61 / 1.45 / 1.33 |
+| e0_v6 `_fh` (3 seeds) | E0, full-horizon inference | 4.25M | train_v6 | 4M | 0.855 ± 0.014 | 0.822 | 0.885 | 0.918 | 0.598 | 1.02 / 1.01 / 1.04 |
 | e0_n1 `_fh` (2 seeds) | E0 + MAD/asinh | 4.25M | train_v6 | 4M | 0.820 | 0.782 | 0.860 | 0.885 | 0.565 | 1.02 / 1.02 / 1.04 |
 | e0_n2 `_fh` (2 seeds) | E0 + mean/std | 4.25M | train_v6 | 4M | 0.819 | 0.789 | 0.838 | 0.883 | 0.574 | 1.02 / 1.03 / 1.05 |
 | tsfm `_fh` (2 seeds) | E0 + mean/std + asinh | 4.25M | train_v6 | 4M | 0.796 | 0.768 | 0.815 | 0.854 | 0.556 | 1.03 / 1.03 / 1.05 |
-| e0_n4 `_fh` | E0 + dernière valeur/\|Δx\| | 4.25M | train_v6 | 4M | 0.936 | 0.899 | 0.978 | 0.995 | 0.640 | 1.03 / 1.02 / 1.03 |
-| **tsfm_long `_fh` (2 seeds)** | **N3 + post-entraînement long** | **4.25M** | **train_v6 → train_long** | **4M + 1M** | **0.790** | **0.765** | **0.807** | **0.842** | **0.552** | — |
+| e0_n4 `_fh` | E0 + last value/\|Δx\| | 4.25M | train_v6 | 4M | 0.936 | 0.899 | 0.978 | 0.995 | 0.640 | 1.03 / 1.02 / 1.03 |
+| **tsfm_long `_fh` (2 seeds)** | **N3 + long post-training** | **4.25M** | **train_v6 → train_long** | **4M + 1M** | **0.790** | **0.765** | **0.807** | **0.842** | **0.552** | — |
 
-v0 et v1 sont en non-sym. Pour v1_long et v1_gpu_8h, la colonne « all » donne les deux, et les
-colonnes short/med/long sont en sym. À partir des ablations, tous les scores sont en sym.
-Le meilleur résultat actuel est **tsfm_long : 0.790 sur 2 seeds** (0.792 / 0.787, contexte
-2048), soit N3 (mean/std + asinh, 0.796) post-entraîné 1M épisodes sur des contextes jusqu'à 8192
-(voir Phase 5). Références précédentes : N3 à 0.796, v6 à 0.855 ± 0.014 sur 3 seeds (Phase 0).
+v0 and v1 are non-sym. For v1_long and v1_gpu_8h, the "all" column gives both, and the
+short/med/long columns are sym. From the ablations on, all scores are sym.
+This table stops at 2026-11-29 (`tsfm_long`, 0.790). What follows is in part 4.
 
 ---
 
-## 1. Socle commun
+## 1. Common base
 
-### 1.1 Données synthétiques (communes à toutes les versions)
+### 1.1 Synthetic data (common to all versions)
 
-Générées à la volée par les workers du DataLoader, avec des espaces de seeds disjoints pour
+Generated on the fly by the DataLoader workers, with disjoint seed spaces for
 train / val_id / val_ood / test_syn.
 
-**Familles de générateurs :**
+**Generator families:**
 
-| id | famille | contenu |
+| id | family | content |
 |---|---|---|
-| G1 | `trend_seasonal` | tendance + saisonnalités classiques (style ForecastPFN), 0 à 3 harmoniques, damping |
-| G2 | `complex_periodic` | formes d'onde : sine, square, sawtooth, triangle, asymmetric_cycle, pulse_train, multi_period (chirp en holdout), modulation de fréquence |
-| G3 | `gaussian_process` | GP à noyaux composés (KernelSynth) : RBF, Matérn, Periodic, RQ, Linear, White, au plus 4 noyaux ; Cholesky exacte jusqu'à 512 points, Random Fourier Features (384) au-delà |
-| G4 | `autoregressive` | AR/ARMA stables (PACF + Levinson-Durbin), random walks, mean reversion, bruit blanc ; φ(AR1) ∈ [−0.95, 0.95] |
-| G5 | `regime_sde` | SDE à changements de régime (OU, drift, stochastic vol type Heston, jump diffusion, GBM) |
-| G6 | `events_counts` | intermittent demand, count process, spikes, level shifts, promotions (bursts en holdout) |
-| G7 | `composite` | compositions non linéaires : additive, modulée, hétéroscédastique, trend_noise, time_warp |
-| G8 | `calendar_seasonal` | (à partir de v3) cycles calendaires imbriqués (5T : jour 288 / semaine 2016, H : 24 / 168, D : 7 / 365.25, 10S : P = 360) avec profils non sinusoïdaux (solar, business, two_peaks, pulse, trapezoid) |
+| G1 | `trend_seasonal` | trend + classic seasonalities (ForecastPFN style), 0 to 3 harmonics, damping |
+| G2 | `complex_periodic` | waveforms: sine, square, sawtooth, triangle, asymmetric_cycle, pulse_train, multi_period (chirp held out), frequency modulation |
+| G3 | `gaussian_process` | GPs with composed kernels (KernelSynth): RBF, Matérn, Periodic, RQ, Linear, White, at most 4 kernels; exact Cholesky up to 512 points, Random Fourier Features (384) beyond |
+| G4 | `autoregressive` | stable AR/ARMA (PACF + Levinson-Durbin), random walks, mean reversion, white noise; φ(AR1) ∈ [−0.95, 0.95] |
+| G5 | `regime_sde` | regime-switching SDEs (OU, drift, Heston-like stochastic vol, jump diffusion, GBM) |
+| G6 | `events_counts` | intermittent demand, count processes, spikes, level shifts, promotions (bursts held out) |
+| G7 | `composite` | nonlinear compositions: additive, modulated, heteroscedastic, trend_noise, time_warp |
+| G8 | `calendar_seasonal` | (from v3) nested calendar cycles (5T: day 288 / week 2016, H: 24 / 168, D: 7 / 365.25, 10S: P = 360) with non-sinusoidal profiles (solar, business, two_peaks, pulse, trapezoid) |
 
-**Autres éléments du pipeline :**
-- Augmentations : avec probabilité 0.45, au plus 3 opérations parmi sign_flip, noise,
-  outliers, scale et offset. Scale et offset sont en fait sans effet, car la normalisation les
-  annule.
-- Données manquantes : 70 % de séries complètes, 20 % avec trous épars, 10 % avec trous en
-  blocs.
-- Normalisation : médiane/MAD calculée sur l'historique visible uniquement.
+**Other pipeline elements:**
+- Augmentations: with probability 0.45, at most 3 operations among sign_flip, noise, outliers, scale
+  and offset. Scale and offset actually have no effect, since normalization cancels them.
+- Missing data: 70 % complete series, 20 % with sparse gaps, 10 % with block gaps.
+- Normalization: median/MAD computed on the visible history only.
 
-**Holdouts** (`configs/holdout_v1.yaml`, suites de validation figées) :
-- val_id : 5000 séries.
-- val_ood_noise : bruit extrême.
-- val_ood_period : bande P/L ∈ [0.10, 0.14], exclue de l'entraînement jusqu'à v2.
-- val_ood_horizon : horizon 384.
-- val_short_context : contextes de 32 à 64 points.
-- val_ood_kinds : chirp et bursts.
-- val_ood_relation : cointégration en multivarié.
-- Suites test_syn_* : réservées au rapport final.
+**Holdouts** (`configs/holdout_v1.yaml`, frozen validation suites):
+- val_id: 5000 series.
+- val_ood_noise: extreme noise.
+- val_ood_period: band P/L ∈ [0.10, 0.14], excluded from training until v2.
+- val_ood_horizon: horizon 384.
+- val_short_context: contexts of 32 to 64 points.
+- val_ood_kinds: chirp and bursts.
+- val_ood_relation: multivariate cointegration.
+- test_syn_* suites: reserved for the final report.
 
-Le checkpoint `best.pt` est choisi sur la MASE de val_id.
+The `best.pt` checkpoint is chosen on val_id MASE.
 
-### 1.2 Évolution des distributions d'entraînement
+### 1.2 Evolution of the training distributions
 
-| config | hérite de | contextes | horizons | mix (G1/G2/G3/G4/G5/G6/G7/G8) | autre |
+| config | inherits from | contexts | horizons | mix (G1/G2/G3/G4/G5/G6/G7/G8) | other |
 |---|---|---|---|---|---|
-| data_v0 | — | 128/256/512/1024 (.15/.25/.40/.20) | 24/48/96/192 (.20/.25/.35/.20) | .15/.10/.15/.15/.20/.10/.15/— | patch 32, min 32 points observés |
-| data_v1 | — | idem | idem | idem | holdouts exclus (bande P/L, chirp, bursts, cointégration) + multivarié 2 à 4 canaux (curriculum 10→40 %) |
-| train_v0 | data_v1 | idem | idem | idem | multivarié désactivé (univarié pur) |
-| train_v1 | train_v0 | **32/64**/128/256/512/1024 (.10/.10/.15/.20/.30/.15) | idem | idem | min 16 points observés |
-| train_v1_aug | train_v1 | idem | idem | idem | sans scale/offset ; TiRex : amplitude modulation 0.5, censoring 0.5, spike injection 0.05 |
-| train_v2 | train_v1 | 32→**2048** (.06/.08/.10/.14/.20/.22/.20) | 24/48/96/192/**336/720/1024** (.10/.12/.18/.18/.14/.16/.12) | idem | — |
-| train_v3 | train_v2 | idem | idem | .12/**.05**/.10/.13/.20/.10/.10/**.20** | ajoute G8 ; supprime l'exclusion de la bande P/L |
-| train_v4 | train_v3 | idem | idem | train_v3 + générateur `web_cloud` (10 %) | config et générateur supprimés depuis |
-| train_v5 | train_v3 | idem | idem | .12/**.10**/.10/**.11**/**.17**/.10/.10/.20 | calendar_seasonal 0.2.0 (10S, P = 360, trapèze) |
-| train_v6 | train_v5 | idem | idem | .10/.10/.08/**.13**/**.20**/.09/.10/.20 | sde/AR remis aux parts de v3 |
-| train_v7 | train_v6 | idem | idem | .08/.10/.06/**.15**/**.24**/.07/.10/.20 | encore plus de « random walk like » |
+| data_v0 | — | 128/256/512/1024 (.15/.25/.40/.20) | 24/48/96/192 (.20/.25/.35/.20) | .15/.10/.15/.15/.20/.10/.15/— | patch 32, min 32 observed points |
+| data_v1 | — | same | same | same | holdouts excluded (P/L band, chirp, bursts, cointegration) + multivariate 2 to 4 channels (curriculum 10→40 %) |
+| train_v0 | data_v1 | same | same | same | multivariate disabled (purely univariate) |
+| train_v1 | train_v0 | **32/64**/128/256/512/1024 (.10/.10/.15/.20/.30/.15) | same | same | min 16 observed points |
+| train_v1_aug | train_v1 | same | same | same | no scale/offset; TiRex: amplitude modulation 0.5, censoring 0.5, spike injection 0.05 |
+| train_v2 | train_v1 | 32→**2048** (.06/.08/.10/.14/.20/.22/.20) | 24/48/96/192/**336/720/1024** (.10/.12/.18/.18/.14/.16/.12) | same | — |
+| train_v3 | train_v2 | same | same | .12/**.05**/.10/.13/.20/.10/.10/**.20** | adds G8; removes the P/L band exclusion |
+| train_v4 | train_v3 | same | same | train_v3 + `web_cloud` generator (10 %) | config and generator since removed |
+| train_v5 | train_v3 | same | same | .12/**.10**/.10/**.11**/**.17**/.10/.10/.20 | calendar_seasonal 0.2.0 (10S, P = 360, trapezoid) |
+| train_v6 | train_v5 | same | same | .10/.10/.08/**.13**/**.20**/.09/.10/.20 | sde/AR restored to v3 shares |
+| train_v7 | train_v6 | same | same | .08/.10/.06/**.15**/**.24**/.07/.10/.20 | even more "random-walk-like" data |
 
-### 1.3 Entraînement (commun sauf mention contraire)
+### 1.3 Training (common unless stated otherwise)
 
-- AdamW, lr 1e-3, warmup linéaire de 500 pas puis cosine jusqu'à 0.1 × lr.
-- Weight decay 0.1 (sauf sur les normes et les biais), grad clip 1.0, batch 64, seed 0.
-- Évaluation sur val_id tous les 1000 pas (20 batches).
-- 4M épisodes = 62 500 pas.
-- Perte :
-  - V0 : MAE.
-  - V1 et suivants : pinball sur 9 quantiles (0.1 à 0.9, ceux de la CRPS de GIFT-Eval),
-    moyennée sur les positions.
-  - JEPA : moyennée d'abord par série (`loss_reduction: series`).
-- Matériel :
-  - v0, v1 : CPU.
-  - v1_long : environ 5 h, environ 225 ep/s.
-  - v1_gpu_8h, ablations, v2_3h, e0/e1 : RX 6800 XT en local (ROCm, 12 workers).
-  - À partir de e0_30m : Nebius L40S preemptible (44 workers, environ 2400 à 2700 ep/s,
-    environ 25 min pour 4M épisodes).
-- fp32 partout, sauf v0/v1 (amp sur CPU) et v1_gpu_8h (bf16). Le bf16 s'est révélé être la
-  cause de l'ancrage cassé : à partir de là, tous les runs utilisent `--no-amp`.
+- AdamW, lr 1e-3, linear warmup of 500 steps then cosine down to 0.1 × lr.
+- Weight decay 0.1 (except on norms and biases), grad clip 1.0, batch 64, seed 0.
+- Evaluation on val_id every 1000 steps (20 batches).
+- 4M episodes = 62,500 steps.
+- Loss:
+  - V0: MAE.
+  - V1 and later: pinball over 9 quantiles (0.1 to 0.9, those of the GIFT-Eval CRPS), averaged over
+    positions.
+  - JEPA: averaged per series first (`loss_reduction: series`).
+- Hardware:
+  - v0, v1: CPU.
+  - v1_long: about 5 h, about 225 ep/s.
+  - v1_gpu_8h, ablations, v2_3h, e0/e1: local RX 6800 XT (ROCm, 12 workers).
+  - From e0_30m on: Nebius preemptible L40S (44 workers, about 2400 to 2700 ep/s, about 25 min for
+    4M episodes).
+- fp32 everywhere, except v0/v1 (amp on CPU) and v1_gpu_8h (bf16). bf16 turned out to be the cause
+  of the broken anchoring: from then on, all runs use `--no-amp`.
 
 ---
 
 ## 2. Architectures
 
-### 2.1 V0 / V1 — Patch Transformer encoder-only (`src/tsfm/models/patch_v0.py`, retiré, tag `pre-cleanup`)
+### 2.1 V0 / V1 — encoder-only Patch Transformer (`src/tsfm/models/patch_v0.py`, removed, tag `pre-cleanup`)
 
 ```
-canaux TARGET, historique seul          [N, L]
--> patches de 32 (valeurs ++ masque)    [N, P, 64]
--> embedding MLP résiduel (hidden 384)  [N, P, 192]
--> 8 x (RMSNorm, attention 3 têtes + RoPE, RMSNorm, SwiGLU 768), bidirectionnel
--> dernier patch d'historique -> RMSNorm -> tête MLP résiduelle (hidden 768) -> 192 x Q
+TARGET channels, history only            [N, L]
+-> patches of 32 (values ++ mask)        [N, P, 64]
+-> residual MLP embedding (hidden 384)   [N, P, 192]
+-> 8 x (RMSNorm, 3-head attention + RoPE, RMSNorm, SwiGLU 768), bidirectional
+-> last history patch -> RMSNorm -> residual MLP head (hidden 768) -> 192 x Q
 ```
 
-- d_model 192, 8 couches, 3 têtes, FFN 768, max_horizon 192.
-- Au-delà de 192 pas, la prévision se fait par **rollout** : la médiane est réinjectée comme
-  historique.
-- V0 : point forecast (Q = 1), perte MAE. 5.17M paramètres.
-- V1 : 9 quantiles, perte pinball, quantiles triés à l'inférence. 6.64M paramètres.
+- d_model 192, 8 layers, 3 heads, FFN 768, max_horizon 192.
+- Beyond 192 steps, forecasting is by **rollout**: the median is fed back as history.
+- V0: point forecast (Q = 1), MAE loss. 5.17M parameters.
+- V1: 9 quantiles, pinball loss, quantiles sorted at inference. 6.64M parameters.
 
 ### 2.2 V2 — future tokens (Chronos-2 / Timestral DHF-like)
 
-- V1 + un token appris par patch futur, ajouté après l'historique.
-- Attention complète entre tous les tokens. Chaque token futur est décodé en un bloc de
-  32 × Q.
-- max_horizon 1024 en une seule passe, sans rollout. 5.26M paramètres.
+- V1 + one learned token per future patch, appended after the history.
+- Full attention between all tokens. Each future token is decoded into a block of 32 × Q.
+- max_horizon 1024 in a single pass, no rollout. 5.26M parameters.
 
 ### 2.3 JEPA E0 / E1 (`src/tsfm/models/forecaster.py`)
 
 ```
-canaux TARGET, historique seul           [N, L]
--> patches de 16 (valeurs ++ masque)     [N, P, 32]
--> embedding MLP résiduel + encodeur     6 x Block, bidirectionnel -> h [N, P, 192]
--> prédicteur sur [RMSNorm(h) ; K queries futures]   3 x Block      -> z_hat [N, K, 192]
--> tête par patch : 16 pas x 9 quantiles, direct jusqu'à 1024 (pas de rollout)
+TARGET channels, history only             [N, L]
+-> patches of 16 (values ++ mask)         [N, P, 32]
+-> residual MLP embedding + encoder       6 x Block, bidirectional -> h [N, P, 192]
+-> predictor on [RMSNorm(h) ; K future queries]   3 x Block      -> z_hat [N, K, 192]
+-> per-patch head: 16 steps x 9 quantiles, direct up to 1024 (no rollout)
 ```
 
-- d_model 192, 3 têtes, FFN 512, embed hidden 384, head hidden 384.
-- **Ancrage explicite :** médiane = dernière valeur observée + offset appris (un random walk
-  n'a besoin que d'un offset nul).
-- Les autres quantiles sont obtenus à partir de la médiane avec des largeurs softplus
-  cumulées, donc ils ne se croisent jamais.
-- **E0** (`use_jepa: false`) : perte de prévision seule. 4.25M paramètres.
-- **E1** (`use_jepa: true`) : ajoute un encodeur cible, copie EMA de l'embedding et de
-  l'encodeur (momentum de 0.996 à 1.0, schedule cosine), sans gradient.
-  - Il lit historique + vrai futur. Ses sorties aux positions futures, après layer norm,
-    servent de cibles à `jepa_proj(z_hat)` (smooth L1, poids 0.1).
-  - Il n'est pas utilisé à l'inférence. 4.28M paramètres, sans compter l'encodeur cible.
+- d_model 192, 3 heads, FFN 512, embed hidden 384, head hidden 384.
+- **Explicit anchoring:** median = last observed value + learned offset (a random walk only needs a
+  zero offset).
+- The other quantiles are obtained from the median with cumulative softplus widths, so they never
+  cross.
+- **E0** (`use_jepa: false`): forecasting loss only. 4.25M parameters.
+- **E1** (`use_jepa: true`): adds a target encoder, an EMA copy of the embedding and encoder
+  (momentum 0.996 to 1.0, cosine schedule), without gradient.
+  - It reads history + true future. Its outputs at future positions, after layer norm, are the
+    targets of `jepa_proj(z_hat)` (smooth L1, weight 0.1).
+  - It is not used at inference. 4.28M parameters, not counting the target encoder.
 
 ---
 
-## 3. Expériences dans l'ordre
+## 3. Experiments in order
 
 ### V0 — baseline (`v0`, 2026-11-11)
-- **Archi** V0 · **Données** train_v0 · **Train** 500k épisodes, CPU, MAE.
-- **Résultat** 1.103 (short 0.987 / med 1.237 / long 1.312). Bat Seasonal Naive sur 51 des
+- **Arch** V0 · **Data** train_v0 · **Train** 500k episodes, CPU, MAE.
+- **Result** 1.103 (short 0.987 / med 1.237 / long 1.312). Beats Seasonal Naive on 51 of the
   97 configs.
-- Points faibles :
-  - m4_yearly : contexte d'environ 29 points, sous le minimum d'entraînement de 128.
+- Weak points:
+  - m4_yearly: context of about 29 points, below the training minimum of 128.
   - bizitobs 10S.
-  - Horizons longs, à cause du rollout.
-- La val_id baissait encore à la fin : le modèle est sous-entraîné.
+  - Long horizons, because of the rollout.
+- val_id was still decreasing at the end: the model is under-trained.
 
 ### V1 — quantiles (`v1`, 2026-11-12)
-- **Archi** V1 (9 quantiles) · **Données** train_v0. Note : pas train_v1 ·
-  **Train** 500k épisodes, CPU, pinball.
-- **Résultat** 1.096 / WQL 0.746.
-- Couverture [q0.1, q0.9] de 78 % sur val_id, mais seulement 66 % sur val_ood_horizon (effet
-  du rollout).
-- Conclusion : le goulot d'étranglement est la précision du point (contextes courts, horizons
-  longs), pas la tête quantile.
+- **Arch** V1 (9 quantiles) · **Data** train_v0. Note: not train_v1 ·
+  **Train** 500k episodes, CPU, pinball.
+- **Result** 1.096 / WQL 0.746.
+- Coverage of [q0.1, q0.9] is 78 % on val_id, but only 66 % on val_ood_horizon (rollout effect).
+- Conclusion: the bottleneck is point accuracy (short contexts, long horizons), not the quantile
+  head.
 
-### V1 long — contextes courts (`v1_long`, 2026-11-12)
-- **Archi** V1 · **Données** train_v1 (ajout des contextes 32 et 64) ·
-  **Train** 4M épisodes, environ 5 h.
-- **Résultat** 1.011 / WQL 0.682. En sym : 0.963 / 0.677.
-- Bat Seasonal Naive sur 61 des 97 configs ; 80 configs s'améliorent par rapport à V1.
-- m4_yearly passe de 1.832 à 0.957 : les contextes courts règlent ce cas.
-- Régressions : bitbrains 5T, electricity/H/long, ett2/W/short.
+### V1 long — short contexts (`v1_long`, 2026-11-12)
+- **Arch** V1 · **Data** train_v1 (adds contexts 32 and 64) ·
+  **Train** 4M episodes, about 5 h.
+- **Result** 1.011 / WQL 0.682. Sym: 0.963 / 0.677.
+- Beats Seasonal Naive on 61 of the 97 configs; 80 configs improve over V1.
+- m4_yearly goes from 1.832 to 0.957: short contexts fix this case.
+- Regressions: bitbrains 5T, electricity/H/long, ett2/W/short.
 
-### V1 GPU 8h — plus de volume (`v1_gpu_8h`, 2026-11-13)
-- **Archi** V1 · **Données** train_v1 ·
-  **Train** 30M épisodes (468 750 pas), RX 6800 XT, bf16, environ 1280 ep/s, 6.6 h.
-- **Résultat** 0.966. **Premier score sous 1.0.** En sym : 0.927 / WQL 0.651.
-- Diagnostic :
-  - Ancrage cassé : RW 1-step à 1.29× le naive. Cause identifiée ensuite : le bf16.
-  - Un contexte long pénalise les séries non stationnaires (m4_weekly 3.70 à L = 1024
-    contre 2.27 à L = 128).
-  - L'écart avec Timestral-5M grandit avec l'horizon (rollout au-delà de 192).
-  - Les pires configs sont les hautes fréquences (10S, 5T, 10T, 15T, H).
-- Le symmetric averaging fait passer de 0.966 à 0.927 sans réentraînement. Il est adopté par
-  défaut.
+### V1 GPU 8h — more volume (`v1_gpu_8h`, 2026-11-13)
+- **Arch** V1 · **Data** train_v1 ·
+  **Train** 30M episodes (468,750 steps), RX 6800 XT, bf16, about 1280 ep/s, 6.6 h.
+- **Result** 0.966. **First score below 1.0.** Sym: 0.927 / WQL 0.651.
+- Diagnosis:
+  - Broken anchoring: RW 1-step at 1.29× naive. Cause identified later: bf16.
+  - A long context penalizes non-stationary series (m4_weekly 3.70 at L = 1024 versus 2.27 at
+    L = 128).
+  - The gap with Timestral-5M grows with the horizon (rollout beyond 192).
+  - The worst configs are the high frequencies (10S, 5T, 10T, 15T, H).
+- Symmetric averaging moves 0.966 to 0.927 without retraining. It is adopted by default.
 
-### Ablations phase 1 (2026-11-13, recette v1_long, 4M épisodes, fp32, scores sym ; référence v1_long sym 0.963)
+### Phase 1 ablations (2026-11-13, v1_long recipe, 4M episodes, fp32, sym scores; reference v1_long sym 0.963)
 
-| run | changement | résultat | verdict |
+| run | change | result | verdict |
 |---|---|---|---|
-| abl_harmonic | poids d'horizon 1/h | 0.971 (short 0.852, mieux ; med/long pires) ; RW 1.06 | non retenu |
-| abl_naive_scale | poids par série 1/(MAE naive) | 1.029 | non retenu |
-| abl_aug | sans scale/offset + augmentations TiRex | 1.023 | non retenu |
+| abl_harmonic | horizon weight 1/h | 0.971 (short 0.852, better; med/long worse); RW 1.06 | not kept |
+| abl_naive_scale | per-series weight 1/(naive MAE) | 1.029 | not kept |
+| abl_aug | no scale/offset + TiRex augmentations | 1.023 | not kept |
 
-Leçon annexe : en fp32, le probe RW vaut 1.13, contre 1.29 en bf16. Tous les runs GPU
-suivants sont en `--no-amp`.
+Side lesson: in fp32 the RW probe is 1.13, versus 1.29 in bf16. All later GPU runs use `--no-amp`.
 
 ### V2 — future tokens (`v2_3h`, 2026-11-13)
-- **Archi** V2 (future tokens, max_horizon 1024) · **Données** train_v2 (horizons jusqu'à
-  1024, contextes jusqu'à 2048) · **Train** 10M épisodes, GPU fp32, environ 2.5 h.
-- **Résultat** 1.009 (short 0.999 / med 1.014 / long 1.031).
-- Medium et long sont meilleurs qu'en V1 (plus de dérive due au rollout), mais **l'ancrage
-  s'effondre** : RW à 2.42×.
-- Bug rencontré : des poids passaient à inf, à cause des copies H2D non bloquantes sous ROCm.
-  Corrigé.
-- Abandonné au profit de JEPA, avec ancrage explicite.
+- **Arch** V2 (future tokens, max_horizon 1024) · **Data** train_v2 (horizons up to 1024, contexts up
+  to 2048) · **Train** 10M episodes, GPU fp32, about 2.5 h.
+- **Result** 1.009 (short 0.999 / med 1.014 / long 1.031).
+- Medium and long are better than with V1 (no more rollout drift), but **anchoring collapses**: RW
+  at 2.42×.
+- Bug found: some weights went to inf, because of non-blocking H2D copies under ROCm. Fixed.
+- Dropped in favor of JEPA, with explicit anchoring.
 
-### JEPA E0 vs E1 (2026-11-24, 4M épisodes chacun, train_v2, GPU local)
-- **e0** : 0.895 / WQL 0.632. Nouveau meilleur score, et il bat V1 entraîné sur 30M
-  épisodes (0.927).
-  - RW 1.14 / 1.06 / 1.06 : ancrage réparé.
-  - m4 n'est plus pénalisé par les contextes longs.
-- **jepa_e1** : 0.911 / WQL 0.640. Moins bon sur GIFT (il ne fait mieux que sur 40 des 97
-  configs).
-  - Pourtant meilleur sur toutes les suites synthétiques (val_id 1.381 contre 1.443).
-  - **JEPA aide in-distribution mais nuit au transfert.**
-  - Pas de collapse : std des cibles de 0.59 à 0.48.
-  - Débit environ 620 ep/s, contre environ 2060 pour E0.
-- Décision : on garde E0.
+### JEPA E0 vs E1 (2026-11-24, 4M episodes each, train_v2, local GPU)
+- **e0**: 0.895 / WQL 0.632. New best score, and it beats V1 trained on 30M episodes (0.927).
+  - RW 1.14 / 1.06 / 1.06: anchoring repaired.
+  - m4 is no longer penalized by long contexts.
+- **jepa_e1**: 0.911 / WQL 0.640. Worse on GIFT (better on only 40 of the 97 configs).
+  - Yet better on all synthetic suites (val_id 1.381 versus 1.443).
+  - **JEPA helps in-distribution but hurts transfer.**
+  - No collapse: target std from 0.59 to 0.48.
+  - Throughput about 620 ep/s, versus about 2060 for E0.
+- Decision: keep E0.
 
-### Volume de données (`e0_30m`, 2026-11-25, Nebius L40S)
-- E0, train_v2, **30M épisodes**.
-- **Résultat** 0.891 / WQL 0.619, contre 0.895 à 4M : **le volume n'est pas le goulot**. On
-  itère ensuite à 4M (environ 25 min par run).
-- Tests à l'inférence, sans réentraînement :
-  - last.pt : 0.895.
-  - Ensemble de contextes 256 / 1024 / 2048 : 0.910, pire.
-  - Contexte 2048 : 0.891, identique.
-  - C'est une impasse.
+### Data volume (`e0_30m`, 2026-11-25, Nebius L40S)
+- E0, train_v2, **30M episodes**.
+- **Result** 0.891 / WQL 0.619, versus 0.895 at 4M: **volume is not the bottleneck**. Later
+  iterations use 4M (about 25 min per run).
+- Inference-time tests, without retraining:
+  - last.pt: 0.895.
+  - Ensemble of contexts 256 / 1024 / 2048: 0.910, worse.
+  - Context 2048: 0.891, identical.
+  - Dead end.
 
-### Saisonnalité calendaire (`e0_v3b`, train_v3)
-- Ajout de G8 `calendar_seasonal` (20 %), complex_periodic réduit à 5 %, suppression de
-  l'exclusion de la bande P/L.
-- Première version abandonnée : les cibles normalisées étaient extrêmes. Elle a été corrigée
-  (daylight 0.62 à 0.75, bases pulse/business ≥ 0.15 à 0.2).
-- **Résultat** 0.892 / WQL 0.615.
-- Gains sur les cibles visées :
-  - us_births D : 0.95 → 0.66.
-  - solar H : 1.30 → 1.06.
-  - fréquence H : 0.877 → 0.849.
-  - fréquence D : 0.794 → 0.758.
-- En revanche, **10S s'effondre** (1.263 → 1.665), et W et A empirent.
+### Calendar seasonality (`e0_v3b`, train_v3)
+- Adds G8 `calendar_seasonal` (20 %), complex_periodic reduced to 5 %, P/L band exclusion removed.
+- First version dropped: the normalized targets were extreme. It was fixed (daylight 0.62 to 0.75,
+  pulse/business bases ≥ 0.15 to 0.2).
+- **Result** 0.892 / WQL 0.615.
+- Gains on the targeted datasets:
+  - us_births D: 0.95 → 0.66.
+  - solar H: 1.30 → 1.06.
+  - frequency H: 0.877 → 0.849.
+  - frequency D: 0.794 → 0.758.
+- However, **10S collapses** (1.263 → 1.665), and W and A get worse.
 
-### Générateur web/cloud (`e0_v4`, train_v4)
-- train_v3 + générateur `web_cloud` (dérive bruitée non saisonnière, bursts), 10 %. Les parts
-  sde et AR baissent à 0.17 / 0.11.
-- **Résultat** 0.914. RW 2.17 : l'ancrage est cassé, et 10S monte à 1.84.
-- Générateur et config supprimés.
-- Leçon : les vraies séries bizitobs 10S sont des fenêtres horaires en trapèze à plateau sur
-  base peu bruitée. **Il faut regarder les vraies séries cibles avant de concevoir un
-  générateur.**
+### Web/cloud generator (`e0_v4`, train_v4)
+- train_v3 + `web_cloud` generator (noisy non-seasonal drift, bursts), 10 %. The sde and AR shares
+  drop to 0.17 / 0.11.
+- **Result** 0.914. RW 2.17: anchoring is broken, and 10S rises to 1.84.
+- Generator and config removed.
+- Lesson: the real bizitobs 10S series are hourly trapezoidal windows with a plateau on a low-noise
+  base. **Look at the real target series before designing a generator.**
 
-### Trapèze 10S (`e0_v5`, train_v5)
-- complex_periodic remis à 10 % + calendar_seasonal 0.2.0 (10S, P = 360, trapèze). sde et AR
-  restent à 0.17 / 0.11.
-- **Résultat** 0.891 (short 0.884 / med **0.878** / long **0.923**, les meilleurs medium et
-  long jusque-là).
-- 10S passe de 1.665 à 1.176.
-- Mais RW 1.98 : l'ancrage est cassé et short se dégrade.
+### 10S trapezoid (`e0_v5`, train_v5)
+- complex_periodic back to 10 % + calendar_seasonal 0.2.0 (10S, P = 360, trapezoid). sde and AR stay
+  at 0.17 / 0.11.
+- **Result** 0.891 (short 0.884 / med **0.878** / long **0.923**, the best medium and long so far).
+- 10S goes from 1.665 to 1.176.
+- But RW 1.98: anchoring is broken and short degrades.
 
-### Ancrage via la part random-walk (`e0_v6`, train_v6) — meilleur mix de données, base de toutes les phases suivantes
-- v5 avec regime_sde 0.20 et autoregressive 0.13.
-- **Résultat 0.865** (short 0.846 / med 0.874 / long 0.908), WQL 0.603, RW 1.19 / 1.07 / 1.08.
-- Hypothèse confirmée : l'ancrage est très sensible à la part de données de type random walk
-  (sde + AR). Il ne faut jamais la réduire.
+### Anchoring through the random-walk share (`e0_v6`, train_v6) — best data mix, base of all later phases
+- v5 with regime_sde 0.20 and autoregressive 0.13.
+- **Result 0.865** (short 0.846 / med 0.874 / long 0.908), WQL 0.603, RW 1.19 / 1.07 / 1.08.
+- Hypothesis confirmed: anchoring is very sensitive to the share of random-walk-like data (sde + AR).
+  It must never be reduced.
 
-### Plus de random walk (`e0_v7`, train_v7)
-- sde 0.24 / AR 0.15, au détriment de trend_seasonal, du GP et des events.
-- **Résultat** 0.894 (short 0.875 / med 0.903 / long 0.938), RW 1.25. Pire que v6 sur tous
-  les horizons.
+### More random walk (`e0_v7`, train_v7)
+- sde 0.24 / AR 0.15, at the expense of trend_seasonal, GP and events.
+- **Result** 0.894 (short 0.875 / med 0.903 / long 0.938), RW 1.25. Worse than v6 on all horizons.
 
-### Pondération d'horizon 1/√h (`e0_v7b`, train_v6)
-- v6 + `--loss-weighting inv_sqrt` (w_h = 1/√h : à H = 1024, les 24 premiers pas portent
-  environ 15 % du poids).
-- **Résultat** 0.879 (short 0.859 / med 0.889 / long 0.922), RW 1.61. Pire que v6.
+### Horizon weighting 1/√h (`e0_v7b`, train_v6)
+- v6 + `--loss-weighting inv_sqrt` (w_h = 1/√h: at H = 1024, the first 24 steps carry about 15 % of
+  the weight).
+- **Result** 0.879 (short 0.859 / med 0.889 / long 0.922), RW 1.61. Worse than v6.
 
-### Phase 0 — audit : décalage du nombre de queries futures (2026-11-26, pas de réentraînement)
-- **Bug :** à l'entraînement, `horizon` = H_max du batch, donc K = ceil(H_max / 16) queries
-  futures pour toutes les séries. Avec 12 % d'horizons à 1024 et un batch de 64, K = 64 dans
-  99.97 % des batches.
-- À l'inférence, on demandait `prediction_length` : K = 1 à 4 pour les configs short.
-- Le prédicteur est bidirectionnel sur [historique ; queries] : l'historique dépend donc de K,
-  et le modèle était évalué hors de son régime d'entraînement.
-- **Sonde** `scripts/probe_horizon.py` (single pass ; MASE des premiers pas, H exact →
-  H = 1024 tronqué) :
-  - val_id : 2.26 → 2.08 ;
-  - m4_hourly : 2.47 → 1.83 ;
-  - m4_weekly : 5.15 → 2.47 ;
-  - us_births/M : 1.76 → 1.29.
-- **Correctif à l'inférence :** `model_predictor(full_horizon=True)` / `eval_gift.py
-  --full-horizon` (suffixe `_fh`) demande toujours `max_horizon` puis tronque.
-- **e0_v6, même checkpoint :** **0.843** (short **0.811** / med 0.868 / long 0.907),
-  WQL **0.591**, au lieu de 0.865 / 0.603. 23 configs sur 97 restent pires que Seasonal Naive.
-- **Probe RW en full-horizon :** **1.02 / 1.01 / 1.04**, au lieu de 1.19 / 1.07 / 1.08.
-  - Une grande partie de « l'ancrage cassé » mesuré jusqu'ici venait de ce décalage (le probe
-    demande H = 1, donc K = 1).
-  - Les probes RW des runs précédents sont donc à réinterpréter.
-  - Les écarts entre runs (1.19 à 1.61) reflètent peut-être surtout la sensibilité de chaque
-    modèle à K, plutôt que l'ancrage lui-même.
-- Les scores GIFT des runs précédents (tous sans `_fh`) restent comparables entre eux, mais
-  pas avec les nouveaux. `run_jepa.sh` (aujourd'hui `scripts/run_experiment.sh`) utilise maintenant `--full-horizon` pour GIFT et pour
-  le probe.
+### Phase 0 — audit: mismatch in the number of future queries (2026-11-26, no retraining)
+- **Bug:** in training, `horizon` = H_max of the batch, so K = ceil(H_max / 16) future queries for
+  all series. With 12 % of horizons at 1024 and a batch of 64, K = 64 in 99.97 % of batches.
+- At inference, we asked for `prediction_length`: K = 1 to 4 for short configs.
+- The predictor is bidirectional over [history ; queries]: the history therefore depends on K, and
+  the model was evaluated outside its training regime.
+- **Probe** `scripts/probe_horizon.py` (single pass; MASE of the first steps, exact H →
+  truncated H = 1024):
+  - val_id: 2.26 → 2.08;
+  - m4_hourly: 2.47 → 1.83;
+  - m4_weekly: 5.15 → 2.47;
+  - us_births/M: 1.76 → 1.29.
+- **Inference fix:** `model_predictor(full_horizon=True)` / `eval_gift.py --full-horizon`
+  (suffix `_fh`) always queries `max_horizon` then truncates.
+- **e0_v6, same checkpoint:** **0.843** (short **0.811** / med 0.868 / long 0.907), WQL **0.591**,
+  instead of 0.865 / 0.603. 23 configs out of 97 remain worse than Seasonal Naive.
+- **Full-horizon RW probe:** **1.02 / 1.01 / 1.04**, instead of 1.19 / 1.07 / 1.08.
+  - A large part of the "broken anchoring" measured so far came from this mismatch (the probe asks
+    for H = 1, hence K = 1).
+  - The RW probes of earlier runs must therefore be reinterpreted.
+  - The differences between runs (1.19 to 1.61) may mostly reflect each model's sensitivity to K,
+    rather than anchoring itself.
+- The GIFT scores of earlier runs (all without `_fh`) remain comparable with each other, but not with
+  the new ones. `run_jepa.sh` (now `scripts/run_experiment.sh`) now uses `--full-horizon` for GIFT
+  and for the probe.
 
-**Réévaluation `_fh` des checkpoints existants** (mêmes poids, aucun réentraînement) :
+**`_fh` re-evaluation of existing checkpoints** (same weights, no retraining):
 
-| run | avant (all) | `_fh` all | short | med | long | WQL | RW `_fh` (128/512/1024) | RW avant (L=128) |
+| run | before (all) | `_fh` all | short | med | long | WQL | RW `_fh` (128/512/1024) | RW before (L=128) |
 |---|---:|---:|---:|---:|---:|---:|---|---:|
 | v4 | 0.914 | 0.865 | 0.817 | 0.917 | 0.949 | 0.604 | 1.04 / 1.03 / 1.06 | 2.17 |
 | v5 | 0.891 | 0.852 | 0.818 | 0.876 | 0.923 | 0.597 | 1.03 / 1.03 / 1.04 | 1.98 |
@@ -360,224 +340,208 @@ suivants sont en `--no-amp`.
 | v7 | 0.894 | 0.871 | 0.837 | 0.901 | 0.937 | 0.611 | 1.04 / 1.09 / 1.17 | 1.25 |
 | v7b (1/√h) | 0.879 | **0.841** | **0.796** | 0.887 | 0.922 | **0.590** | 1.02 / 1.04 / 1.06 | 1.61 |
 
-Conclusions révisées :
-- **L'ancrage n'était cassé dans aucun run JEPA** : en `_fh`, le RW reste entre 1.02 et 1.06
-  partout, sauf v7 à L = 1024. Les écarts de 1.2 à 2.2 venaient de la sensibilité de chaque
-  checkpoint au faible nombre de queries.
-- L'hypothèse « baisser sde/AR casse l'ancrage » (v4/v5 → v6) est donc **fausse**. v6 reste
-  meilleur que v5 (0.843 contre 0.852), mais l'écart est petit et reste à comparer au bruit
-  entre seeds.
-- v4 (générateur web_cloud) n'est plus catastrophique : 0.865, contre 0.852 pour v5. Il est
-  moins bon, mais pas de façon spectaculaire.
-- v7 (plus de sde/AR) reste le moins bon de la série.
-- **v7b (perte 1/√h) devient ex-aequo avec v6** (0.841 contre 0.843). Il est meilleur sur
-  short (0.796) et moins bon sur med/long. Le rejet de la pondération 1/√h est à revoir.
+Revised conclusions:
+- **Anchoring was not broken in any JEPA run**: with `_fh`, RW stays between 1.02 and 1.06
+  everywhere, except v7 at L = 1024. The differences of 1.2 to 2.2 came from each checkpoint's
+  sensitivity to a small number of queries.
+- The hypothesis "lowering sde/AR breaks anchoring" (v4/v5 → v6) is therefore **wrong**. v6 is still
+  better than v5 (0.843 versus 0.852), but the gap is small and must be compared with seed noise.
+- v4 (web_cloud generator) is no longer catastrophic: 0.865, versus 0.852 for v5. It is worse, but
+  not dramatically.
+- v7 (more sde/AR) remains the worst of the series.
+- **v7b (1/√h loss) is now tied with v6** (0.841 versus 0.843). It is better on short (0.796) and
+  worse on med/long. The rejection of 1/√h weighting should be revisited.
 
-### Phase 0 — variance entre seeds de v6 (§5.1, Nebius L40S preemptible, 2026-11-26)
-- Même recette que v6 (train_v6, 4M épisodes). `--seed` ne change que l'initialisation : le
-  flux de données est identique.
-- **e0_v6_s1** : la loss d'entraînement est quasi identique à celle de seed 0 (médianes
-  +0.5 à 0.8 %), mais :
-  - `best.pt` donne **1.019** en GIFT `_fh` (RW 1.15 / 1.66 / 2.13) ;
-  - `last.pt` donne **0.853** (short 0.823 / med 0.880 / long 0.908), RW 1.03 / 1.02 / 1.05.
-- **Cause : sélection de `best.pt` hors régime.** L'éval périodique demandait l'horizon de la
-  val_id, qui plafonne à 192 (≤ 12 queries au lieu de 64). Cette mesure est bruitée et décorrélée
-  de GIFT, et elle a retenu un mauvais checkpoint intermédiaire.
-  - Ce n'est pas lié au padding (vérifié : prédictions identiques avec ou sans left-padding).
-  - Ce n'est pas lié aux reprises après préemption (seed 1 est mauvais en val_id dès les
-    premières évals).
-- **Correctif :** `evaluate_suite(full_horizon=True)` est le nouveau défaut, et les évals
-  périodiques passent `horizon = max(H, max_horizon)`.
-- Pour seed 0, `last.pt` = `best.pt` = 0.843.
-- **Variance due à l'init, `last.pt` contre `last.pt` :**
+### Phase 0 — seed variance of v6 (§5.1, Nebius preemptible L40S, 2026-11-26)
+- Same recipe as v6 (train_v6, 4M episodes). `--seed` only changes the initialization: the data
+  stream is identical.
+- **e0_v6_s1**: the training loss is almost identical to seed 0 (medians +0.5 to 0.8 %), but:
+  - `best.pt` gives **1.019** on GIFT `_fh` (RW 1.15 / 1.66 / 2.13);
+  - `last.pt` gives **0.853** (short 0.823 / med 0.880 / long 0.908), RW 1.03 / 1.02 / 1.05.
+- **Cause: `best.pt` selected out of regime.** The periodic eval asked for the val_id horizon, capped
+  at 192 (≤ 12 queries instead of 64). This measure is noisy and uncorrelated with GIFT, and it kept
+  a bad intermediate checkpoint.
+  - Not related to padding (checked: identical predictions with or without left-padding).
+  - Not related to resumes after preemption (seed 1 is bad on val_id from the first evals).
+- **Fix:** `evaluate_suite(full_horizon=True)` is the new default, and periodic evals pass
+  `horizon = max(H, max_horizon)`.
+- For seed 0, `last.pt` = `best.pt` = 0.843.
+- **Init variance, `last.pt` versus `last.pt`:**
 
 | seed | GIFT `_fh` | short | med | long | WQL | RW (128/512/1024) |
 |---:|---:|---:|---:|---:|---:|---|
 | 0 | 0.843 | 0.811 | 0.868 | 0.907 | 0.591 | 1.02 / 1.01 / 1.04 |
 | 1 | 0.853 | 0.823 | 0.880 | 0.908 | 0.600 | 1.03 / 1.02 / 1.05 |
 | 2 | 0.870 | 0.831 | 0.908 | 0.940 | 0.602 | 1.03 / 1.02 / 1.02 |
-| **moyenne ± écart-type** | **0.855 ± 0.014** | 0.822 | 0.885 | 0.918 | 0.598 | |
+| **mean ± std** | **0.855 ± 0.014** | 0.822 | 0.885 | 0.918 | 0.598 | |
 
-- **Seed 0 était un tirage favorable.** La référence honnête pour v6 est 0.855 ± 0.014, avec
-  seulement 3 seeds et l'init seule. Un écart mesuré sur un seul seed doit donc dépasser environ 0.03
-  (2σ) pour être crédible. Sinon, il faut plusieurs seeds par variante, ou des comparaisons
-  appariées par config.
-- Avec cette grille de lecture, v4 / v5 / v6 / v7 / v7b (0.841 à 0.871, un seul seed chacun)
-  sont **tous dans le bruit**. Aucune conclusion des runs v4 à v7b n'est solide.
-- Le palier 1 (< 0.85) n'est pas atteint de façon robuste : seule la moyenne compte.
-- **Le test apparié par config ne remplace pas les seeds.** `scripts/analyze_gift.py --compare`
-  (bootstrap sur les 97 configs), calibré sur les trois seeds de la même recette :
-  - seed 1 contre seed 0 : 1.011 [1.002, 1.023] ;
-  - seed 2 contre seed 0 : 1.032 [1.019, 1.047] ;
-  - seed 2 contre seed 1 : 1.020 [1.010, 1.031].
+- **Seed 0 was a lucky draw.** The honest reference for v6 is 0.855 ± 0.014, with only 3 seeds and
+  init alone. A difference measured on a single seed must therefore exceed about 0.03 (2σ) to be
+  credible. Otherwise, several seeds per variant are needed, or paired per-config comparisons.
+- Read this way, v4 / v5 / v6 / v7 / v7b (0.841 to 0.871, one seed each) are **all within noise**. No
+  conclusion from runs v4 to v7b is solid.
+- Milestone 1 (< 0.85) is not robustly reached: only the mean counts.
+- **The paired per-config test does not replace seeds.** `scripts/analyze_gift.py --compare`
+  (bootstrap over the 97 configs), calibrated on three seeds of the same recipe:
+  - seed 1 versus seed 0: 1.011 [1.002, 1.023];
+  - seed 2 versus seed 0: 1.032 [1.019, 1.047];
+  - seed 2 versus seed 1: 1.020 [1.010, 1.031].
 
-  Les intervalles excluent 1 alors que la recette est identique. Le bruit d'init est un
-  décalage global du modèle, et le bootstrap par config ne le voit pas.
-- **Protocole retenu :** au moins 2 seeds par variante, et on compare les moyennes. Avec
-  σ ≈ 0.014 par run, l'erreur-type d'une différence entre deux moyennes de 2 seeds est
-  d'environ 0.014 : il faut un écart d'au moins 0.03 pour conclure.
+  The intervals exclude 1 although the recipe is identical. Init noise is a global shift of the
+  model, and the per-config bootstrap does not see it.
+- **Protocol adopted:** at least 2 seeds per variant, and compare means. With σ ≈ 0.014 per run, the
+  standard error of a difference between two 2-seed means is about 0.014: a gap of at least 0.03 is
+  needed to conclude.
 
-### Phase 1 — normalisations N1 à N4
-- Les normalisations sont faites **côté modèle** (`ModelConfig.normalization`, presets
-  `e0_n1` à `e0_n4`). Le batch arrive normalisé en median/MAD, puis le modèle
-  re-normalise chaque série à partir de son historique visible : `u = T((z − m) / s)`.
-  - Une re-normalisation affine d'une normalisation affine équivaut exactement à cette
-    normalisation appliquée à la série brute.
-  - La perte pinball est calculée dans l'espace du modèle (`quantiles_model`), puis
-    `sinh` et l'inverse affine ramènent les quantiles vers l'espace d'éval. T est
-    monotone, donc les quantiles commutent avec T.
-  - N1 = median/MAD + asinh · N2 = mean/std · N3 = mean/std + asinh · N4 = dernière valeur /
+### Phase 1 — normalizations N1 to N4
+- Normalizations are done **on the model side** (`ModelConfig.normalization`, presets `e0_n1` to
+  `e0_n4`). The batch arrives normalized by median/MAD, then the model renormalizes each series from
+  its visible history: `u = T((z − m) / s)`.
+  - An affine renormalization of an affine normalization is exactly equivalent to applying that
+    normalization to the raw series.
+  - The pinball loss is computed in model space (`quantiles_model`), then `sinh` and the inverse
+    affine map bring the quantiles back to eval space. T is monotonic, so quantiles commute with T.
+  - N1 = median/MAD + asinh · N2 = mean/std · N3 = mean/std + asinh · N4 = last value /
     mean |Δx|.
-  - Ancrage conservé : la médiane vaut la dernière valeur observée dans l'espace du modèle.
-- Tests (`tests/models/test_jepa.py`) :
-  - monotonie, sorties finies, aucune fuite du futur ;
-  - équivariance affine (N2, N4) ;
-  - ancrage, aller-retour entre espaces ;
-  - les presets ne diffèrent de E0 que par la normalisation (même nombre de paramètres).
-- Smoke test local de 300 pas : loss finie pour les quatre variantes. Pour N4, la loss et la
-  norme du gradient sont plus élevées (cibles longues en unités de pas) : à surveiller.
+  - Anchoring kept: the median is the last observed value in model space.
+- Tests (`tests/models/test_jepa.py`):
+  - monotonicity, finite outputs, no leakage from the future;
+  - affine equivariance (N2, N4);
+  - anchoring, round trip between spaces;
+  - presets differ from E0 only by the normalization (same number of parameters).
+- Local 300-step smoke test: finite loss for the four variants. For N4, loss and gradient norm are
+  higher (long targets in step units): to watch.
 
-**Résultats** (train_v6, 4M épisodes, Nebius L40S, GIFT `_fh` + sym, `best.pt` choisi avec
-l'éval périodique corrigée) :
+**Results** (train_v6, 4M episodes, Nebius L40S, GIFT `_fh` + sym, `best.pt` chosen with the fixed
+periodic eval):
 
-| variante | seed 0 | seed 1 | moyenne | short | med | long | WQL | RW (128/512/1024, seed 0) |
+| variant | seed 0 | seed 1 | mean | short | med | long | WQL | RW (128/512/1024, seed 0) |
 |---|---:|---:|---:|---:|---:|---:|---:|---|
 | v6 (median/MAD), 3 seeds | 0.843 | 0.853 | 0.855 ± 0.014 | 0.822 | 0.885 | 0.918 | 0.598 | 1.02 / 1.01 / 1.04 |
 | N1 MAD + asinh | 0.820 | 0.820 | 0.820 | 0.782 | 0.860 | 0.885 | 0.565 | 1.02 / 1.02 / 1.04 |
 | N2 mean/std | 0.820 | 0.817 | 0.819 | 0.789 | 0.838 | 0.883 | 0.574 | 1.02 / 1.03 / 1.05 |
 | **N3 mean/std + asinh** | **0.796** | **0.796** | **0.796** | **0.768** | **0.815** | **0.854** | **0.556** | 1.03 / 1.03 / 1.05 |
-| N4 dernière valeur / mean \|Δx\| | 0.936 | — | 0.936 | 0.899 | 0.978 | 0.995 | 0.640 | 1.03 / 1.02 / 1.03 |
+| N4 last value / mean \|Δx\| | 0.936 | — | 0.936 | 0.899 | 0.978 | 0.995 | 0.640 | 1.03 / 1.02 / 1.03 |
 
-(La colonne seed 1 de v6 donne seed 1 ; seed 2 = 0.870.)
+(The v6 seed 1 column gives seed 1; seed 2 = 0.870.)
 
-- **N3 = 0.796 sur les 2 seeds** : c'est **sous l'objectif principal de la roadmap (< 0.800)**,
-  avec 4.25M paramètres et 4M épisodes.
-  - Gain de 0.059 sur la moyenne de v6, sur les trois horizons à la fois. Le gain est
-    nettement plus grand que le bruit entre seeds.
-  - 15 configs sur 97 restent pires que Seasonal Naive (24 pour v6).
-- **asinh et mean/std s'additionnent :** chacun apporte environ 0.035, et N3 environ 0.06.
-  asinh aide surtout les horizons courts et la WQL, mean/std surtout les horizons moyens.
-- **Les modèles normalisés sont beaucoup plus stables d'un seed à l'autre :** l'écart entre
-  seeds est de 0.000 à 0.003, contre 0.027 pour v6. La compression des cibles extrêmes rend
-  l'optimisation plus reproductible.
-- **N4 est rejeté** (0.936, environ 6σ moins bon). En unités de |Δx|, les cibles à horizon long
-  explosent et dominent la perte. Le seed 1 n'a pas été lancé pour économiser le run.
-- Pires configs restantes pour N3, par part du gap avec Timestral-5M : bizitobs_l2c/5T/long,
-  solar/10T/short, ett2/W/short, m4_hourly/H/short, bizitobs_l2c/5T/medium et
+- **N3 = 0.796 on both seeds**: this is **below the main roadmap target (< 0.800)**, with 4.25M
+  parameters and 4M episodes.
+  - Gain of 0.059 over the v6 mean, on all three horizons at once. The gain is clearly larger than
+    seed noise.
+  - 15 configs out of 97 remain worse than Seasonal Naive (24 for v6).
+- **asinh and mean/std add up:** each brings about 0.035, and N3 about 0.06. asinh mostly helps short
+  horizons and WQL, mean/std mostly medium horizons.
+- **Normalized models are much more stable across seeds:** the seed gap is 0.000 to 0.003, versus
+  0.027 for v6. Compressing extreme targets makes optimization more reproducible.
+- **N4 is rejected** (0.936, about 6σ worse). In |Δx| units, long-horizon targets explode and
+  dominate the loss. Seed 1 was not launched to save the run.
+- Worst remaining configs for N3, by share of the gap with Timestral-5M: bizitobs_l2c/5T/long,
+  solar/10T/short, ett2/W/short, m4_hourly/H/short, bizitobs_l2c/5T/medium and
   jena_weather/H/long.
-- **Nouvelle référence : tsfm (0.796).** Les phases suivantes (données, échantillonnage
-  des horizons, etc.) partent de ce preset.
+- **New reference: tsfm (0.796).** Later phases (data, horizon sampling, etc.) start from this
+  preset.
 
-### Phase 2/3 — H1 (horizons courts) et G9 (SARIMA-2)
-Les deux expériences partent de la référence `tsfm` et ne changent qu'une variable chacune.
+### Phase 2/3 — H1 (short horizons) and G9 (SARIMA-2)
+Both experiments start from the `tsfm` reference and each change a single variable.
 
-- **H1** (`configs/train_h1.yaml`, roadmap §8.1) : train_v6 avec des horizons tirés
-  uniformément dans des plages `{1-16: .15, 17-32: .20, 33-64: .20, 65-128: .15, 129-256: .10,
-  257-512: .08, 513-1024: .12}`. 55 % des horizons sont ≤ 64, contre 0 % ≤ 16 et 22 % ≤ 48 dans
-  v6.
-  - Le support des plages `"lo-hi"` a été ajouté à `dataset._draw`. Avec des clés fixes, le
-    flux aléatoire est conservé : les épisodes de train_v6 sont identiques bit à bit (vérifié
-    par hash).
-  - Seule la distribution des tâches change, pas la pondération de la perte.
-- **G9** (`src/tsfm/data/generators/sarima.py`, `configs/train_g9.yaml`, roadmap §7.2) :
-  - **Base :** partie ARIMA(p,d,q) normalisée + g × saisonnalité stochastique de période s
+- **H1** (`configs/train_h1.yaml`, roadmap §8.1): train_v6 with horizons drawn uniformly in ranges
+  `{1-16: .15, 17-32: .20, 33-64: .20, 65-128: .15, 129-256: .10, 257-512: .08, 513-1024: .12}`.
+  55 % of horizons are ≤ 64, versus 0 % ≤ 16 and 22 % ≤ 48 in v6.
+  - Support for `"lo-hi"` ranges was added to `dataset._draw`. With fixed keys the random stream is
+    preserved: train_v6 episodes are bit-for-bit identical (checked by hash).
+  - Only the task distribution changes, not the loss weighting.
+- **G9** (`src/tsfm/data/generators/sarima.py`, `configs/train_g9.yaml`, roadmap §7.2):
+  - **Base:** normalized ARIMA(p,d,q) part + g × stochastic seasonality of period s
     (g ~ log-U(0.3, 5)).
-    - D = 1 : marche aléatoire saisonnière à innovations lissées le long du cycle, à partir
-      d'un profil lisse. Le motif dérive.
-    - D = 0 : AR/MA saisonnier autour du profil.
-  - **Compositions SARIMA-2 :** additive ou multiplicative, avec une seconde période.
-    Innovations gaussiennes, Student-t, Laplace ou asymétriques.
-  - C'est une paramétrisation à nous, inspirée de SarSim : le papier n'a pas été reproduit.
-  - **Première version rejetée avant tout entraînement :** un SARIMA pur avec D = 1 fait de
-    chaque phase une marche aléatoire indépendante. On obtient du bruit qui grandit, sans
-    saison visible (vu sur les tracés).
-  - **Audit §7.7 :** 1 300 enregistrements/s, 100 % de valeurs finies, max |z| futur normalisé
-    médiane 3.1 / p95 7.8 / p99 10.9 (le plus bas des familles ; regime_sde a un p99 de 71).
-  - **Mix :** 10 % de SARIMA, pris proportionnellement aux familles non protégées
-    (trend_seasonal, complex_periodic, GP, events, composite : 0.47 → 0.37). AR, SDE et
-    calendar sont inchangés.
-- Smoke tests de 300 pas avec N3 : loss finie, environ 800 ep/s en local.
+    - D = 1: seasonal random walk with innovations smoothed along the cycle, from a smooth profile.
+      The pattern drifts.
+    - D = 0: seasonal AR/MA around the profile.
+  - **SARIMA-2 compositions:** additive or multiplicative, with a second period. Gaussian, Student-t,
+    Laplace or skewed innovations.
+  - This is our own parameterization, inspired by SarSim: the paper was not reproduced.
+  - **First version rejected before any training:** a pure SARIMA with D = 1 makes each phase an
+    independent random walk. The result is growing noise with no visible season (seen on plots).
+  - **Audit §7.7:** 1,300 records/s, 100 % finite values, max |z| of the normalized future median
+    3.1 / p95 7.8 / p99 10.9 (lowest of the families; regime_sde has a p99 of 71).
+  - **Mix:** 10 % SARIMA, taken proportionally from the unprotected families (trend_seasonal,
+    complex_periodic, GP, events, composite: 0.47 → 0.37). AR, SDE and calendar unchanged.
+- 300-step smoke tests with N3: finite loss, about 800 ep/s locally.
 
-**Résultats** (tsfm, 4M épisodes, Nebius L40S, GIFT `_fh` + sym) :
+**Results** (tsfm, 4M episodes, Nebius L40S, GIFT `_fh` + sym):
 
 | run | seed 0 | seed 1 | short | med | long | WQL | RW (128/512/1024, seed 0) | verdict |
 |---|---:|---:|---:|---:|---:|---:|---|---|
-| N3 (référence, train_v6) | 0.796 | 0.796 | 0.768 | 0.815 | 0.854 | 0.556 | 1.03 / 1.03 / 1.05 | — |
-| N3 + H1 (horizons courts) | 0.809 | 0.809 | 0.771 | 0.841 | 0.885 | 0.563 | 1.01 / 1.01 / 1.01 | **rejeté** |
-| N3 + G9 (SARIMA 10 %) | 0.797 | 0.796 | 0.762 | 0.826 | 0.865 | 0.560 | 1.03 / 1.04 / 1.06 | **neutre** |
+| N3 (reference, train_v6) | 0.796 | 0.796 | 0.768 | 0.815 | 0.854 | 0.556 | 1.03 / 1.03 / 1.05 | — |
+| N3 + H1 (short horizons) | 0.809 | 0.809 | 0.771 | 0.841 | 0.885 | 0.563 | 1.01 / 1.01 / 1.01 | **rejected** |
+| N3 + G9 (SARIMA 10 %) | 0.797 | 0.796 | 0.762 | 0.826 | 0.865 | 0.560 | 1.03 / 1.04 / 1.06 | **neutral** |
 
-- **H1 est rejeté** (+0.013 sur les 2 seeds, alors que le bruit de N3 est de 0.001).
-  - Même les horizons courts ne gagnent presque rien (0.771 contre 0.768). Medium et long se
-    dégradent nettement.
-  - Le probe RW passe à 1.01 : la prédiction à 1 pas est mieux apprise, mais ça ne se traduit
-    pas sur GIFT.
-  - Hypothèse : avec la perte moyennée par série, des tâches courtes fournissent moins de
-    supervision par épisode, et le modèle apprend moins de structure de long terme.
-  - C'est le troisième échec d'une approche « mettre l'accent sur les horizons courts »
-    (1/h, 1/√h, puis H1). Le retard sur les horizons courts ne vient pas d'un manque de
-    supervision courte.
-- **G9 est neutre** (0.797 / 0.796).
-  - Il gagne un peu sur les horizons courts (0.762 contre 0.768) et perd sur medium/long
-    (0.826 / 0.865 contre 0.815 / 0.854). Les deux effets se compensent.
-  - La perte sur medium/long vient probablement des 10 % retirés aux autres familles
+- **H1 is rejected** (+0.013 on both seeds, while N3 noise is 0.001).
+  - Even short horizons gain almost nothing (0.771 versus 0.768). Medium and long degrade clearly.
+  - The RW probe moves to 1.01: 1-step prediction is better learned, but this does not show on GIFT.
+  - Hypothesis: with the loss averaged per series, short tasks provide less supervision per episode,
+    and the model learns less long-term structure.
+  - This is the third failure of an "emphasize short horizons" approach (1/h, 1/√h, then H1). The
+    short-horizon deficit does not come from a lack of short supervision.
+- **G9 is neutral** (0.797 / 0.796).
+  - It gains a little on short horizons (0.762 versus 0.768) and loses on medium/long
+    (0.826 / 0.865 versus 0.815 / 0.854). The two effects cancel out.
+  - The medium/long loss probably comes from the 10 % removed from the other families
     (trend_seasonal, complex_periodic, GP).
-  - Le générateur est conservé dans le code (testé, désactivé par défaut). Un mix à 5 %, ou
-    pris sur d'autres familles, reste à tester s'il y a une hypothèse précise.
+  - The generator is kept in the code (tested, disabled by default). A 5 % mix, or one taken from
+    other families, remains to be tested if there is a precise hypothesis.
 
-### Phase 5 — post-entraînement en contexte long (roadmap §10)
-- **Code :**
-  - `TrainConfig.init_from` : repart des poids d'un checkpoint (la config de modèle doit être
-    identique), avec un optimiseur et un schedule neufs ;
-  - `configs/train_long.yaml` : train_v6 avec des contextes `{32-512: .30, 513-2048: .40,
-    2049-4096: .20, 4097-8192: .10}`, tirés uniformément dans chaque plage ;
-  - `sequence.bucket_contexts_per_batch` : chaque batch tire un seul bucket, avec la même loi
-    marginale. Le padding est réduit d'environ 3× et le débit doublé ;
-  - runner : variables `INIT`, `LR`, `WARMUP`, `MAXCTX`.
-- **Recette :** on part de `tsfm` (best.pt de chaque seed), 1M épisodes (15 625 pas),
-  LR 3e-4, warmup 200. Environ 1 900 ep/s sur L40S, soit environ 9 min par run.
-- **N3 sans post-entraînement, évalué en contexte 4096 : 1.081.** Le modèle ne sait pas
-  exploiter un contexte qu'il n'a jamais vu.
-- **Témoin :** même post-entraînement sur train_v6 (contextes ≤ 2048), pour séparer l'effet
-  « plus de budget » de l'effet « contextes longs ».
+### Phase 5 — long-context post-training (roadmap §10)
+- **Code:**
+  - `TrainConfig.init_from`: restarts from a checkpoint's weights (the model config must be
+    identical), with a fresh optimizer and schedule;
+  - `configs/train_long.yaml`: train_v6 with contexts `{32-512: .30, 513-2048: .40,
+    2049-4096: .20, 4097-8192: .10}`, drawn uniformly within each range;
+  - `sequence.bucket_contexts_per_batch`: each batch draws a single bucket, with the same marginal
+    law. Padding is reduced about 3× and throughput doubled;
+  - runner: variables `INIT`, `LR`, `WARMUP`, `MAXCTX`.
+- **Recipe:** start from `tsfm` (best.pt of each seed), 1M episodes (15,625 steps), LR 3e-4,
+  warmup 200. About 1,900 ep/s on L40S, about 9 min per run.
+- **N3 without post-training, evaluated at context 4096: 1.081.** The model cannot exploit a context
+  it has never seen.
+- **Control:** same post-training on train_v6 (contexts ≤ 2048), to separate the "more budget" effect
+  from the "long contexts" effect.
 
-| GIFT `_fh` + sym | seed 0 | seed 1 | moyenne | short | med | long | WQL |
+| GIFT `_fh` + sym | seed 0 | seed 1 | mean | short | med | long | WQL |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | N3 (ctx 2048) | 0.796 | 0.796 | 0.796 | 0.768 | 0.815 | 0.854 | 0.556 |
-| témoin : + 1M ép. ctx ≤ 2048 (éval ctx 2048) | 0.793 | 0.797 | 0.795 | 0.766 | 0.815 | 0.853 | 0.554 |
-| **+ 1M ép. contextes longs, éval ctx 2048** | 0.792 | 0.787 | **0.790** | 0.765 | 0.807 | 0.842 | — |
-| + 1M ép. contextes longs, éval ctx 4096 | 0.791 | 0.787 | 0.789 | 0.766 | 0.805 | 0.838 | — |
-| + 1M ép. contextes longs, éval ctx 8192 | 0.792 | 0.788 | 0.790 | 0.769 | 0.802 | 0.837 | 0.553 |
-| + contextes longs, ctx adapté (short 2048, med/long 8192) | 0.790 | 0.785 | 0.7875 | 0.765 | 0.802 | 0.837 | 0.551 |
+| control: + 1M ep. ctx ≤ 2048 (eval ctx 2048) | 0.793 | 0.797 | 0.795 | 0.766 | 0.815 | 0.853 | 0.554 |
+| **+ 1M ep. long contexts, eval ctx 2048** | 0.792 | 0.787 | **0.790** | 0.765 | 0.807 | 0.842 | — |
+| + 1M ep. long contexts, eval ctx 4096 | 0.791 | 0.787 | 0.789 | 0.766 | 0.805 | 0.838 | — |
+| + 1M ep. long contexts, eval ctx 8192 | 0.792 | 0.788 | 0.790 | 0.769 | 0.802 | 0.837 | 0.553 |
+| + long contexts, adapted ctx (short 2048, med/long 8192) | 0.790 | 0.785 | 0.7875 | 0.765 | 0.802 | 0.837 | 0.551 |
 
-- **Le budget supplémentaire seul (témoin) n'apporte rien** : 0.795 contre 0.796.
-- **Entraîner sur des séries longues apporte environ 0.005**, sur les 2 seeds. Le gain se
-  concentre sur medium et long (environ −0.01 / −0.015), et il existe **même avec une éval en
-  contexte 2048**. Voir des séries longues améliore le modèle au-delà de l'accès à un long
-  contexte à l'inférence.
-- Évaluer en contexte 4096 ou 8192 apporte encore un peu sur medium et long, mais coûte un peu
-  sur short.
-  - Le contexte adapté à l'horizon donne 0.7875. Mais cette règle a été choisie en regardant
-    GIFT (risque de surapprentissage du benchmark) : elle est à valider sur des suites
-    synthétiques avant de la retenir.
-- **Nouvelle référence : `tsfm` + post-entraînement long** (`runs/tsfm_long*`),
-  0.790 en contexte 2048 ou 8192.
+- **Extra budget alone (control) brings nothing**: 0.795 versus 0.796.
+- **Training on long series brings about 0.005**, on both seeds. The gain is concentrated on medium
+  and long (about −0.01 / −0.015), and it exists **even when evaluating at context 2048**. Seeing
+  long series improves the model beyond access to a long context at inference.
+- Evaluating at context 4096 or 8192 brings a little more on medium and long, but costs a little on
+  short.
+  - Adapting the context to the horizon gives 0.7875. But this rule was chosen by looking at GIFT
+    (risk of overfitting the benchmark): it must be validated on synthetic suites before being
+    adopted.
+- **New reference: `tsfm` + long post-training** (`runs/tsfm_long*`), 0.790 at context 2048 or 8192.
 
-### §13 — suite de validation par capacité (holdout_v2)
-- `configs/holdout_v2.yaml` définit 12 suites figées, chacune dans un namespace `val_ood/v2_*`
-  (graines disjointes de l'entraînement et de holdout_v1). Base : priors de train_v6,
-  augmentations coupées (sauf heavy_tailed). Les suites :
-  - `random_walk`, `ar`, `seasonal`, `multi_seasonal`, `regime_shift`, `intermittent` ;
-  - `heavy_tailed` (sauts, outliers) ;
-  - `short_context` (16-64), `short_horizon` (1-16) ;
-  - `long_context` (4096-8192), `long_horizon` (720-1024) ;
-  - `external` (SARIMA G9, une famille absente du mix d'entraînement).
-- `scripts/eval_suites.py` : MASE médiane par suite, comparée aux baselines, plus la couverture
-  [q0.1, q0.9]. Agrégat : moyenne géométrique sur les suites de MASE / MASE seasonal naive.
-  Single pass, full-horizon. Option `--max-context` (troncature de l'historique dans
-  `evaluate_suite`).
-- **Références :**
+### §13 — capability validation suite (holdout_v2)
+- `configs/holdout_v2.yaml` defines 12 frozen suites, each in a `val_ood/v2_*` namespace (seeds
+  disjoint from training and holdout_v1). Base: train_v6 priors, augmentations off (except
+  heavy_tailed). The suites:
+  - `random_walk`, `ar`, `seasonal`, `multi_seasonal`, `regime_shift`, `intermittent`;
+  - `heavy_tailed` (jumps, outliers);
+  - `short_context` (16-64), `short_horizon` (1-16);
+  - `long_context` (4096-8192), `long_horizon` (720-1024);
+  - `external` (SARIMA G9, a family absent from the training mix).
+- `scripts/eval_suites.py`: median MASE per suite, compared with the baselines, plus [q0.1, q0.9]
+  coverage. Aggregate: geometric mean over suites of MASE / seasonal naive MASE. Single pass,
+  full-horizon. Option `--max-context` (history truncation in `evaluate_suite`).
+- **References:**
 
-| suite | snaive | meilleure baseline | v6 | N3 | témoin post | N3 + long (ctx 2048) | N3 + long (ctx 8192) |
+| suite | snaive | best baseline | v6 | N3 | post control | N3 + long (ctx 2048) | N3 + long (ctx 8192) |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | ar | 1.009 | 0.735 | 0.747 | 0.739 | 0.741 | 0.742 | 0.742 |
 | external (SARIMA) | 1.496 | 1.202 | 1.109 | 0.993 | 0.981 | 0.974 | 0.974 |
@@ -591,120 +555,121 @@ Les deux expériences partent de la référence `tsfm` et ne changent qu'une var
 | seasonal | 1.984 | 1.608 | 1.079 | 0.933 | 0.883 | 0.882 | 0.882 |
 | short_context | 1.663 | 1.328 | 1.379 | 1.330 | 1.297 | 1.312 | 1.312 |
 | short_horizon | 1.176 | 0.867 | 0.937 | 0.868 | 0.855 | 0.862 | 0.862 |
-| **agrégat** | 1.000 | | 0.752 | 0.727 | 0.708 | **0.650** | 0.653 |
+| **aggregate** | 1.000 | | 0.752 | 0.727 | 0.708 | **0.650** | 0.653 |
 
-(Seed 0 pour chaque modèle. La troncature n'affecte que `long_context`, puisque les autres
-suites ont L ≤ 2048.)
+(Seed 0 for each model. Truncation only affects `long_context`, since the other suites have
+L ≤ 2048.)
 
-- **L'agrégat v2 classe les modèles comme GIFT** (v6 > N3 > témoin > N3 + long). La suite est
-  donc utilisable pour piloter les décisions sans toucher à GIFT.
-- **La règle de contexte adaptatif n'est pas validée.** Sur `long_context` (horizons
-  96-720), N3 + long fait 1.000 en contexte 2048 contre 1.045 en 8192, alors que GIFT
-  favorisait 8192 pour medium/long. Elle n'est pas retenue : le contexte 2048 reste le défaut.
-- N3 non post-entraîné s'effondre sur des historiques de 4096 à 8192 points (3.22). Le
-  post-entraînement long le ramène à 1.00, deux fois mieux que la meilleure baseline.
-- **Faiblesses révélées :**
-  - sur `random_walk` et `regime_shift`, tous les modèles font moins bien que la meilleure
-    baseline (naive) en multi-pas : 5.4 contre 4.5, et 3.8 contre 3.2 ;
-  - `short_context` est au niveau de la baseline ;
-  - la couverture reste proche de 80 % partout, sauf `long_context` pour les modèles non
-    post-entraînés (50 à 67 %).
+- **The v2 aggregate ranks models like GIFT** (v6 > N3 > control > N3 + long). The suite can
+  therefore drive decisions without touching GIFT.
+- **The adaptive context rule is not validated.** On `long_context` (horizons 96-720), N3 + long
+  scores 1.000 at context 2048 versus 1.045 at 8192, while GIFT favored 8192 for medium/long. It is
+  not adopted: context 2048 remains the default.
+- N3 without post-training collapses on histories of 4096 to 8192 points (3.22). Long post-training
+  brings it down to 1.00, twice as good as the best baseline.
+- **Weaknesses revealed:**
+  - on `random_walk` and `regime_shift`, all models do worse than the best baseline (naive) in
+    multi-step: 5.4 versus 4.5, and 3.8 versus 3.2;
+  - `short_context` is at baseline level;
+  - coverage stays close to 80 % everywhere, except `long_context` for models without post-training
+    (50 to 67 %).
 
-### Phase 2 — générateurs G10 à G13 (roadmap §7.3 à 7.6, Nebius L40S preemptible, 2026-11-27)
-- **Générateurs** (`src/tsfm/data/generators/`) :
-  - G10 `causal.py` : graphes causaux ;
-  - G11 `nonstationary_sde.py` : SDE à paramètres variables dans le temps ;
-  - G12 `rhythms.py` : rythmes stochastiques ;
-  - G13 `statistical.py` : ETS, espace d'état, Croston.
-- **Mix** (`configs/train_g10..g13.yaml`) : même schéma que G9. Chaque générateur prend 10 %,
-  retirés proportionnellement aux familles non protégées (0.47 → 0.37).
-- **Recette :** tsfm, 4M épisodes, 2 seeds par générateur, sans post-entraînement long.
-  On compare donc à N3 et pas à N3 + long.
+### Phase 2 — generators G10 to G13 (roadmap §7.3 to 7.6, Nebius preemptible L40S, 2026-11-27)
+- **Generators** (`src/tsfm/data/generators/`):
+  - G10 `causal.py`: causal graphs;
+  - G11 `nonstationary_sde.py`: SDEs with time-varying parameters;
+  - G12 `rhythms.py`: stochastic rhythms;
+  - G13 `statistical.py`: ETS, state space, Croston.
+- **Mix** (`configs/train_g10..g13.yaml`): same scheme as G9. Each generator takes 10 %, removed
+  proportionally from the unprotected families (0.47 → 0.37).
+- **Recipe:** tsfm, 4M episodes, 2 seeds per generator, without long post-training. The comparison is
+  therefore with N3, not N3 + long.
 
-| run | seed 0 | seed 1 | moyenne | short | med | long | WQL | v2 (s0 / s1) | verdict |
+| run | seed 0 | seed 1 | mean | short | med | long | WQL | v2 (s0 / s1) | verdict |
 |---|---:|---:|---:|---:|---:|---:|---:|---|---|
-| N3 (référence) | 0.796 | 0.796 | 0.796 | 0.768 | 0.815 | 0.854 | 0.556 | 0.727 / — | — |
-| N3 + G10 (causal) | 0.808 | 0.807 | 0.808 | 0.777 | 0.827 | 0.872 | 0.563 | 0.715 / 0.701 | **rejeté** |
-| N3 + G11 (SDE non stationnaires) | 0.812 | 0.808 | 0.810 | 0.784 | 0.825 | 0.866 | 0.567 | 0.695 / 0.728 | **rejeté** |
-| N3 + G12 (rythmes) | 0.795 | 0.807 | 0.801 | 0.771 | 0.819 | 0.865 | 0.558 | 0.721 / 0.696 | neutre à négatif |
-| N3 + G13 (ETS / Croston) | 0.806 | 0.804 | 0.805 | 0.772 | 0.830 | 0.871 | 0.563 | 0.707 / 0.720 | **rejeté** |
+| N3 (reference) | 0.796 | 0.796 | 0.796 | 0.768 | 0.815 | 0.854 | 0.556 | 0.727 / — | — |
+| N3 + G10 (causal) | 0.808 | 0.807 | 0.808 | 0.777 | 0.827 | 0.872 | 0.563 | 0.715 / 0.701 | **rejected** |
+| N3 + G11 (non-stationary SDEs) | 0.812 | 0.808 | 0.810 | 0.784 | 0.825 | 0.866 | 0.567 | 0.695 / 0.728 | **rejected** |
+| N3 + G12 (rhythms) | 0.795 | 0.807 | 0.801 | 0.771 | 0.819 | 0.865 | 0.558 | 0.721 / 0.696 | neutral to negative |
+| N3 + G13 (ETS / Croston) | 0.806 | 0.804 | 0.805 | 0.772 | 0.830 | 0.871 | 0.563 | 0.707 / 0.720 | **rejected** |
 
-(short / med / long et WQL : moyenne des 2 seeds.)
+(short / med / long and WQL: mean of the 2 seeds.)
 
-- **Sur GIFT, aucun des quatre générateurs n'aide.** G10, G11 et G13 perdent environ 0.01 sur
-  les 2 seeds, alors que N3 a un écart de 0.001 entre ses seeds. G12 égale N3 sur la seed 0,
-  mais pas sur la seed 1 (0.807).
-  - Comme pour G9, ce sont surtout medium et long qui perdent. Le coût vient probablement des
-    10 % retirés à trend_seasonal, complex_periodic et GP.
-  - G12 montre que l'écart entre seeds peut atteindre 0.012 dès qu'on change le mix : l'écart
-    de 0.001 mesuré sur N3 ne s'applique pas à toutes les recettes.
-- **Pas de gain ciblé non plus sur holdout_v2.** G11 ne fait pas mieux sur `regime_shift`
-  (3.96 / 3.82 contre 3.89), et il dégrade `seasonal` (1.00 contre 0.93). G10 ne fait pas
-  mieux sur `external` (1.00 contre 0.99).
-- **L'agrégat v2 est bruité sur les modèles non post-entraînés.** Selon la seed, `long_context`
-  va de 1.45 à 2.82 pour une même recette, et c'est lui qui fait bouger l'agrégat. Sur ces
-  modèles, il faut lire l'agrégat sans `long_context`, ou avec plusieurs seeds.
-- Les quatre générateurs ont été retirés du code au nettoyage du 2026-11-29 (tag `pre-cleanup`).
+- **On GIFT, none of the four generators helps.** G10, G11 and G13 lose about 0.01 on both seeds,
+  while N3 has a seed gap of 0.001. G12 matches N3 on seed 0, but not on seed 1 (0.807).
+  - As with G9, medium and long lose the most. The cost probably comes from the 10 % removed from
+    trend_seasonal, complex_periodic and GP.
+  - G12 shows that the seed gap can reach 0.012 as soon as the mix changes: the 0.001 gap measured on
+    N3 does not apply to all recipes.
+- **No targeted gain on holdout_v2 either.** G11 does not do better on `regime_shift` (3.96 / 3.82
+  versus 3.89), and degrades `seasonal` (1.00 versus 0.93). G10 does not do better on `external`
+  (1.00 versus 0.99).
+- **The v2 aggregate is noisy on models without post-training.** Depending on the seed,
+  `long_context` ranges from 1.45 to 2.82 for the same recipe, and it drives the aggregate. For these
+  models, read the aggregate without `long_context`, or with several seeds.
+- The four generators were removed from the code in the 2026-11-29 cleanup (tag `pre-cleanup`).
 
 ---
 
-### En cours — 13 runs d'architecture sur N3 (Nebius, lancés le 2026-11-27, résultats pas encore rapatriés)
-- Recette N3 (train_v6, 4M épisodes) avec un seul changement par run, puis GIFT `_fh`, holdout_v2
-  et le probe RW. Référence : **N3 = 0.796 / 0.796** (pas les modèles post-entraînés à 0.790).
-- Presets (`src/tsfm/models/__init__.py`) : `tsfm_p8`, `_p32` (§11.1), `_gate` (§11.3),
-  `_anchor` (§11.4), `_causal`, `_dense05` / `_dense10` / `_dense25` (§9.1), avec la seed 1 pour
-  p8, p32, gate, anchor et causal.
-- VMs `tsfm-arch-a` / `tsfm-arch-b` : elles s'éteignent seules à la fin de leur file. Pour
-  rapatrier : les démarrer, vérifier `~/tsfm/runs/queue.log`, puis copier avec rsync
-  `runs/tsfm_{p8,p32,gate,anchor,causal,dense}*`, `reports/gift_eval/`
-  et `reports/suites/`. Supprimer ensuite les VMs.
-- **Règles fixées avant les résultats :** une variante n'est retenue que si les 2 seeds battent
-  N3. Le DHF (§9.2) ne sera codé que si `causal` seul ne coûte presque rien. Pour dense, seule
-  la meilleure pondération reçoit une seed 1.
+## 4. December campaign: from 0.790 to 0.767
 
-## Couverture de la roadmap (état au 2026-11-29)
+Decision rules written before the results. "R": paired ratio of median MASE over the 12 synthetic
+suites (< 1 = better). "dev": GIFT windows just before test; "test": official GIFT-Eval. Protocol
+and limits: [evaluation.md](../../docs/evaluation.md).
 
-| § | expérience | statut | résultat |
+| no. | question | result | decision |
 |---|---|---|---|
-| 5.1 | seeds de la référence | **fait** | v6 : 0.855 ± 0.014 ; modèles normalisés : écart ≤ 0.004 entre seeds |
-| 5.2 | audit d'implémentation | **partiel** | bug du nombre de queries trouvé et corrigé (inférence + sélection de `best.pt`) ; normalisation sans fuite, padding, alignement des patches, symmetric averaging et agrégation vérifiés. Non vérifiés en détail : séries quasi constantes, précision basse |
-| 5.3 | cohérence des horizons | **fait** | forte incohérence → `--full-horizon` (0.865 → 0.843 sans réentraînement) |
-| 5.4 | analyse des échecs | **fait** | `scripts/analyze_gift.py` ; gap dominé par short (63 %), fréquences H et 5T |
-| 6 | normalisations N1 à N4 | **fait** | N3 mean/std + asinh = 0.796 (retenu) ; N4 rejeté |
-| 6 | log de la distribution des entrées normalisées | partiel | fait pour les générateurs (audit G9), pas en continu pendant l'entraînement |
-| 7.2 | G9 SARIMA-2 | **fait** | neutre (0.797 / 0.796), pas dans le mix par défaut |
-| 7.3 | G10 générateurs causaux | **fait** | rejeté (0.808 / 0.807) |
-| 7.4 | G11 SDE non stationnaires | **fait** | rejeté (0.812 / 0.808) |
-| 7.5 | G12 rythmes stochastiques | **fait** | neutre à négatif (0.795 / 0.807) |
-| 7.6 | G13 priors statistiques (ETS, Holt…) | **fait** | rejeté (0.806 / 0.804) |
-| 7.7 | audit qualité des générateurs | fait pour G9 | |
-| 8.1 | échantillonnage d'horizons courts H1 | **fait** | rejeté (0.809) |
-| 8.2 | ratio contexte / horizon | **pas fait** | |
-| 8.3 | patches partiels | **pas fait** (audit) | |
-| 9 | supervision dense / DHF | **en cours** (9.1 : causal, dense 0.05 / 0.10 / 0.25) | DHF selon le résultat de `causal` |
-| 10 | post-entraînement en contexte long | **fait** (jusqu'à 8192) | 0.790, retenu ; témoin sans gain |
-| 11.1 | patch size 8 / 32 | **en cours** | |
-| 11.2 | multi-résolution | **pas fait** | |
-| 11.3 | gated attention | **en cours** | |
-| 11.4 | ancrage amélioré | **en cours** (anchor_mix) | |
-| 11.5 | 19 ou 21 quantiles | **pas fait** | |
-| 13 | suite de validation synthétique élargie | **fait** (holdout_v2, 12 suites) | a invalidé la règle de contexte adaptatif |
-| 14 | E0_Combined / E0_Final | **pas fait** | combinaison actuelle : N3 + post-entraînement long |
+| 00 | Re-run of the lost architecture runs | causal encoder: R = 1.029 | rejected |
+| 01 | Multi-origin supervision | R = 1.003 | rejected |
+| 02 | Depth 8 + 4 blocks (5.58M) | R = 0.999 | rejected |
+| 03 | Two-resolution encoder | R = 1.029 | rejected |
+| 04 | Persistence prior on level shocks | R = 1.001 | rejected |
+| 05 | Analysis of the gap with Timestral-5M (no training) | 12 % gap, spread over all horizons | — |
+| 06 | Periods seen only once | targeted suites −21 %, R = 1.012 | inconclusive |
+| 06b | Weekly calendar only | synthetic gain, GIFT 1.0007 × control | not kept |
+| 07 | Distillation of a two-seed ensemble | ensemble only −1 %, below the 2 % threshold | not launched |
+| 08 | External generators (Tafsut, CauKer) | 50 % CauKer: test 0.788 → **0.778**; Tafsut clearly worse | **CauKer kept** |
+| 09 | Horizon ≤ 2 × context | test 0.778 → **0.772** (neutral under the rule, threshold 0.770) | base of later cycles |
+| 10 | Inference context, objective before asinh, more long contexts | context **4096** kept; both training variants rejected or unconfirmed | context 4096 |
+| 11 | `calendar_seasonal` 10 % → 25 % (arm B) | test **0.767** versus 0.772 for the control | **kept: final model** |
+| 12 | Substitutions around mix B | no variant passes | B kept |
+| 13 | Calendar diagnosis: without 10S, pattern drift (M, V) | none beats B; evaluator validated against GluonTS on 97/97 configs | B kept |
+| 14 | Context ensembles at inference | no rule passes | B kept |
+| 15 | Past covariates (fusion module) | information present (47 / 97 configs) but not exploited by the prototype | no campaign |
+| 16 | Where does B lose? Audit of the dev split | **leak found** in `dev` (65 / 96 configs), replaced by `dev_clean`; 25 % seasonal correction at inference: 0.770 → 0.757 on dev | tested on dev only |
+| 17 | Seasonal weight learned per patch | worse than the fixed weight | rejected |
+| 18 | Seasonal weight per window | better MASE, worse WQL, below threshold | rejected |
+| 19 | Learned linear shift on the head | plan written, no result | unfinished |
+
+### Later trials (unversioned code, `dev_clean` scores)
+
+| date | trial | result (rel. MASE, B = reference) |
+|---|---|---|
+| 2026-12-18 | Jointly trained seasonal memory | 0.765 versus 0.764: no gain |
+| 2026-12-19 | Pilot of larger architectures (27M to 30M, reduced budget) | all worse than a control with the same budget |
+| 2026-12-19 | 6M episodes, 4.25M and 9.79M parameters | 0.759 and 0.755 versus 0.752 for B: neither beats B |
+
+The seasonal correction of no. 16 is the clearest unconfirmed gain: it remains to be measured on the
+test split before entering the model.
+
+### End of the architecture runs and roadmap coverage
+
+The 13 architecture runs launched on 2026-11-27 (patches of 8 / 32, gated attention, mixed anchoring,
+dense supervision) were lost with their VMs before being retrieved; none brought a gain (no. 00).
 
 ---
 
-## 4. Leçons et questions ouvertes
+## 5. Lessons (as of 2026-11-29)
 
-1. **Ancrage du niveau = facteur n°1 sur les horizons courts.** Ce qui le casse : le bf16, les
-   future tokens sans ancrage explicite, et toute baisse de la part sde/AR. La médiane
-   ancrée sur la dernière valeur (JEPA) le répare.
-2. **La distribution des données compte plus que le volume** : 4M → 30M épisodes ne fait
-   gagner que 0.004. Les gains viennent des générateurs ciblés (calendar, trapèze 10S).
-3. **JEPA (E1) aide les suites synthétiques mais nuit au transfert vers GIFT.**
-4. **Les pondérations de perte (1/h, 1/√h, naive-scale) et les augmentations TiRex n'ont jamais
-   aidé.**
-5. **Bruit entre runs non mesuré.** Le probe RW varie de 1.19 à 1.61 entre des runs voisins.
-   La répétition de v6 avec la seed 1, qui devait le mesurer, n'a jamais été rapatriée. La VM
-   Nebius était arrêtée, et elle a été supprimée avec son disque le 2026-11-26.
-6. Il reste à combler l'écart avec Timestral-5M (0.705). Environ 63 % de cet écart vient des
-   horizons courts, et les pires fréquences sont 10S, 5T, 10T, 15T et H.
+1. **Level anchoring = the number 1 factor on short horizons.** What breaks it: bf16, future tokens
+   without explicit anchoring, and any reduction of the sde/AR share. The median anchored on the last
+   value (JEPA) repairs it.
+2. **The data distribution matters more than volume**: 4M → 30M episodes only gains 0.004. Gains come
+   from targeted generators (calendar, 10S trapezoid).
+3. **JEPA (E1) helps the synthetic suites but hurts transfer to GIFT.**
+4. **Loss weightings (1/h, 1/√h, naive-scale) and TiRex augmentations never helped.**
+5. **Run-to-run noise not measured.** The RW probe varies from 1.19 to 1.61 between neighboring runs.
+   The repeat of v6 with seed 1, meant to measure it, was never retrieved. The Nebius VM was stopped,
+   and was deleted with its disk on 2026-11-26.
+6. The gap with Timestral-5M (0.705) remains to be closed. About 63 % of it comes from short
+   horizons, and the worst frequencies are 10S, 5T, 10T, 15T and H.

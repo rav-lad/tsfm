@@ -1,7 +1,0 @@
-extends: train_c10_cal25.yaml
-overrides:
-  stage: c13_V
-  univariate_generators:
-    calendar_seasonal:
-      # arm M's drift (same draws), kept only where the history holds >= 2 anchors (PLAN_V.md)
-      motif_drift: {p: 0.5, tau: [2.0, 30.0], rho: [0.3, 1.0], visible: true}

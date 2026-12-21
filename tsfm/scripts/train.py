@@ -1,11 +1,11 @@
-"""Train the patch forecaster on the on-the-fly synthetic stream.
+"""Train the forecaster on the on-the-fly synthetic stream.
 
-    uv run python scripts/train.py --total-episodes 4000000          # N3 on train_v6 (the defaults)
-    uv run python scripts/train.py --total-episodes 20000 --run-dir runs/smoke
-    uv run python scripts/train.py --run-dir runs/tsfm --resume   # continue from last.pt
-    uv run python scripts/train.py --data-config configs/train_long.yaml --init-from runs/tsfm/best.pt         --lr 3e-4 --warmup-steps 200 --total-episodes 1000000 --run-dir runs/tsfm_long   # best model
+    uv run python scripts/train.py --total-episodes 4000000                      # configs/pretrain.yaml
+    uv run python scripts/train.py --total-episodes 20000 --run-dir runs/smoke   # quick check
+    uv run python scripts/train.py --run-dir runs/tsfm --resume                  # continue from last.pt
+    uv run python scripts/train.py --data-config configs/finetune.yaml --init-from <ckpt> --lr 3e-4
 
-``scripts/run_experiment.sh`` wraps this with the evaluations.
+``scripts/reproduce.sh`` chains the three stages of the reported model.
 
 Every TrainConfig field is a flag (``--batch-size``, ``--lr``, ``--val-suites val_id val_ood_noise`` ...).
 After training, all val_* suites are scored and written to <run_dir>/eval.json.

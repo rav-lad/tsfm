@@ -1,6 +1,0 @@
-# Research 08 stage B (CauKer ablation, 50 % mix as E4): SCM with linear activations only (no nonlinear transformations)
-extends: train_gen_e4_base_cauker.yaml
-overrides:
-  stage: gen_b_linear
-  univariate_generators:
-    cauker: {activations: [linear]}

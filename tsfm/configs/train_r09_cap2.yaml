@@ -1,7 +1,0 @@
-# Experiment 09 (reports/research/09_ratio_horizon_contexte, roadmap §8.2): E4 prior (50 %
-# baseline + 50 % CauKer) with horizon <= 2 x context. Only sequence.max_horizon_ratio changes.
-extends: train_gen_e4_base_cauker.yaml
-overrides:
-  stage: r09_cap2
-  sequence:
-    max_horizon_ratio: 2

@@ -17,7 +17,7 @@ from tsfm.training.trainer import Trainer, TrainConfig, load_model, lr_factor
 
 CONFIG = Path(__file__).parents[2] / "configs" / "data_v0.yaml"  # univariate, horizons <= 192: fast
 TINY = ModelConfig(n_layers=1, n_pred_layers=1, d_model=64, n_heads=2, ffn_hidden=128, embed_hidden=64,
-                  head_hidden=128, max_horizon=256, normalization="mean_std_asinh")
+                  head_hidden=128, max_horizon=256)
 
 
 def _cfg(run_dir: Path, **kw) -> TrainConfig:
@@ -151,15 +151,6 @@ def test_preset_run_resumes(tmp_path):
         assert torch.equal(a, b), k
     m = load_model(tmp_path / "b" / "last.pt")
     assert m.num_parameters() == straight.model.num_parameters() and not m.training
-
-
-def test_dense_tiny_run_logs_the_auxiliary_loss(tmp_path):
-    cfg = replace(MODEL_PRESETS["tiny"], normalization="mean_std_asinh", causal_encoder=True, dense_weight=0.1)
-    t = Trainer(_cfg(tmp_path, model="tiny"), cfg)
-    t.train()
-    rec = [json.loads(x) for x in (tmp_path / "metrics.jsonl").read_text().splitlines()][-1]
-    assert {"pinball", "dense"} <= rec.keys() and rec["dense"] > 0
-    assert rec["loss"] == pytest.approx(rec["pinball"] + 0.1 * rec["dense"], rel=1e-4)
 
 
 def test_init_from_loads_weights_with_a_fresh_schedule(tmp_path):

@@ -43,10 +43,24 @@ episode                      <- cut at a random origin, assign roles, apply miss
 | G7 | `composite` | non-linear combinations of the above: additive, amplitude-modulated, heteroscedastic, time-warped, then saturations and clipping |
 | G8 | `calendar_seasonal` | nested daily / weekly / yearly cycles (5T, H, D, 10S) with non-sinusoidal profiles: solar, business hours, two peaks, pulses, flat-top trapezoids |
 | G9 | `sarima` | seasonal ARIMA with stochastic seasonality; not trained on, it is the unseen simulator of the `val2_external` suite |
+| G10 | `cauker` | Gaussian processes with composed kernels (sums and products) and mean functions, linked by a random causal graph; our re-implementation of CauKer ([Xie et al.](https://arxiv.org/abs/2508.02879)) |
 
-Training mixture of the best model ([`configs/train_v6.yaml`](../tsfm/configs/train_v6.yaml)): G1 10 %,
-G2 10 %, G3 8 %, G4 13 %, G5 20 %, G6 9 %, G7 10 %, G8 20 %. The base priors in `data_v1.yaml` use
-G1 15 %, G2 10 %, G3 15 %, G4 15 %, G5 20 %, G6 10 %, G7 15 %. Time inside generators is expressed relative to the context
+Training mixture of the reported model, by stage:
+
+| family | `pretrain`, `long_context` | `finetune` |
+|---|--:|--:|
+| G1 `trend_seasonal` | 5 % | 5 % |
+| G2 `complex_periodic` | 5 % | 5 % |
+| G3 `gaussian_process` | 4 % | 4 % |
+| G4 `autoregressive` | 6.5 % | 6.5 % |
+| G5 `regime_sde` | 10 % | 10 % |
+| G6 `events_counts` | 4.5 % | 4.5 % |
+| G7 `composite` | 5 % | 5 % |
+| G8 `calendar_seasonal` | 10 % | 25 % |
+| G10 `cauker` | 50 % | 35 % |
+
+Contexts go from 32 to 2048 steps (8192 in the last two stages), horizons from 24 to 1024. When the
+drawn horizon exceeds twice the context, a longer context is redrawn. Time inside generators is expressed relative to the context
 length, so periods and length-scales are sampled in units of what the model will actually see.
 
 ## Multivariate relations
@@ -67,7 +81,7 @@ one of these operators.
 | R8 | decoys | covariates with no edge to any target |
 
 Each target draws a covariate strength (`null`, `weak` or `strong`), so batches mix useful, weak
-and useless relations. The current models are univariate and only read the targets; the
+and useless relations. The reported model is univariate and only read the targets; the
 multivariate data is in place for a future cross-channel model.
 
 ## Masks and missing values
@@ -100,7 +114,7 @@ of the training config with its own seed namespace. `scripts/build_holdouts.py` 
 | `val_id`, `val_mv_id` | in distribution | nothing (new draws, univariate and multivariate) |
 | `val_ood_noise` | parameter shift | the `extreme_noise` regime |
 | `val_ood_period` | parameter shift | seasonal periods with P / L in [0.10, 0.14] |
-| `val_ood_horizon` | parameter shift | horizon 384 (outside the support of the first data configs; `train_v6` covers it) |
+| `val_ood_horizon` | parameter shift | horizon 384 (outside the support of `data_v1`; the training stages cover it) |
 | `val_ood_kinds` | unseen mechanism | `chirp` waveform (G2), `bursts` (G6) |
 | `val_ood_relation` | unseen mechanism | cointegration (R7) |
 | `test_syn_*` | final | built only with `--include-test`, for final reporting |
@@ -112,12 +126,12 @@ are honest.
 
 | file | role |
 |---|---|
-| `data_v0.yaml` | univariate mix, no holdout exclusions (sanity and smoke runs) |
-| `data_v1.yaml` | full training distribution: holdout exclusions, multivariate, curriculum |
+| `data_v0.yaml` | univariate mix, no holdout exclusions (tests and smoke runs) |
+| `data_v1.yaml` | base priors: holdout exclusions, multivariate, curriculum |
+| `base_mix.yaml` | univariate, hand-written generators only, long contexts and horizons |
+| `pretrain.yaml`, `long_context.yaml`, `finetune.yaml` | the three training stages of the reported model |
 | `holdout_v1.yaml` | frozen suites, as overlays of `data_v1.yaml` |
-| `train_v6.yaml` | training distribution of the best model: univariate, contexts 32–2048, horizons 24–1024, G8 at 20 % |
-| `train_long.yaml` | long-context post-training: `train_v6` with contexts up to 8192, one context bucket per batch |
-| `holdout_v2.yaml` | 12 capability suites (random walk, seasonal, regime shift, long context, unseen SARIMA...) over `train_v6` |
+| `holdout_v2.yaml` | 12 capability suites (random walk, seasonal, regime shift, long context, unseen SARIMA...) over `base_mix.yaml` |
 
 Configs can `extend` another file and override part of it.
 
@@ -125,9 +139,6 @@ Configs can `extend` another file and override part of it.
 
 ```bash
 uv run python scripts/inspect_samples.py --config configs/data_v1.yaml   # sample grids -> reports/data/samples/
-uv run python scripts/audit_dataset.py --n 5000                           # statistics and baselines per kind
-uv run python scripts/profile_generation.py --config configs/data_v1.yaml
-uv run python scripts/evaluate_baselines.py                               # reference scores on the frozen suites
 ```
 
 ```python

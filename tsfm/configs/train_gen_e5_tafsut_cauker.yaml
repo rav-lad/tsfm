@@ -1,8 +1,0 @@
-# Research 08 (reports/research/08_synthetic_generators): E5, 50 % Tafsut + 50 % CauKer.
-# Same as train_v6.yaml except generator_mix (the baseline part keeps the train_v6 proportions).
-extends: train_v6.yaml
-overrides:
-  stage: gen_e5_tafsut_cauker
-  generator_mix:
-    tafsut: 0.5
-    cauker: 0.5

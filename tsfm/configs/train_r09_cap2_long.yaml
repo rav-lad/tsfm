@@ -1,7 +1,0 @@
-# Experiment 09: long-context post-training of train_r09_cap2.yaml (E4 long distribution, contexts
-# up to 8192, per-batch context buckets) with the same horizon cap.
-extends: train_gen_e4_base_cauker_long.yaml
-overrides:
-  stage: r09_cap2_long
-  sequence:
-    max_horizon_ratio: 2

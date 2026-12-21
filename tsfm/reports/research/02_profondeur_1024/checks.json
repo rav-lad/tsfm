@@ -1,9 +1,0 @@
-[
-  {"name": "synthetic_provenance", "expected": "configs/train_phase_control.yaml only, same stream and optimizer settings for both arms", "observed": "same command and seed 401 for both arms", "status": "pass", "evidence": "../vm_logs/res-c-queue.log; runs/{deep_control,deep_transfer}/resume_1024.log"},
-  {"name": "n_parameters", "expected": "control 4247904, deep 5576160 (<= 6,000,000)", "observed": "4247904 / 5576160", "status": "pass", "evidence": "series/control_s1.json, series/deep_s1.json"},
-  {"name": "same_optimizer_steps", "expected": "both arms at step 1024", "observed": "1024 / 1024", "status": "pass", "evidence": "runs/{deep_control,deep_transfer}/resume_1024.log"},
-  {"name": "resume_step", "expected": "resume from step 384 (manifest)", "observed": "resumed from step 256 for both arms: the copied last.pt held step 256 (checkpoint every 256 steps). Both arms replay the same steps 256->1024, so the pairing holds.", "status": "deviation", "evidence": "runs/{deep_control,deep_transfer}/resume_1024.log"},
-  {"name": "finite_values", "expected": "no NaN/inf in per-series metrics", "observed": "0 non-finite of 11000 rows per arm", "status": "pass", "evidence": "series/*.csv"},
-  {"name": "same_series_as_control", "expected": "identical series keys", "observed": "identical, 11000 series", "status": "pass", "evidence": "paired.json"},
-  {"name": "weights_recoverable", "expected": "SHA-256 of the pulled checkpoints equals the one written on the VM", "observed": "sha256sum -c OK for 4 files", "status": "pass", "evidence": "weights.sha256"}
-]

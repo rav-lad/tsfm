@@ -137,7 +137,7 @@ class SyntheticEpisodeSource:
         self._L, self._pL = _dist(seq["context_lengths"])
         self._H, self._pH = _dist(seq["horizons"])
         self.slack_fraction = float(seq.get("origin_slack_fraction", 0.25))
-        # experiment 09 (roadmap §8.2): horizon <= max_horizon_ratio * context. The horizon is
+        # horizon <= max_horizon_ratio * context. The horizon is
         # drawn from the configured distribution restricted to that cap, so tasks with far more
         # future than history (e.g. 1024 points from a 32-point context) are not sampled.
         ratio = seq.get("max_horizon_ratio")

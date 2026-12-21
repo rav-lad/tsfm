@@ -1,10 +1,10 @@
-"""G9 — SARIMA / SARIMA-2 processes with stochastic seasonality (roadmap §7.2).
+"""G9 — SARIMA / SARIMA-2 processes with stochastic seasonality.
 
 Inspired by "Zero-shot forecasting by simulation alone" (SarSim): seasonal ARIMA
 processes whose seasonal pattern evolves from cycle to cycle instead of repeating
 (seasonal differencing integrates the innovations at lag s), non-Gaussian innovations,
 and "SARIMA-2" compositions of two processes with different periods. This is our own
-parameterization from the roadmap description, not a reproduction of the paper's priors.
+parameterization from a description of it, not a reproduction of the paper's priors.
 
     base   : y = a / sd(a) + g * S
              a : ARIMA(p, d, q), non-Gaussian innovations

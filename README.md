@@ -48,7 +48,8 @@ GIFT-Eval was also consulted during development, so these are not scores on a bl
 
 ### Synthetic capability suites
 
-Twelve frozen synthetic suites, each isolating one ability. Median MASE, seed 0, lower is better.
+Twelve frozen synthetic suites, each isolating one ability. Median MASE, lower is better. Measured on a
+retraining of seed 0 with the same recipe, not on the checkpoint behind the GIFT-Eval scores above.
 
 | suite | what it tests | Seasonal Naive | best baseline | tsfm |
 |:--|:--|--:|--:|--:|

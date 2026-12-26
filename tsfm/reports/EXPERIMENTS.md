@@ -1,15 +1,19 @@
 # TSFM — log of all experiments
 
-As of 2026-12-21. All experiments follow the same rule: synthetic data generated on the fly, no real
-data in training.
+As of 2026-12-26. Parts 0–5 and Part 6 (up to `TSFM v4 Synth Long+`) use **100 % synthetic data
+generated on the fly** (no real data in training). Part 6 also evaluates a **zero-shot hybrid**
+post-training stage combining synthetic data with `Salesforce/GiftEvalPretrain` (official
+non-overlapping zero-shot pretraining corpus for GIFT-Eval).
 
-> **Where is the code of past experiments?** The repository only keeps the selected model. The code,
-> configs, scripts and detailed reports of each experiment are under the git tag
-> **`archive-research`** (`git checkout archive-research`, folder `tsfm/reports/research/` for
-> numbers 00 to 19). Paths cited below refer to that tag. Code older than 2026-11-29
-> (V0 / V1 / V2 models, JEPA, dropped generators) is under the tag `pre-cleanup`.
+> **Where is the code of past experiments?** The repository keeps the baseline (`tsfm`, 4.25M) and
+> the V2/V3/V4 architectures (`tsfm_v2`, `tsfm_v3`, `tsfm_v3_mv`, `tsfm_v4`). Earlier research
+> prototypes (00 to 19) are under the git tag **`archive-research`**, and code older than
+> 2026-11-29 (V0 / V1 / V2 models, JEPA, dropped generators) is under the tag `pre-cleanup`.
 
-**Selected model: "B", 0.767 rel. MASE on GIFT-Eval (2 seeds, context 4096).** See part 4.
+**Final models (official GIFT-Eval `test`, 97 configs, context 8192, `clip0` + `sym`, 1 seed):**
+- **100 % synthetic (`tsfm_v4`, 15.78M, `V4 Synth Long+`):** **0.7372** rel. MASE / **0.5078** rel. WQL (5/97 > 1.0).
+- **Zero-shot hybrid (`tsfm_v4`, 15.78M, `V4 Hybrid Stage 2`):** **0.7064** rel. MASE / **0.4845** rel. WQL (2/97 > 1.0).
+- Previous baseline ("B", 4.25M, 100 % synthetic, 2 seeds, context 4096): **0.767** rel. MASE. See parts 4 and 6.
 
 **Main metric:** GIFT-Eval, rel. MASE = geometric mean over the 97 configs of
 MASE / Seasonal Naive MASE (lower is better, < 1 beats Seasonal Naive). We also give
@@ -673,3 +677,94 @@ dense supervision) were lost with their VMs before being retrieved; none brought
    and was deleted with its disk on 2026-11-26.
 6. The gap with Timestral-5M (0.705) remains to be closed. About 63 % of it comes from short
    horizons, and the worst frequencies are 10S, 5T, 10T, 15T and H.
+
+---
+
+## 6. Late-December V2 → V4 campaign (2026-12-23 to 2026-12-26)
+
+**Strict evaluation discipline:** Every architecture, prior, and training decision in this campaign
+was selected exclusively on `dev_clean` (96 configs, 247,343 instances — zero overlap with test
+windows across all terms and frequencies) and frozen synthetic suites (`holdout_v1`). The official
+97-config GIFT-Eval `test` split was kept untouched throughout development and evaluated **once**
+at the end on the two selected champions.
+
+### 6.1 Key engineering & modeling changes
+
+1. **Safe fp32-guarded `bf16` mixed precision (`--amp-bf16`)**: Keeps per-series stats, `asinh`,
+   last-value anchor, quantile head, `sinh`, and pinball loss strictly in `fp32` while running the
+   Transformer blocks in `bf16` (~2.6× throughput on L40S with RW 1-step ratios `0.99–1.01`, fixing
+   the V1 `bf16` anchoring collapse).
+2. **`AsymmetricBlock` unified stack + strict `K`-invariance (`tsfm_v2` / `v3` / `v4`)**: Context
+   patches attend bidirectionally over history only; future queries cross-attend to context and
+   causally over earlier future queries. Eliminates the `--full-horizon` train/eval mismatch.
+3. **21-quantile grid (`QUANTILES_21`), `dual_scale` (global + recent 256-step window), causal seam
+   conv (`kernel=5`), hybrid linear+asinh pinball loss (`0.15`), EMA (`0.999`), and `clip0`
+   non-negative inference**: `clip0` (clipping forecasts to `≥ 0` when visible history `min ≥ 0`)
+   won 54–57 configs with **0 regressions** across every run.
+4. **Finer `patch_size=8` + balanced CauKer + Stage-1 context bucketing (`tsfm_v3`, 7.90M)**:
+   `patch=8` cleanly divides daily/weekly periods (`24, 48, 96, 144, 168, 288, 360, 2016`), and
+   `period_mode="balanced"` preserves short periods (`4..60`) alongside long calendar cycles.
+5. **Zero-init gated `GroupAttention` (`tsfm_v3_mv`, 9.21M, Phase B)**: LayerScale zero-init vector
+   gates across variates at blocks `1, 3, 5, 7, 9`, preserving bit-for-bit univariate equivalence at
+   step 0 (`max_abs_diff = 4.77e-7`). Helped short-horizon correlated datasets (`jena_weather/D -7.3 %`,
+   `ett2/H -3.0 %`, `bizitobs_app/10S/med -2.5 %`) but slightly blurred medium/long trajectories,
+   leaving overall `mv` vs `uni` nearly neutral (`0.72530` vs `0.72535`). Most of Phase B's `-0.0086`
+   gain came from richer synthetic priors (`factor_group` thermal EMA, `var_seasonal`, `solar` boost)
+   and longer training.
+6. **`tsfm_v4` (15.78M, 12L×10H, `d=320`, `diff_channel`) + short-context starvation fix**:
+   - Adding a normalized first-difference velocity channel ($du_t = u_t - u_{t-1}$) boosted `10S`
+     trapezoids by `-5.2 %`.
+   - Restoring an explicit `"32-128": 0.16` bucket in Stages 2–3 (previously diluted to 5 % inside
+     `"32-512": 0.25`) recovered `M` (`-5.4 %`), `Q` (`-3.1 %`), `saugeen` (`-7.0 %`), and
+     `us_births` (`-4.8 %`).
+   - Evaluating at the trained `max_context=8192` instead of `4096` gave a free `-0.002` MASE gain.
+7. **Family-balanced `Salesforce/GiftEvalPretrain` zero-shot hybrid (`V4 Hybrid Stage 1 & 2`)**:
+   - First hybrid prototype (`v3_hybrid`) only moved MASE by `-0.0007` because `cmip6_*` (32 yearly
+     folders) and `era5_*` (30 yearly folders) accidentally hijacked **74.9 %** of real draws.
+   - Collapsing yearly folders via `corpus_family()` and weighting families by $n^{0.25}$ dropped
+     `cmip6 + era5` to **2.0–2.5 %**, unlocking 83 diverse real-world families (`378,416` series,
+     `1.46B` points, memory-mapped `5.58 GB` packed). Adding `30 %` multi-scale temporal decimation
+     (`2×/3×/4×/6×`) + `REAL_MIX=0.60` broke `< 0.70` on `dev_clean` (`0.69863` MASE / `0.55222` WQL).
+
+### 6.2 Development progression on `dev_clean` (96 configs, 247,343 instances, 1 seed)
+
+| run | model | params | training data | ctx | rel. MASE | short | med | long | rel. WQL | > 1.0 | RW probe |
+|---|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---|
+| B0 (ref) | `tsfm` | 4.25M | 100 % synth | 4096 | 0.77027 | 0.7530 | 0.7774 | 0.8091 | 0.61090 | 12/96 | — |
+| v2_full | `tsfm_v2` | 5.71M | 100 % synth (6M) | 4096 | 0.75949 | 0.7501 | 0.7532 | 0.7885 | 0.60501 | 10/96 | 1.05/1.05/1.06 |
+| Phase A | `tsfm_v3` | 7.90M | 100 % synth (12M) | 4096 | 0.73393 | 0.7246 | 0.7300 | 0.7627 | 0.58445 | 8/96 | 0.99/1.01/1.00 |
+| Phase B | `tsfm_v3_mv` | 9.21M | 100 % synth (+1.2M mv) | 8192 | 0.72327 | 0.7165 | 0.7182 | 0.7462 | 0.57680 | 7/96 | 1.00/1.01/1.00 |
+| Opt B (unbal.) | `tsfm_v3_mv` | 9.21M | 50/50 (75 % climate) | 8192 | 0.72261 | 0.7143 | 0.7174 | 0.7499 | 0.57141 | 7/96 | 0.99/1.01/1.00 |
+| V4 Synth | `tsfm_v4` | 15.78M | 100 % synth (18M) | 8192 | 0.71991 | 0.7101 | 0.7114 | 0.7547 | 0.57667 | 5/96 | 0.99/1.00/0.99 |
+| **V4 Synth Long+** | **`tsfm_v4`** | **15.78M** | **100 % synth (+2.5M)** | **8192** | **0.71834** | 0.7098 | 0.7098 | 0.7498 | **0.57328** | **4/96** | 0.99/1.00/0.99 |
+| V4 Hybrid S1 | `tsfm_v4` | 15.78M | 50 % synth / 50 % pretrain | 8192 | 0.70257 | 0.6934 | 0.6913 | 0.7385 | 0.55653 | 3/96 | 0.99/1.00/0.99 |
+| **V4 Hybrid S2** | **`tsfm_v4`** | **15.78M** | **40 % synth / 60 % pretrain** | **8192** | **0.69863** | **0.6882** | **0.6902** | **0.7350** | **0.55222** | **3/96** | 1.00/1.00/0.99 |
+
+### 6.3 Final official GIFT-Eval `test` evaluation (97 configs, 371,330 instances)
+
+Single evaluation of the two champions selected on `dev_clean` (`--max-context 8192 --clip-nonnegative`,
+`symmetric=True`), reports archived in `reports/gift_eval/tsfm_v4_{hybrid_s2,synth_long}_test.{csv,md}`:
+
+| model (`zero-shot`) | params | rel. MASE (`all`) | short | medium | long | rel. WQL (`all`) | short WQL | med WQL | long WQL | > 1.0 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `Timestral-28M` (official) | 28M | 0.6780 | 0.6524 | 0.7006 | 0.7253 | 0.4610 | 0.4781 | 0.4370 | 0.4422 | — |
+| `Timestral-5M` (official) | 5M | 0.7049 | 0.6734 | 0.7375 | 0.7594 | 0.4789 | 0.4935 | 0.4618 | 0.4589 | 3/97 |
+| **`TSFM v4 Hybrid S2` (ours)** | **15.78M** | **0.7064** | 0.6893 | **0.7153** | **0.7438** | **0.4845** | 0.5061 | **0.4565** | **0.4585** | **2/97** |
+| **`TSFM v4 Synth Long+` (ours, 100 % synth)** | **15.78M** | **0.7372** | 0.7242 | 0.7378 | 0.7717 | **0.5078** | 0.5311 | 0.4772 | 0.4804 | **5/97** |
+| `tsfm` B (previous baseline, 100 % synth) | 4.25M | 0.767 | — | — | — | — | — | — | — | — |
+| `chronos_bolt_small` (official) | 48M | 0.8221 | 0.7416 | 0.9200 | 0.9623 | 0.5767 | 0.5432 | 0.6304 | 0.6172 | — |
+
+**Key takeaways & caveats:**
+- **Pure synthetic (`0.7372` MASE / `0.5078` WQL):** improves `-0.030` MASE (`-3.9 %`) over baseline B
+  and beats `chronos_bolt_small` (48M real-data) by `-10.3 %` MASE and `-11.9 %` WQL.
+- **Zero-shot hybrid (`0.7064` MASE / `0.4845` WQL):** improves `-0.061` MASE (`-7.9 %`) over B,
+  matches `Timestral-5M` overall (`+0.0015` MASE), beats `Timestral-5M` on medium (`-3.0 %`), long
+  (`-2.1 %`), multivariate (`0.7176` vs `0.7201`), `Web/CloudOps` (`-3.5 %`, `10S -18.0 %`),
+  `Transport` (`-1.1 %`), and `Econ/Fin` (`-0.8 %`), with only **2/97** configs above `1.0`
+  (`us_births/M/short`, `ett1/H/long`).
+- **Remaining gap vs `Timestral-5M`:** concentrated on ultra-short low-frequency `short` horizons
+  (`Healthcare +11.9 %`, `M +7.6 %`) where `patch_size=8` is coarse on short monthly contexts.
+- **Methodological notes:** single seed per model; `tsfm_v4` (15.78M) is ~3× larger than
+  `Timestral-5M`; `GiftEvalPretrain` non-overlap relies on Salesforce's official decontamination
+  and family-name verification (value-level deduplication was not independently re-run). The `test`
+  split has now been consulted and serves as a final reporting milestone.

@@ -1,0 +1,9 @@
+# V4 Hybrid Stage 2 config: fresh data seed (100% new synthetic episodes + new real crops)
+# while preserving the V4 Synth Long+ horizons (57% long) and fixed 32-128 short-context bucket.
+extends: v4_hybrid_balanced.yaml
+overrides:
+  seed: 20261226
+  stage: v4_hybrid_stage2
+  curriculum:
+    milestones: null
+    total_episodes: 4000000

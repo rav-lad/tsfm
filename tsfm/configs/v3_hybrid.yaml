@@ -1,0 +1,11 @@
+# Option B (Hybrid synthetic + Salesforce/GiftEvalPretrain):
+# Uses the V4 upgraded synthetic priors + fixed short-context bucket (32-128 = 16%)
+# alongside 50% real series drawn from Salesforce/GiftEvalPretrain via --real-corpus-dir.
+extends: v4_finetune.yaml
+overrides:
+  stage: v3_hybrid
+  curriculum:
+    milestones: null
+    total_episodes: 2500000
+  multivariate:
+    enabled: false

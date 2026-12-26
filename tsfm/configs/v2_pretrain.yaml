@@ -1,0 +1,36 @@
+# V2 Stage 1 (pretrain): upgraded synthetic mixture targeting the gaps identified in audit_et_roadmap_tsfm.md
+# - CauKer without the redundant SCM (faster), with extended calendar + continuous periods up to L/1.05
+# - calendar_seasonal with realistic solar daylight (0.38-0.72), weekly-only intraday profiles (5T/10T/15T/H), min_cycles=1.05
+# - composite with ETS/Local-Linear-Trend+Seasonality (persistence + seasonality) and TSMixup across all families (including cauker)
+extends: pretrain.yaml
+overrides:
+  stage: v2_pretrain
+  generator_mix:
+    trend_seasonal: 0.035
+    complex_periodic: 0.035
+    gaussian_process: 0.0
+    autoregressive: 0.08
+    regime_sde: 0.10
+    events_counts: 0.03
+    composite: 0.15
+    calendar_seasonal: 0.15
+    cauker: 0.42
+  univariate_generators:
+    cauker:
+      use_scm: false
+      period_mode: extended
+    calendar_seasonal:
+      realistic_solar: true
+      weekly_only_prob: 0.25
+      min_cycles: 1.05
+    composite:
+      ets_llt_prob: 0.35
+      tsmixup_prob: 0.45
+      component_mix:
+        cauker: 0.30
+        calendar_seasonal: 0.20
+        regime_sde: 0.15
+        autoregressive: 0.15
+        trend_seasonal: 0.07
+        complex_periodic: 0.07
+        events_counts: 0.06

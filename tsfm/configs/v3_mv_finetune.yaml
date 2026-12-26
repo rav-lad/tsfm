@@ -1,0 +1,36 @@
+# Phase B (V3 Multivariate Group Attention finetune):
+# - Initializes tsfm_v3_mv (~9.21M) from Phase A champion (v3_phaseA/stage3/ema.pt, 0.73393 dev_clean)
+# - Mixes 30% pure univariate + 70% multivariate (C in 2..8, 85% simultaneous all-TARGET matching GIFT-Eval)
+# - 25% of all-TARGET multivariate groups are pure independent decoys so GroupAttention learns to ignore noise
+# - Slight solar boost in calendar_seasonal (0.12 -> 0.18) targeting the #1 remaining univariate weak spot
+extends: v3_finetune.yaml
+overrides:
+  stage: v3_mv_finetune
+  curriculum:
+    milestones: null
+    total_episodes: 1200000
+  multivariate:
+    enabled: true
+    probability: 0.70
+    min_channels: 2
+    max_channels: 8
+    max_targets: 4
+    known_future_probability: 0.0
+    all_targets_probability: 0.85
+    decoy_fraction_range: [0.0, 0.5]
+    minimum_decoy_fraction_of_tasks: 0.25
+    max_lag: 32
+    system_mix:
+      factor_group: 0.35
+      var_seasonal: 0.25
+      cointegrated_group: 0.15
+      null_independent: 0.25
+  univariate_generators:
+    calendar_seasonal:
+      intraday_profiles:
+        smooth: 0.22
+        solar: 0.18
+        business: 0.14
+        two_peaks: 0.17
+        pulse: 0.09
+        trapezoid: 0.20

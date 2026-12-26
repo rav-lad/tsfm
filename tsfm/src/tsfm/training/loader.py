@@ -26,6 +26,8 @@ from torch.utils.data import DataLoader, Dataset, IterableDataset, get_worker_in
 from tsfm.data import SyntheticEpisodeSource, collate_episodes, load_config
 from tsfm.data.dataset import batch_context_bucket
 from tsfm.data.frozen import FrozenEpisodeSet
+from tsfm.data.real_corpus import REAL_MIX_STREAM, RealPackedCorpus
+from tsfm.data.rng import sample_rng
 
 # loss_mask is a label too: it reveals which future target points are missing.
 LABEL_KEYS = ("target_future", "loss_mask")
@@ -50,6 +52,9 @@ class SyntheticBatchDataset(IterableDataset):
         num_batches: int | None = None,
         pad_to_multiple: int = 32,
         seed: int | None = None,
+        real_corpus_dir: str | Path | None = None,
+        real_mix_prob: float = 0.0,
+        real_subsample_prob: float = 0.0,
     ) -> None:
         self.config = _as_config(config)
         self.split = split
@@ -58,11 +63,15 @@ class SyntheticBatchDataset(IterableDataset):
         self.num_batches = num_batches
         self.pad_to_multiple = int(pad_to_multiple)
         self.seed = seed
+        self.real_corpus_dir = str(real_corpus_dir) if real_corpus_dir else None
+        self.real_mix_prob = float(real_mix_prob)
+        self.real_subsample_prob = float(real_subsample_prob)
         self._source: SyntheticEpisodeSource | None = None
+        self._real: RealPackedCorpus | None = None
 
     def __getstate__(self) -> dict[str, Any]:
-        # each worker rebuilds its generators instead of unpickling them
-        return {**self.__dict__, "_source": None}
+        # each worker rebuilds its generators and reopens memmap instead of unpickling them
+        return {**self.__dict__, "_source": None, "_real": None}
 
     @property
     def source(self) -> SyntheticEpisodeSource:
@@ -70,12 +79,33 @@ class SyntheticBatchDataset(IterableDataset):
             self._source = SyntheticEpisodeSource(self.config, split=self.split, seed=self.seed)
         return self._source
 
+    @property
+    def real(self) -> RealPackedCorpus | None:
+        if self._real is None and self.real_corpus_dir and self.real_mix_prob > 0.0:
+            self._real = RealPackedCorpus(
+                self.real_corpus_dir,
+                self.config,
+                seed=self.seed,
+                subsample_prob=self.real_subsample_prob,
+            )
+        return self._real
+
     def sample_ids(self, k: int) -> range:
         return range(k * self.batch_size, (k + 1) * self.batch_size)
 
     def batch(self, k: int) -> NumpyBatch:
         bucket = batch_context_bucket(self.source, k)
-        episodes = [self.source.episode(i, context_bucket=bucket) for i in self.sample_ids(k)]
+        real_corpus = self.real
+        if real_corpus is None:
+            episodes = [self.source.episode(i, context_bucket=bucket) for i in self.sample_ids(k)]
+        else:
+            episodes = []
+            for i in self.sample_ids(k):
+                u = sample_rng(self.source.seed, self.split, i, REAL_MIX_STREAM).random()
+                if u < self.real_mix_prob:
+                    episodes.append(real_corpus.episode(i, context_bucket=bucket))
+                else:
+                    episodes.append(self.source.episode(i, context_bucket=bucket))
         return collate_episodes(episodes, pad_to_multiple=self.pad_to_multiple)
 
     def __iter__(self) -> Iterator[NumpyBatch]:
@@ -159,8 +189,21 @@ def make_train_loader(
     pad_to_multiple: int = 32,
     pin_memory: bool | None = None,
     prefetch_factor: int = 4,
+    real_corpus_dir: str | Path | None = None,
+    real_mix_prob: float = 0.0,
+    real_subsample_prob: float = 0.0,
 ) -> DataLoader:
-    ds = SyntheticBatchDataset(config, split, batch_size, start_batch, num_batches, pad_to_multiple)
+    ds = SyntheticBatchDataset(
+        config,
+        split,
+        batch_size,
+        start_batch,
+        num_batches,
+        pad_to_multiple,
+        real_corpus_dir=real_corpus_dir,
+        real_mix_prob=real_mix_prob,
+        real_subsample_prob=real_subsample_prob,
+    )
     return _loader(ds, num_workers, pin_memory, prefetch_factor)
 
 

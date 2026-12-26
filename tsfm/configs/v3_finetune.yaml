@@ -1,0 +1,14 @@
+# Phase A (V3 Stage 3 finetune): stronger nested + weekly calendar cycles, balanced short/long CauKer.
+extends: v3_long_context.yaml
+overrides:
+  stage: v3_finetune
+  generator_mix:
+    trend_seasonal: 0.05
+    complex_periodic: 0.05
+    gaussian_process: 0.03
+    autoregressive: 0.075
+    regime_sde: 0.085
+    events_counts: 0.02
+    composite: 0.12
+    calendar_seasonal: 0.24
+    cauker: 0.33

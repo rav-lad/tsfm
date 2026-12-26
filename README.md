@@ -1,14 +1,15 @@
 <h1 align="center">tsfm</h1>
 
 <p align="center">
-  A 4.25M-parameter time-series foundation model trained only on synthetic data,<br>
+  Compact time-series foundation models (4.25M–15.8M parameters), trained on synthetic data
+  and optional zero-shot pretraining,<br>
   evaluated zero-shot on <a href="https://huggingface.co/datasets/Salesforce/GiftEval">GIFT-Eval</a>.
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/GIFT--Eval%20rel.%20MASE-0.767-2a78d6" alt="GIFT-Eval relative MASE 0.767">
-  <img src="https://img.shields.io/badge/parameters-4.25M-52514e" alt="4.25M parameters">
-  <img src="https://img.shields.io/badge/training%20data-synthetic%20only-eb6834" alt="synthetic training data only">
+  <img src="https://img.shields.io/badge/GIFT--Eval%20(100%25%20synth)-0.737-2a78d6" alt="GIFT-Eval 100% synthetic relative MASE 0.737">
+  <img src="https://img.shields.io/badge/GIFT--Eval%20(zero--shot%20hybrid)-0.706-1f9d55" alt="GIFT-Eval zero-shot hybrid relative MASE 0.706">
+  <img src="https://img.shields.io/badge/parameters-4.25M--15.8M-52514e" alt="4.25M to 15.8M parameters">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-52514e" alt="MIT license"></a>
 </p>
 
@@ -33,18 +34,25 @@ rules written before the results.
 |:--|--:|:--|--:|--:|--:|--:|--:|
 | Timestral-28M | 28M | — | 0.678 | 0.652 | 0.701 | 0.725 | 0.461 |
 | Timestral-5M | 5M | — | 0.705 | 0.673 | 0.737 | 0.759 | 0.479 |
-| **tsfm** | **4.25M** | **synthetic** | **0.767** | **0.737** | **0.795** | **0.823** | **0.537** |
+| **tsfm_v4 (hybrid zero-shot)** | **15.8M** | **synthetic + GiftEvalPretrain** | **0.706** | **0.689** | **0.715** | **0.744** | **0.484** |
+| **tsfm_v4 (100 % synthetic)** | **15.8M** | **synthetic** | **0.737** | **0.724** | **0.738** | **0.772** | **0.508** |
+| **tsfm (baseline B)** | **4.25M** | **synthetic** | **0.767** | **0.737** | **0.795** | **0.823** | **0.537** |
 | Chronos-Bolt-Small | 48M | real + synthetic | 0.822 | 0.742 | 0.920 | 0.962 | 0.577 |
 | Seasonal Naive | — | — | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
 | Naive | — | — | 1.270 | 1.143 | 1.463 | 1.453 | 1.591 |
 
-Scores are geometric means over configurations, relative to Seasonal Naive; lower is better.
-Reference models use the official leaderboard numbers. tsfm is the mean of two training seeds, with
-a 4096-step context: per-configuration results for
-[seed 0](tsfm/reports/gift_eval/tsfm_seed0.md) and [seed 1](tsfm/reports/gift_eval/tsfm_seed1.md).
+Scores are geometric means over the 97 official configurations, relative to Seasonal Naive; lower is
+better. Reference models use the official leaderboard numbers. Per-configuration test reports:
+[tsfm_v4 hybrid](tsfm/reports/gift_eval/tsfm_v4_hybrid_s2_test.md),
+[tsfm_v4 100 % synthetic](tsfm/reports/gift_eval/tsfm_v4_synth_long_test.md),
+[tsfm baseline seed 0](tsfm/reports/gift_eval/tsfm_seed0.md), and
+[seed 1](tsfm/reports/gift_eval/tsfm_seed1.md).
 
-GIFT-Eval was also consulted during development, so these are not scores on a blind test set. See
-[evaluation protocol and limits](docs/evaluation.md).
+During the V2–V4 campaign, all architecture and data decisions were made strictly on `dev_clean`
+(96 configs, zero overlap with test windows across terms/frequencies), and the official 97-config
+`test` split was evaluated once at the end (1 seed per `tsfm_v4` variant, context 8192,
+`clip_nonnegative` + symmetric averaging). See [evaluation protocol and limits](docs/evaluation.md)
+and [experiment log (part 6)](tsfm/reports/EXPERIMENTS.md).
 
 ### Synthetic capability suites
 
@@ -86,7 +94,9 @@ on random walks and regime shifts it is well behind. Full report, with interval 
 | training stage on contexts up to 8192 | 0.790 |
 | half of the mixture from a Gaussian-process + causal-graph generator (CauKer) | 0.778 |
 | horizon capped at twice the context | 0.772 |
-| last training stage with more nested calendar cycles, 4096-step context | **0.767** |
+| last training stage with more nested calendar cycles, 4096-step context | 0.767 |
+| `tsfm_v4` (15.8M, 100 % synthetic): unified asymmetric blocks, patch=8, dual-scale + `diff_channel`, 21Q, fp32-guarded bf16, EMA, `clip0`, fixed short-context bucket, ctx 8192 | **0.737** |
+| `tsfm_v4` zero-shot hybrid: + family-balanced `Salesforce/GiftEvalPretrain` (`cmip6`/`era5` collapsed from 75 % → 2.5 %) + multi-scale temporal decimation | **0.706** |
 
 Most ideas did not survive their test: a JEPA latent-prediction loss, 7.5× more data, a causal
 encoder, a deeper or two-resolution encoder, gated attention, loss reweighting, five other

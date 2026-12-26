@@ -1,0 +1,24 @@
+# Option A (V4 Stage 3 finetune — 100% synthetic):
+# Stronger calendar/solar + ETS/TSMixup + balanced short/long CauKer with fixed short-context bucket.
+extends: v4_long_context.yaml
+overrides:
+  stage: v4_finetune
+  generator_mix:
+    trend_seasonal: 0.045
+    complex_periodic: 0.045
+    gaussian_process: 0.03
+    autoregressive: 0.07
+    regime_sde: 0.08
+    events_counts: 0.02
+    composite: 0.20
+    calendar_seasonal: 0.23
+    cauker: 0.28
+  univariate_generators:
+    calendar_seasonal:
+      intraday_profiles:
+        smooth: 0.20
+        solar: 0.20
+        business: 0.14
+        two_peaks: 0.17
+        pulse: 0.09
+        trapezoid: 0.20

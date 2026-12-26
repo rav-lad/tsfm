@@ -1,0 +1,138 @@
+"""Download a diverse, budget-capped slice of Salesforce/GiftEvalPretrain and pack it
+into a memory-mapped binary corpus for fast zero-leak hybrid training.
+
+    python scripts/download_gift_pretrain.py \
+        --arrow-dir data/gift_eval_pretrain \
+        --packed-dir data/gift_eval_pretrain_packed \
+        --max-total-gb 10.0 --max-mb-per-subset 200 --max-shards-per-subset 2
+
+Smallest subsets are selected first so every diverse real-world dataset across all 7 domains
+and 13 frequencies is represented while huge climate grids (era5/cmip6) stay capped.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from collections import defaultdict
+from pathlib import Path
+
+from huggingface_hub import HfApi, snapshot_download
+
+from tsfm.data.real_corpus import corpus_family, pack_arrow_corpus
+
+REPO_ID = "Salesforce/GiftEvalPretrain"
+
+
+def select_shards(
+    max_total_gb: float,
+    max_mb_per_subset: float,
+    max_shards_per_subset: int,
+) -> tuple[list[str], dict[str, int]]:
+    api = HfApi()
+    by_family: dict[str, list[tuple[str, int]]] = defaultdict(list)
+    for item in api.list_repo_tree(REPO_ID, repo_type="dataset", recursive=True):
+        path = getattr(item, "path", "")
+        size = int(getattr(item, "size", 0) or 0)
+        if not path.endswith(".arrow"):
+            continue
+        raw_subset = path.split("/", 1)[0] if "/" in path else "root"
+        family = corpus_family(raw_subset)
+        by_family[family].append((path, size))
+
+    if not by_family:
+        raise RuntimeError(f"no .arrow shards discovered in {REPO_ID}")
+
+    # Sort canonical families by smallest shard first so every non-climate dataset
+    # (energy, traffic, retail, finance, health, cloudops) is included before giant grids.
+    family_order = sorted(
+        by_family.items(),
+        key=lambda kv: (min(sz for _, sz in kv[1]), kv[0]),
+    )
+    max_total_bytes = int(max_total_gb * (1024**3))
+    max_sub_bytes = int(max_mb_per_subset * (1024**2))
+
+    selected: list[str] = []
+    fam_bytes: dict[str, int] = {}
+    total_bytes = 0
+
+    for family, shards in family_order:
+        # Spread picks across sorted shards (e.g. earliest & latest years for era5/cmip6/largest)
+        shards.sort(key=lambda pair: pair[0])
+        if len(shards) > max_shards_per_subset:
+            idxs = [int(round(i * (len(shards) - 1) / max(1, max_shards_per_subset - 1)))
+                    for i in range(max_shards_per_subset)]
+            shards = [shards[i] for i in dict.fromkeys(idxs)]
+        taken_sub = 0
+        taken_cnt = 0
+        for path, size in shards:
+            if taken_cnt >= max_shards_per_subset:
+                break
+            if taken_cnt > 0 and taken_sub + size > max_sub_bytes:
+                break
+            if total_bytes + size > max_total_bytes:
+                if taken_cnt > 0 or size > 32 * 1024 * 1024:
+                    break
+            selected.append(path)
+            taken_sub += size
+            taken_cnt += 1
+            total_bytes += size
+        if taken_cnt > 0:
+            fam_bytes[family] = taken_sub
+
+    print(
+        f"selected {len(selected)} shards across {len(fam_bytes)}/{len(by_family)} families "
+        f"({total_bytes / (1024**3):.2f} GB)"
+    )
+    return selected, fam_bytes
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--arrow-dir", default="data/gift_eval_pretrain")
+    ap.add_argument("--packed-dir", default="data/gift_eval_pretrain_packed")
+    ap.add_argument("--max-total-gb", type=float, default=10.0)
+    ap.add_argument("--max-mb-per-subset", type=float, default=200.0)
+    ap.add_argument("--max-shards-per-subset", type=int, default=2)
+    ap.add_argument("--max-series-per-subset", type=int, default=25_000)
+    ap.add_argument("--pack-only", action="store_true")
+    ap.add_argument("--force", action="store_true")
+    args = ap.parse_args()
+
+    packed_dir = Path(args.packed_dir)
+    if (packed_dir / "manifest.json").exists() and not args.force:
+        print(f"packed corpus already exists at {packed_dir / 'manifest.json'}")
+        return
+
+    arrow_dir = Path(args.arrow_dir)
+    if not args.pack_only:
+        selected, sub_bytes = select_shards(
+            max_total_gb=args.max_total_gb,
+            max_mb_per_subset=args.max_mb_per_subset,
+            max_shards_per_subset=args.max_shards_per_subset,
+        )
+        arrow_dir.mkdir(parents=True, exist_ok=True)
+        snapshot_download(
+            REPO_ID,
+            repo_type="dataset",
+            local_dir=str(arrow_dir),
+            allow_patterns=selected,
+        )
+        (arrow_dir / "download_manifest.json").write_text(
+            json.dumps({"repo_id": REPO_ID, "n_shards": len(selected), "subsets": sub_bytes}, indent=2),
+            encoding="utf-8",
+        )
+
+    manifest = pack_arrow_corpus(
+        arrow_root=arrow_dir,
+        out_dir=packed_dir,
+        max_series_per_subset=args.max_series_per_subset,
+    )
+    print(
+        f"packed {manifest['n_series']:,} series across {manifest['n_subsets']} subsets "
+        f"({manifest['size_mb']:.1f} MB) -> {packed_dir}"
+    )
+
+
+if __name__ == "__main__":
+    main()

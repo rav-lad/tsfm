@@ -59,15 +59,18 @@ from .base import Generator
 from .gaussian_process import Kernel, Terms, sample_exact
 
 PERIODS = (24, 48, 96, 168, 336, 672, 7, 14, 30, 60, 365, 730, 4, 26, 52, 4, 6, 12, 4, 40, 10)
+EXTENDED_CALENDAR_PERIODS = (
+    4, 6, 7, 10, 12, 14, 24, 26, 30, 48, 52, 60, 96, 144, 168,
+    288, 336, 360, 365, 672, 730, 1008, 1440, 2016, 4032,
+)
+SHORT_CALENDAR_PERIODS = (4, 6, 7, 10, 12, 14, 24, 26, 30, 48, 52, 60)
+LONG_CALENDAR_PERIODS = (96, 144, 168, 288, 336, 360, 365, 672, 730, 1008, 1440, 2016, 4032)
 MEANS = ("zero", "linear", "exponential", "anomalies")
 ACTIVATIONS = ("linear", "relu", "sigmoid", "sin", "mod", "leaky_relu")
 
 
-def kernel_bank(time_unit: float) -> list[tuple[str, Terms]]:
-    """The KernelSynth bank as (label, sum-of-products terms). Periods in steps."""
+def _non_periodic_bank() -> list[tuple[str, Terms]]:
     bank: list[tuple[str, Terms]] = []
-    for p in PERIODS:
-        bank.append((f"periodic{p}", [[Kernel("periodic", {"variance": 1.0, "period": p / time_unit, "lengthscale": 1.0})]]))
     for s0 in (0.0, 1.0, 10.0):  # DotProduct: sigma_0^2 + x x'
         terms: Terms = [[Kernel("linear", {"variance": 1.0, "offset": 0.0})]]
         if s0 > 0:
@@ -80,6 +83,68 @@ def kernel_bank(time_unit: float) -> list[tuple[str, Terms]]:
     for lvl in (0.1, 1.0):
         bank.append((f"white{lvl:g}", [[Kernel("white", {"variance": lvl})]]))
     bank.append(("const", [[Kernel("constant", {"variance": 1.0})]]))
+    return bank
+
+
+def kernel_bank(time_unit: float) -> list[tuple[str, Terms]]:
+    """The KernelSynth bank as (label, sum-of-products terms). Periods in steps."""
+    bank: list[tuple[str, Terms]] = []
+    for p in PERIODS:
+        bank.append((f"periodic{p}", [[Kernel("periodic", {"variance": 1.0, "period": p / time_unit, "lengthscale": 1.0})]]))
+    bank.extend(_non_periodic_bank())
+    return bank
+
+
+def extended_kernel_bank(
+    rng: np.random.Generator,
+    time_unit: float,
+    context_length: int,
+    base_non_periodic: list[tuple[str, Terms]],
+) -> list[tuple[str, Terms]]:
+    """Context-aware periodic bank covering long calendar cycles (up to L / 1.05, including
+    360, 1008, 1440, 2016, 4032) plus continuous log-uniform periods."""
+    max_p = max(6.0, float(context_length) / 1.05)
+    valid_cal = [p for p in EXTENDED_CALENDAR_PERIODS if p <= max_p] or [4, 7]
+    bank: list[tuple[str, Terms]] = [
+        (f"periodic{p}", [[Kernel("periodic", {"variance": 1.0, "period": p / time_unit, "lengthscale": 1.0})]])
+        for p in valid_cal
+    ]
+    # Add continuous log-uniform periods so non-calendar cycles and 1.05-2x visible periods are covered
+    for j in range(6):
+        p = float(np.exp(rng.uniform(np.log(4.0), np.log(max_p))))
+        ls = float(np.exp(rng.uniform(np.log(0.5), np.log(2.0))))
+        bank.append((f"per_c{j}", [[Kernel("periodic", {"variance": 1.0, "period": p / time_unit, "lengthscale": ls})]]))
+    bank.extend(base_non_periodic)
+    return bank
+
+
+def balanced_kernel_bank(
+    rng: np.random.Generator,
+    time_unit: float,
+    context_length: int,
+    base_non_periodic: list[tuple[str, Terms]],
+) -> list[tuple[str, Terms]]:
+    """Two-tier balanced periodic bank: keeps ~50% weight on short/classic periods (4..60,
+    preventing dilution of D=7, M=12, H=24 on long contexts) and ~50% on long/high-freq
+    calendar periods (96..4032 up to L/1.05) + continuous log-uniform periods."""
+    max_p = max(6.0, float(context_length) / 1.05)
+    valid_short = [p for p in SHORT_CALENDAR_PERIODS if p <= max_p] or [4, 7]
+    valid_long = [p for p in LONG_CALENDAR_PERIODS if p <= max_p]
+    bank: list[tuple[str, Terms]] = []
+    # Tier 1: 10 draws from short/classic periods (always strong coverage of 7, 12, 24, 48)
+    for j in range(10):
+        p = valid_short[int(rng.integers(0, len(valid_short)))]
+        bank.append((f"per_s{p}_{j}", [[Kernel("periodic", {"variance": 1.0, "period": p / time_unit, "lengthscale": 1.0})]]))
+    # Tier 2: 6 long calendar periods (if visible) + 4 continuous log-uniform periods
+    n_long = 6 if valid_long else 0
+    for j in range(n_long):
+        p = valid_long[int(rng.integers(0, len(valid_long)))]
+        bank.append((f"per_l{p}_{j}", [[Kernel("periodic", {"variance": 1.0, "period": p / time_unit, "lengthscale": 1.0})]]))
+    for j in range(10 - n_long):
+        p = float(np.exp(rng.uniform(np.log(4.0), np.log(max_p))))
+        ls = float(np.exp(rng.uniform(np.log(0.5), np.log(2.0))))
+        bank.append((f"per_c{j}", [[Kernel("periodic", {"variance": 1.0, "period": p / time_unit, "lengthscale": ls})]]))
+    bank.extend(base_non_periodic)
     return bank
 
 
@@ -198,13 +263,19 @@ class CauKerGenerator(Generator):
         self.use_mean = bool(p.get("use_mean", True))
         self.composition = bool(p.get("composition", True))
         self.use_scm = bool(p.get("use_scm", True))
+        self.period_mode = str(p.get("period_mode", "fixed"))
         self.activations = tuple(p.get("activations", ACTIVATIONS))
-        if self.output not in ("any", "non_root") or not set(self.activations) <= set(ACTIVATIONS):
-            raise ValueError("cauker: bad output / activations")
+        if (
+            self.output not in ("any", "non_root")
+            or not set(self.activations) <= set(ACTIVATIONS)
+            or self.period_mode not in ("fixed", "extended", "balanced")
+        ):
+            raise ValueError("cauker: bad output / activations / period_mode")
         self.bank = kernel_bank(self.time_unit)
+        self._non_periodic = _non_periodic_bank()
 
-    def _root(self, rng, x) -> tuple[np.ndarray, dict]:
-        terms, expr = compose(rng, self.bank, self.k_max if self.composition else 1)
+    def _root(self, rng, x, bank: list[tuple[str, Terms]]) -> tuple[np.ndarray, dict]:
+        terms, expr = compose(rng, bank, self.k_max if self.composition else 1)
         if len(x) <= self.max_exact:
             f, info = sample_exact(rng, terms, x)
             info["method"] = "exact"
@@ -225,15 +296,21 @@ class CauKerGenerator(Generator):
         """Forecasting adaptation: redraw (up to 10 times) when the context is near-constant
         (e.g. a ReLU node that is negative everywhere); the number of redraws is logged."""
         for attempt in range(10):
-            y, meta = self._draw(rng, length)
+            y, meta = self._draw(rng, length, context_length)
             ctx = y[: min(context_length, length)]
             if ctx.std() > 1e-6 * (1.0 + abs(float(ctx.mean()))):
                 break
         meta["latent_parameters"]["constant_redraws"] = attempt
         return y, meta
 
-    def _draw(self, rng, length):
+    def _draw(self, rng, length, context_length: int = 512):
         x = np.arange(length, dtype=float) / self.time_unit
+        if self.period_mode == "fixed":
+            bank = self.bank
+        elif self.period_mode == "extended":
+            bank = extended_kernel_bank(rng, self.time_unit, context_length, self._non_periodic)
+        else:
+            bank = balanced_kernel_bank(rng, self.time_unit, context_length, self._non_periodic)
         V = max(self.num_nodes, 2 if self.output == "non_root" else 1) if self.use_scm else 1
         parents: list[list[int]] = [[]]
         for j in range(1, V):  # official code: U{0..min(j, P_max)} parents among earlier nodes
@@ -245,7 +322,7 @@ class CauKerGenerator(Generator):
         info: list[dict] = []
         for j in range(V):
             if not parents[j]:
-                v, d = self._root(rng, x)
+                v, d = self._root(rng, x, bank)
                 d["role"] = "root"
             else:
                 zs = []

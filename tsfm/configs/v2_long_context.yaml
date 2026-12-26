@@ -1,0 +1,7 @@
+# V2 Stage 2 (long_context): extends v2_pretrain with contexts up to 8192 and per-batch context bucketing.
+extends: v2_pretrain.yaml
+overrides:
+  stage: v2_long_context
+  sequence:
+    context_lengths: {"32-512": 0.25, "513-2048": 0.35, "2049-4096": 0.25, "4097-8192": 0.15}
+    bucket_contexts_per_batch: true

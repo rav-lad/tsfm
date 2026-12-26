@@ -1,0 +1,11 @@
+# V4 Hybrid Balanced (50% V4 Synth Long+ + 50% family-balanced Salesforce/GiftEvalPretrain):
+# Collapses cmip6_* and era5_* yearly folders into single families (74.9% -> ~5% of real draws),
+# freeing ~95% of real draws for diverse Energy, Traffic, Retail, Econ/M1/M3/NN5, Health, CloudOps.
+extends: v4_synth_long.yaml
+overrides:
+  stage: v4_hybrid_balanced
+  curriculum:
+    milestones: null
+    total_episodes: 2500000
+  multivariate:
+    enabled: false

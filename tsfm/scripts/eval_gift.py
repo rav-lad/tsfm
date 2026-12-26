@@ -41,11 +41,17 @@ def _predictor(args):
     model = load_model(args.model, device)
     name = args.name or ("_".join(Path(args.model).with_suffix("").parts[-2:]) + ("_sym" if args.symmetric else "")
                          + ("_ctx" + "-".join(map(str, args.context_ensemble)) if args.context_ensemble else "")
-                         + ("_fh" if args.full_horizon else ""))
+                         + ("_fh" if args.full_horizon else "")
+                         + ("_clip0" if args.clip_nonnegative else "")
+                         + ("_mv" if args.multivariate_group else ""))
     print(f"{args.model}: {model.num_parameters():,} params on {device} | symmetric averaging {args.symmetric}"
-          f" | context ensemble {args.context_ensemble or '-'} | full horizon {args.full_horizon}")
+          f" | context ensemble {args.context_ensemble or '-'} | full horizon {args.full_horizon}"
+          f" | clip nonnegative {args.clip_nonnegative} | multivariate group {args.multivariate_group}")
     return model_predictor(model, device, args.batch_size, args.max_context, symmetric=args.symmetric,
-                           context_ensemble=tuple(args.context_ensemble or ()), full_horizon=args.full_horizon), name
+                           context_ensemble=tuple(args.context_ensemble or ()), full_horizon=args.full_horizon,
+                           clip_nonnegative=args.clip_nonnegative,
+                           multivariate_group=args.multivariate_group,
+                           max_group_size=args.max_group_size), name
 
 
 def _report(name: str, rows: list[dict], partial: bool) -> str:
@@ -122,6 +128,12 @@ def main() -> None:
     ap.add_argument("--full-horizon", action="store_true",
                     help="always ask the model for max_horizon steps and keep the first prediction_length "
                          "(the number of future queries seen in training; report suffixed _fh)")
+    ap.add_argument("--clip-nonnegative", action=argparse.BooleanOptionalAction, default=False,
+                    help="clip forecasts to >= 0 for series whose visible history is entirely non-negative")
+    ap.add_argument("--multivariate-group", action=argparse.BooleanOptionalAction, default=False,
+                    help="group aligned variates of multivariate GIFT-Eval items for cross-channel inference")
+    ap.add_argument("--max-group-size", type=int, default=32,
+                    help="maximum variates per multivariate group (default 32 covers all GIFT-Eval datasets)")
     ap.add_argument("--save-preds", help="directory for each config's forecasts (.npz), for external re-scoring")
     args = ap.parse_args()
 

@@ -1,0 +1,45 @@
+# Option A (V4 Stage 1 pretrain — 100% synthetic):
+# - Upgraded solar_v2 (multi-hour/multi-day overcast fronts + exact night zeros)
+# - Upgraded composite: damped RW, heavy-tailed ETS, thermal EMA smoothing, 2-4 component TSMixup
+# - Balanced short/long CauKer periods + Stage-1 context bucketing
+extends: v3_pretrain.yaml
+overrides:
+  stage: v4_pretrain
+  generator_mix:
+    trend_seasonal: 0.05
+    complex_periodic: 0.05
+    gaussian_process: 0.03
+    autoregressive: 0.07
+    regime_sde: 0.08
+    events_counts: 0.02
+    composite: 0.18
+    calendar_seasonal: 0.18
+    cauker: 0.34
+  univariate_generators:
+    calendar_seasonal:
+      realistic_solar: true
+      solar_v2: true
+      weekly_only_prob: 0.25
+      min_cycles: 1.05
+      intraday_profiles:
+        smooth: 0.22
+        solar: 0.18
+        business: 0.14
+        two_peaks: 0.17
+        pulse: 0.09
+        trapezoid: 0.20
+    composite:
+      ets_llt_prob: 0.28
+      tsmixup_prob: 0.50
+      tsmixup_max_k: 4
+      thermal_ema_prob: 0.30
+      damped_rw: true
+      heavy_tail_ets: true
+      component_mix:
+        cauker: 0.30
+        calendar_seasonal: 0.22
+        regime_sde: 0.15
+        autoregressive: 0.14
+        trend_seasonal: 0.07
+        complex_periodic: 0.06
+        events_counts: 0.06

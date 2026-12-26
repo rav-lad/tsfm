@@ -49,14 +49,16 @@ def _bump(x: np.ndarray, centre: float, width: float) -> np.ndarray:
     return np.exp(-0.5 * (d / width) ** 2)
 
 
-def _profile(rng: np.random.Generator, x: np.ndarray, kind: str, period: float) -> tuple[np.ndarray, dict]:
+def _profile(
+    rng: np.random.Generator, x: np.ndarray, kind: str, period: float, realistic_solar: bool = False
+) -> tuple[np.ndarray, dict]:
     """Profile of the primary cycle, ``x`` = position in the cycle in [0, 1). Max |profile| = 1."""
     if kind == "smooth":
         s, info = _season_shape(rng, 2 * np.pi * x)
         return 1.0 + 0.8 * s * rng.uniform(0.3, 1.0), info
     if kind == "solar":
-        # daylight fraction > 0.5: with mostly-zero histories the median/MAD scale collapses
-        day = float(rng.uniform(0.62, 0.75))
+        # With mean/std normalization, realistic solar daylight (9h-17h, exact zeros at night) is safe.
+        day = float(rng.uniform(0.38, 0.72) if realistic_solar else rng.uniform(0.62, 0.75))
         noon = float(rng.uniform(0.45, 0.55))
         gamma = float(rng.uniform(0.7, 1.5))
         d = np.abs((x - noon + 0.5) % 1.0 - 0.5)
@@ -106,10 +108,11 @@ class CalendarSeasonalGenerator(Generator):
     version = "0.2.0"
 
     def _frequency(self, rng: np.random.Generator, context_length: int) -> str:
-        """A frequency whose primary cycle shows >= 1.5 times in the context (and avoids a holdout band)."""
+        """A frequency whose primary cycle shows >= min_cycles times in the context (and avoids a holdout band)."""
+        min_cycles = float(self.params.get("min_cycles", 1.5))
         band = self.period_kw.get("band") if self.period_kw.get("band_mode") == "exclude" else None
         ok = {f: p for f, p in self.params.get("frequencies", FREQ_P).items()
-              if FREQUENCIES[f][0] * 1.5 <= context_length
+              if FREQUENCIES[f][0] * min_cycles <= context_length
               and not (band and band[0] <= FREQUENCIES[f][0] / context_length <= band[1])}
         return choose(rng, ok or {"D": 1.0})
 
@@ -119,12 +122,37 @@ class CalendarSeasonalGenerator(Generator):
         t = np.arange(length, dtype=float) + rng.uniform(0, max((P, *secondary)))  # random calendar origin
         x = (t / P) % 1.0
         intraday = freq in INTRADAY
-        kind = choose(rng, INTRADAY_PROFILES if intraday else STEP_PROFILES)
-        profile, pinfo = _profile(rng, x, kind, P)
-        mult = np.ones(length)
-        lat: dict = {"frequency": freq, "period": P, "profile": kind, **pinfo}
+        realistic_solar = bool(self.params.get("realistic_solar", False))
+        weekly_only_prob = float(self.params.get("weekly_only_prob", 0.0))
+        min_cycles = float(self.params.get("min_cycles", 1.5))
 
-        if intraday and freq != "10S" and rng.random() < 0.7:  # weekly modulation of the daily profile
+        weekly_dominant = (
+            weekly_only_prob > 0.0
+            and intraday
+            and freq != "10S"
+            and bool(secondary)
+            and secondary[0] * min_cycles <= context_length
+            and rng.random() < weekly_only_prob
+        )
+        if weekly_dominant:
+            P_week = secondary[0]
+            xw = (t / P_week) % 1.0
+            wkind = choose(rng, {"smooth": 0.40, "two_peaks": 0.25, "trapezoid": 0.20, "business": 0.15})
+            profile, pinfo = _profile(rng, xw, wkind, P_week, realistic_solar=realistic_solar)
+            if rng.random() < 0.5:  # optional mild daily ripple
+                ds, _ = _season_shape(rng, 2 * np.pi * x)
+                profile = profile * (1.0 + float(rng.uniform(0.03, 0.18)) * ds)
+            kind = f"weekly_{wkind}"
+            mult = np.ones(length)
+            lat: dict = {"frequency": freq, "period": P_week, "profile": kind, **pinfo}
+        else:
+            intraday_p = self.params.get("intraday_profiles", INTRADAY_PROFILES)
+            kind = choose(rng, intraday_p if intraday else STEP_PROFILES)
+            profile, pinfo = _profile(rng, x, kind, P, realistic_solar=realistic_solar)
+            mult = np.ones(length)
+            lat = {"frequency": freq, "period": P, "profile": kind, **pinfo}
+
+        if not weekly_dominant and intraday and freq != "10S" and rng.random() < 0.7:  # weekly modulation of the daily profile
             dow = np.floor(t / P).astype(int) % 7
             w = 1.0 + rng.normal(0, 0.05, 7)
             start = int(rng.integers(7))
@@ -149,9 +177,26 @@ class CalendarSeasonalGenerator(Generator):
         signal = level * (1.0 + trend) * profile * mult
 
         if kind == "solar":  # multiplicative cloud cover, exact zeros at night
-            cloud = np.clip(1 - np.abs(lfilter([1.0], [1.0, -0.9], rng.normal(0, rng.uniform(0.02, 0.15), length))), 0, 1)
-            y = np.clip(signal * cloud, 0.0, None)
-            lat["noise_regime"] = "solar_cloud"
+            if bool(self.params.get("solar_v2", False)):
+                # Combine fast cloud flicker with slower multi-hour / multi-day overcast fronts
+                fast_phi = float(rng.uniform(0.75, 0.95))
+                fast_sig = float(rng.uniform(0.02, 0.14))
+                c_fast = 1.0 - np.abs(lfilter([1.0], [1.0, -fast_phi], rng.normal(0, fast_sig, length)))
+                if rng.random() < 0.6:
+                    slow_phi_max = float(self.params.get("solar_slow_phi_max", 0.998))
+                    slow_phi_min = min(0.85, slow_phi_max - 0.02)
+                    slow_phi = float(rng.uniform(slow_phi_min, slow_phi_max))
+                    slow_sig = float(rng.uniform(0.01, 0.05))
+                    c_slow = np.clip(1.0 - np.abs(lfilter([1.0], [1.0, -slow_phi], rng.normal(0, slow_sig, length))), 0.25, 1.0)
+                    cloud = np.clip(c_fast * c_slow, 0.0, 1.0)
+                else:
+                    cloud = np.clip(c_fast, 0.0, 1.0)
+                y = np.where(profile > 0.0, np.clip(signal * cloud, 0.0, None), 0.0)
+                lat["noise_regime"] = "solar_cloud_v2"
+            else:
+                cloud = np.clip(1 - np.abs(lfilter([1.0], [1.0, -0.9], rng.normal(0, rng.uniform(0.02, 0.15), length))), 0, 1)
+                y = np.clip(signal * cloud, 0.0, None)
+                lat["noise_regime"] = "solar_cloud"
             hint = "medium"
             support = Support.NONNEGATIVE
         else:

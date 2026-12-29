@@ -272,6 +272,8 @@ def main() -> None:
     ap.add_argument("--patch-size", type=int, default=None, help="explicit patch size override for ForecasterV6")
     ap.add_argument("--multi-patch", nargs="*", default=None,
                     help="native multi-patch pro averaging as PATCH:MAX_CTX pairs (e.g. 4:2048 8:8192 16:32768)")
+    ap.add_argument("--smart-multi-patch", action=argparse.BooleanOptionalAction, default=True,
+                    help="filter multi-patch scales to >=4 patches and <=4x context ratio (default True)")
     ap.add_argument("--use-covariates", action=argparse.BooleanOptionalAction, default=False,
                     help="pass past_dynamic (PAST_ONLY) and known_dynamic (KNOWN_FUTURE) covariates to V6")
     ap.add_argument("--max-covariates", type=int, default=16)
@@ -306,6 +308,7 @@ def main() -> None:
         multivariate_group=args.multivariate_group,
         patch_size=args.patch_size,
         multi_patch=mp_specs,
+        smart_multi_patch=args.smart_multi_patch,
     )
     if args.ratein:
         from tsfm.benchmarks.ratein import ratein_predictor

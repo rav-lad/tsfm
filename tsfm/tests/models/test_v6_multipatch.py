@@ -15,7 +15,7 @@ import numpy as np
 import pyarrow as pa
 import torch
 
-from tsfm.benchmarks.predictor import model_predictor, parse_multi_patch
+from tsfm.benchmarks.predictor import _eligible_multi_patch_indices, model_predictor, parse_multi_patch
 from tsfm.data import Episode, Role, SyntheticEpisodeSource, collate_episodes, load_config
 from tsfm.data.real_corpus import pack_arrow_corpus
 from tsfm.data.validation import check_episode
@@ -283,4 +283,100 @@ def test_v6_bf16_amp_multivariate_forward_backward_and_trainer(tmp_path):
             tr = Trainer(tcfg)
             tr.train()
             assert tr.step == 2 and tr.skipped_steps == 0
+
+
+def test_v6_1_pure_univariate_preset_smart_multipatch_and_configs(tmp_path):
+    """Verify TSFM v6.1 (9.99M pure-univariate 12L multi-patch), smart multi-patch length rules,
+    selective inference, bf16 AMP on CPU/CUDA, and all 4 v6_1 YAML configs."""
+    cfg = MODEL_PRESETS["tsfm_v6_1"]
+    model = build_model(cfg)
+    n_params = model.num_parameters()
+    assert 9_800_000 <= n_params <= 10_000_000, f"unexpected tsfm_v6_1 param count: {n_params:,}"
+    assert model.patch_sizes == (4, 8, 16)
+    assert len(model.blocks) == 12
+    assert all(b.group_attn is None for b in model.blocks)
+
+    # Smart multi-patch scale eligibility rules across all sequence length regimes
+    specs = ((4, 2048), (8, 8192), (16, 32768))
+    assert _eligible_multi_patch_indices(20, specs, smart=True) == [0]          # yearly: p=4 only
+    assert _eligible_multi_patch_indices(48, specs, smart=True) == [0, 1]       # quarterly: p=4+8
+    assert _eligible_multi_patch_indices(500, specs, smart=True) == [0, 1, 2]   # monthly/daily: all 3
+    assert _eligible_multi_patch_indices(8192, specs, smart=True) == [0, 1, 2]  # up to 4*2048: all 3
+    assert _eligible_multi_patch_indices(16384, specs, smart=True) == [1, 2]    # 16K: drops p=4 (2048)!
+    assert _eligible_multi_patch_indices(50000, specs, smart=True) == [1, 2]    # 50K capped at 32K: p=8+16!
+    assert _eligible_multi_patch_indices(48, specs, smart=False) == [0, 1, 2]   # raw legacy rule
+
+    # Training patch selection also enforces >=4 patches on short L=32 (never samples p=16!)
+    tiny = build_model(MODEL_PRESETS["tiny_v6_1"]).train()
+    seen_32 = {tiny._choose_train_patch_size(32, torch.device("cpu")) for _ in range(40)}
+    assert 16 not in seen_32 and seen_32.issubset({4, 8})
+
+    # Smart multi-patch inference across mixed lengths (short L=20, mid L=120, long L=600)
+    tiny.eval()
+    pred = model_predictor(
+        tiny, "cpu", batch_size=8, symmetric=True, clip_nonnegative=True,
+        multi_patch=((4, 64), (8, 256), (16, 512)), smart_multi_patch=True,
+    )
+    rng = np.random.default_rng(77)
+    ctxs = [
+        np.abs(rng.normal(10.0, 1.0, 20).astype(np.float32)),   # only p=4
+        np.abs(rng.normal(10.0, 1.0, 120).astype(np.float32)),  # p=4+8+16
+        np.abs(rng.normal(10.0, 1.0, 400).astype(np.float32)),  # >4*64 -> p=8+16 only
+    ]
+    med, q = pred(ctxs, prediction_length=24, seasonality=12)
+    assert med.shape == (3, 24) and q.shape == (3, 24, 9)
+    assert np.isfinite(q).all() and (q >= 0.0).all() and (np.diff(q, axis=-1) >= -1e-5).all()
+
+    # Pure-univariate forward ignores non-target covariate channels cleanly & passes bf16 AMP
+    devices = ["cpu"] + (["cuda"] if torch.cuda.is_available() else [])
+    for dev in devices:
+        m_dev = build_model(MODEL_PRESETS["tiny_v6_1"]).to(dev).train()
+        batch = {k: v.to(dev) for k, v in _make_cov_batch(L=64, H=48, seed=19).items()}
+        inputs, _ = split_batch(batch)
+        with torch.amp.autocast(device_type=dev, dtype=torch.bfloat16):
+            out = m_dev(**inputs, patch_size=8)
+        assert out["prediction"].dtype == torch.float32 and torch.isfinite(out["quantiles"]).all()
+        (out["quantiles_model"] ** 2).mean().backward()
+
+        if dev == "cuda":
+            tr = Trainer(
+                TrainConfig(
+                    model="tiny_v6_1",
+                    data_config=str(CONFIG_DIR / "v6_1_stage1_synth.yaml"),
+                    run_dir=str(tmp_path / "v6_1_cuda_bf16"),
+                    total_episodes=16,
+                    batch_size=8,
+                    lr=1e-3,
+                    warmup_steps=1,
+                    num_workers=0,
+                    device="cuda",
+                    seed=0,
+                    log_every=1,
+                    eval_every=2,
+                    stop_after_steps=2,
+                    val_suites=[],
+                    amp_bf16=True,
+                    linear_loss_weight=0.20,
+                    linear_loss_clamp=10.0,
+                    short_horizon_weight=0.35,
+                    ema_decay=0.99,
+                )
+            )
+            tr.train()
+            assert tr.step == 2 and tr.skipped_steps == 0
+
+    # All 4 v6_1 YAML configs load, are pure univariate (C=1), and emit valid episodes
+    for name in (
+        "v6_1_stage1_synth.yaml",
+        "v6_1_stage2_synth_32k.yaml",
+        "v6_1_stage2_hybrid_32k.yaml",
+        "v6_1_stage3_polish.yaml",
+    ):
+        ycfg = load_config(CONFIG_DIR / name)
+        assert not ycfg["multivariate"]["enabled"]
+        src = SyntheticEpisodeSource(ycfg, split="debug", seed=5)
+        ep = src.episode(0, context_bucket=2)
+        assert ep.values.shape[0] == 1
+        check_episode(ep)
+
 

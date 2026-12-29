@@ -113,10 +113,11 @@ class ForecasterV6(nn.Module):
         avail = sorted(self.patch_sizes)
         if len(avail) == 1:
             return avail[0]
-        # Filter to scales that keep P <= 2048 (and >= 2 patches when possible)
-        eligible = [p for p in avail if (origin + p - 1) // p <= 2048]
+        # Filter to scales keeping P <= 2048 AND >= 4 patches (or finest scale) so short series
+        # (e.g. L=32) are never crushed into 2 coarse patches during training.
+        eligible = [p for p in avail if (origin + p - 1) // p <= 2048 and (origin >= 4 * p or p == avail[0])]
         if not eligible:
-            return avail[-1]
+            eligible = [p for p in avail if (origin + p - 1) // p <= 2048] or [avail[-1]]
         if origin <= 512:
             weight_map = {4: 0.50, 8: 0.35, 16: 0.15}
         elif origin <= 2048:
@@ -312,10 +313,11 @@ class ForecasterV6(nn.Module):
             self._choose_train_patch_size(origin, input_values.device) if self.training else self.default_patch_size
         )
 
-        valid_ch = channel_roles >= 0
+        has_group = bool(self.cfg.group_attention or self.cfg.group_layers)
         targets = channel_roles == Role.TARGET
+        valid_ch = (channel_roles >= 0) if has_group else targets
         roles_v = channel_roles[valid_ch].long()
-        is_kf = roles_v == Role.KNOWN_FUTURE
+        is_kf = (roles_v == Role.KNOWN_FUTURE) if has_group else torch.zeros_like(roles_v, dtype=torch.bool)
 
         x = input_values[..., :origin][valid_ch]
         observed = input_mask[..., :origin][valid_ch]

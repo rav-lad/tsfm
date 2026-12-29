@@ -117,6 +117,29 @@ MODEL_PRESETS: dict[str, ModelConfig] = {
         multi_patch_sizes=(4, 8, 16),
         group_layers=(1, 4, 7, 9),
     ),
+    # V6.1 (9.99M exact params = 9,985,094, 100% active at inference): Pure-Univariate 12-Layer
+    # Bidirectional Multi-Patch (p={4,8,16}, ctx<=32768). Removes GroupAttention dead weight (3/3
+    # negative MV ablations on GIFT-Eval) and reallocates 100% of params to 12L temporal backbone!
+    "tsfm_v6_1": ModelConfig(
+        patch_size=8,
+        d_model=256,
+        n_layers=12,
+        n_pred_layers=0,
+        n_heads=8,
+        ffn_hidden=656,
+        embed_hidden=256,
+        head_hidden=384,
+        rope_base=100_000.0,
+        quantiles=QUANTILES_21,
+        unified_asymmetric=True,
+        dual_scale=True,
+        local_window=256,
+        out_conv_kernel=5,
+        diff_channel=True,
+        group_attention=False,
+        multi_patch_sizes=(4, 8, 16),
+        group_layers=(),
+    ),
     "tiny": ModelConfig(d_model=128, n_layers=4, n_pred_layers=2, n_heads=2, ffn_hidden=384,
                         embed_hidden=256, head_hidden=256),  # for tests and smoke runs
     "tiny_v2": ModelConfig(
@@ -227,6 +250,26 @@ MODEL_PRESETS: dict[str, ModelConfig] = {
         group_attention=True,
         multi_patch_sizes=(4, 8, 16),
         group_layers=(1, 3),
+    ),
+    "tiny_v6_1": ModelConfig(
+        patch_size=8,
+        d_model=128,
+        n_layers=4,
+        n_pred_layers=0,
+        n_heads=4,
+        ffn_hidden=320,
+        embed_hidden=128,
+        head_hidden=192,
+        rope_base=100_000.0,
+        quantiles=QUANTILES_21,
+        unified_asymmetric=True,
+        dual_scale=True,
+        local_window=64,
+        out_conv_kernel=5,
+        diff_channel=True,
+        group_attention=False,
+        multi_patch_sizes=(4, 8, 16),
+        group_layers=(),
     ),
 }
 

@@ -1,0 +1,51 @@
+# TSFM v6.1 Stage 1 (Shared 100% pure synthetic pretrain for 9.99M Pure-Univariate 12L Multi-Patch):
+# - ZERO GroupAttention overhead -> 100% of 9.99M params on 12-layer temporal Transformer, 4x faster GPU throughput!
+# - Discrete patch-aligned buckets 32..8192 (divisible by 4, 8 and 16 -> FlashAttention-2!)
+# - Balanced horizons 8..1024 paired with --linear-loss-weight 0.20 (clamp 10) + --short-horizon-weight 0.35
+extends: v4_pretrain.yaml
+overrides:
+  seed: 20261230
+  stage: v6_1_stage1_synth
+  curriculum:
+    milestones: null
+    total_episodes: 8000000
+  sequence:
+    context_lengths:
+      32: 0.04
+      64: 0.06
+      128: 0.08
+      256: 0.10
+      512: 0.14
+      1024: 0.16
+      2048: 0.18
+      4096: 0.14
+      8192: 0.10
+    horizons: {8: 0.05, 16: 0.07, 24: 0.08, 48: 0.12, 96: 0.14, 192: 0.14, 336: 0.14, 720: 0.15, 1024: 0.11}
+    bucket_contexts_per_batch: true
+  multivariate:
+    enabled: false
+  generator_mix:
+    trend_seasonal: 0.05
+    complex_periodic: 0.045
+    gaussian_process: 0.03
+    autoregressive: 0.065
+    regime_sde: 0.08
+    events_counts: 0.03
+    composite: 0.22
+    calendar_seasonal: 0.20
+    cauker: 0.28
+  univariate_generators:
+    calendar_seasonal:
+      realistic_solar: true
+      solar_v2: true
+      solar_slow_phi_max: 0.93
+      weekly_only_prob: 0.25
+      min_cycles: 1.05
+    composite:
+      ets_llt_prob: 0.26
+      tsmixup_prob: 0.44
+      var_channel_prob: 0.18
+      tsmixup_max_k: 4
+      thermal_ema_prob: 0.30
+      damped_rw: true
+      heavy_tail_ets: true

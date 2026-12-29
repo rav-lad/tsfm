@@ -202,12 +202,40 @@ def parse_multi_patch(specs: list[str] | None) -> tuple[tuple[int, int], ...]:
     return tuple(out)
 
 
+def _eligible_multi_patch_indices(
+    L: int,
+    multi_patch: tuple[tuple[int, int], ...],
+    smart: bool = True,
+) -> list[int]:
+    """Select which ``(patch_size, max_ctx)`` passes participate for a series of length ``L``.
+
+    With ``smart=True``:
+    - requires ``L >= 4 * p`` (or finest patch ``p_min``) so short series (e.g. yearly L=20)
+      are never crushed into 1-2 blurry coarse patches;
+    - requires ``min(L, ctx_max) <= 4 * ctx_p`` (or coarsest context ``ctx_max``) so a short-ctx
+      fine pass like ``p=4 (2048)`` never dilutes a 16K-32K high-frequency series.
+    """
+    if not smart:
+        elig = [j for j, (p, _) in enumerate(multi_patch) if L >= 2 * p]
+        return elig or [0]
+    p_min = min(p for p, _ in multi_patch)
+    ctx_max = max(c for _, c in multi_patch)
+    L_eff = min(L, ctx_max)
+    elig = [
+        j
+        for j, (p, c) in enumerate(multi_patch)
+        if (L >= 4 * p or p == p_min) and (L_eff <= 4 * c or c == ctx_max)
+    ]
+    return elig or [0]
+
+
 def model_predictor(model: nn.Module, device: str | torch.device = "cpu", batch_size: int = 256,
                     max_context: int = 1024, pad_to_multiple: int = 32, symmetric: bool = True,
                     context_ensemble: tuple[int, ...] = (), full_horizon: bool = False,
                     clip_nonnegative: bool = False, multivariate_group: bool = False,
                     max_group_size: int = 32, patch_size: int | None = None,
-                    multi_patch: tuple[tuple[int, int], ...] = ()) -> Predictor:
+                    multi_patch: tuple[tuple[int, int], ...] = (),
+                    smart_multi_patch: bool = True) -> Predictor:
     model = model.to(device).eval()
     min_horizon = getattr(getattr(model, "cfg", None), "max_horizon", 0) if full_horizon else 0
     levels = tuple(getattr(model, "quantile_levels", ()) or ())
@@ -367,19 +395,25 @@ def model_predictor(model: nn.Module, device: str | torch.device = "cpu", batch_
         item_ids: list[str] | None = None,
     ):
         if multi_patch:
-            lens = np.array([len(c) for c in contexts], dtype=np.int64)
-            runs = [(p, predict_once(contexts, prediction_length, ctx_p, item_ids=item_ids, p_override=p))
-                    for p, ctx_p in multi_patch]
-            out = np.zeros_like(runs[0][1][0])
-            q_out = np.zeros_like(runs[0][1][1]) if gift_idx is not None else None
-            for i in range(len(contexts)):
-                L = int(lens[i])
-                elig = [r for p, r in runs if L >= 2 * p]
-                if not elig:
-                    elig = [runs[0][1]]
-                out[i] = np.mean([r[0][i] for r in elig], axis=0)
-                if q_out is not None:
-                    q_out[i] = np.mean([r[1][i] for r in elig], axis=0)
+            n_ctx = len(contexts)
+            elig_lists = [_eligible_multi_patch_indices(len(c), multi_patch, smart_multi_patch) for c in contexts]
+            out = np.zeros((n_ctx, prediction_length), np.float32)
+            q_out = np.zeros((n_ctx, prediction_length, len(QUANTILES)), np.float32) if gift_idx is not None else None
+            counts = np.zeros(n_ctx, np.float32)
+            for j, (p, ctx_p) in enumerate(multi_patch):
+                sub_idxs = [i for i, el in enumerate(elig_lists) if j in el]
+                if not sub_idxs:
+                    continue
+                sub_ctxs = [contexts[i] for i in sub_idxs]
+                sub_ids = [item_ids[i] for i in sub_idxs] if item_ids is not None else None
+                p_med, p_q = predict_once(sub_ctxs, prediction_length, ctx_p, item_ids=sub_ids, p_override=p)
+                out[sub_idxs] += p_med
+                if q_out is not None and p_q is not None:
+                    q_out[sub_idxs] += p_q
+                counts[sub_idxs] += 1.0
+            out /= np.maximum(counts, 1.0)[:, None]
+            if q_out is not None:
+                q_out /= np.maximum(counts, 1.0)[:, None, None]
             ctx_cap = max(ctx_p for _, ctx_p in multi_patch)
             _apply_clip_1d(contexts, out, q_out, ctx_cap)
             return out if q_out is None else (out, q_out)
@@ -398,19 +432,28 @@ def model_predictor(model: nn.Module, device: str | torch.device = "cpu", batch_
         seasonality: int,
     ):
         if multi_patch:
-            lens = np.array([len(it[0][0]) for it in items], dtype=np.int64)
-            runs = [(p, predict_covariates_once(items, prediction_length, ctx_p, p_override=p))
-                    for p, ctx_p in multi_patch]
-            out = np.zeros_like(runs[0][1][0])
-            q_out = np.zeros_like(runs[0][1][1]) if gift_idx is not None else None
-            for i in range(len(items)):
-                L = int(lens[i])
-                elig = [r for p, r in runs if L >= 2 * p]
-                if not elig:
-                    elig = [runs[0][1]]
-                out[i] = np.mean([r[0][i] for r in elig], axis=0)
-                if q_out is not None:
-                    q_out[i] = np.mean([r[1][i] for r in elig], axis=0)
+            n_it = len(items)
+            n_t = len(items[0][0])
+            elig_lists = [_eligible_multi_patch_indices(len(it[0][0]), multi_patch, smart_multi_patch) for it in items]
+            out = np.zeros((n_it, n_t, prediction_length), np.float32)
+            q_out = (
+                np.zeros((n_it, n_t, prediction_length, len(QUANTILES)), np.float32)
+                if gift_idx is not None else None
+            )
+            counts = np.zeros(n_it, np.float32)
+            for j, (p, ctx_p) in enumerate(multi_patch):
+                sub_idxs = [i for i, el in enumerate(elig_lists) if j in el]
+                if not sub_idxs:
+                    continue
+                sub_items = [items[i] for i in sub_idxs]
+                p_med, p_q = predict_covariates_once(sub_items, prediction_length, ctx_p, p_override=p)
+                out[sub_idxs] += p_med
+                if q_out is not None and p_q is not None:
+                    q_out[sub_idxs] += p_q
+                counts[sub_idxs] += 1.0
+            out /= np.maximum(counts, 1.0)[:, None, None]
+            if q_out is not None:
+                q_out /= np.maximum(counts, 1.0)[:, None, None, None]
             ctx_cap = max(ctx_p for _, ctx_p in multi_patch)
         else:
             out, q_out = predict_covariates_once(items, prediction_length, max_context, p_override=patch_size)

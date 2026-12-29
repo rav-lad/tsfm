@@ -1,0 +1,9 @@
+# TSFM v6.1 Branch B Stage 2 (Model B: TSFM-v6.1-Hybrid, 9.99M, ~67 GB GiftEvalPretrain + ctx=32,768):
+# - Pure univariate (no GroupAttention overhead) -> fast 6.0M episodes on 86/87 real families!
+extends: v6_1_stage2_synth_32k.yaml
+overrides:
+  seed: 20270101
+  stage: v6_1_stage2_hybrid_32k
+  curriculum:
+    milestones: null
+    total_episodes: 6000000

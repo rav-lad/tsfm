@@ -58,7 +58,8 @@ def _predictor(args):
                            multivariate_group=args.multivariate_group,
                            max_group_size=args.max_group_size,
                            patch_size=args.patch_size,
-                           multi_patch=mp_specs)
+                           multi_patch=mp_specs,
+                           smart_multi_patch=args.smart_multi_patch)
     if args.ratein:
         from tsfm.benchmarks.ratein import ratein_predictor
         pred = ratein_predictor(
@@ -144,6 +145,8 @@ def main() -> None:
                     help="explicit patch size override for ForecasterV6 multi-patch models (e.g. 4, 8, 16)")
     ap.add_argument("--multi-patch", nargs="*", default=None,
                     help="native multi-patch pro averaging as PATCH:MAX_CTX pairs (e.g. 4:2048 8:8192 16:32768)")
+    ap.add_argument("--smart-multi-patch", action=argparse.BooleanOptionalAction, default=True,
+                    help="filter multi-patch scales to >=4 patches and <=4x context ratio (default True)")
     ap.add_argument("--symmetric", action=argparse.BooleanOptionalAction, default=True,
                     help="also forecast -x and average the reflected forecast (2x inference cost)")
     ap.add_argument("--full-horizon", action="store_true",

@@ -34,24 +34,41 @@ FIELDS = ("dataset", "MASE", "ND", "WQL", "MAE", "n_instances", "prediction_leng
 def _predictor(args):
     if args.model in BASELINES:
         return BASELINES[args.model], args.model
-    from tsfm.benchmarks.predictor import model_predictor
+    from tsfm.benchmarks.predictor import model_predictor, parse_multi_patch
     from tsfm.training.trainer import load_model, resolve_device
 
     device = resolve_device(args.device)
     model = load_model(args.model, device)
+    mp_specs = parse_multi_patch(args.multi_patch)
     name = args.name or ("_".join(Path(args.model).with_suffix("").parts[-2:]) + ("_sym" if args.symmetric else "")
                          + ("_ctx" + "-".join(map(str, args.context_ensemble)) if args.context_ensemble else "")
+                         + ("_mp" + "-".join(str(p) for p, _ in mp_specs) if mp_specs else "")
+                         + (f"_p{args.patch_size}" if args.patch_size else "")
                          + ("_fh" if args.full_horizon else "")
                          + ("_clip0" if args.clip_nonnegative else "")
                          + ("_mv" if args.multivariate_group else ""))
     print(f"{args.model}: {model.num_parameters():,} params on {device} | symmetric averaging {args.symmetric}"
-          f" | context ensemble {args.context_ensemble or '-'} | full horizon {args.full_horizon}"
-          f" | clip nonnegative {args.clip_nonnegative} | multivariate group {args.multivariate_group}")
-    return model_predictor(model, device, args.batch_size, args.max_context, symmetric=args.symmetric,
+          f" | context ensemble {args.context_ensemble or '-'} | multi-patch {mp_specs or '-'}"
+          f" | patch override {args.patch_size or '-'} | full horizon {args.full_horizon}"
+          f" | clip nonnegative {args.clip_nonnegative} | multivariate group {args.multivariate_group}"
+          f" | ratein {args.ratein}")
+    pred = model_predictor(model, device, args.batch_size, args.max_context, symmetric=args.symmetric,
                            context_ensemble=tuple(args.context_ensemble or ()), full_horizon=args.full_horizon,
                            clip_nonnegative=args.clip_nonnegative,
                            multivariate_group=args.multivariate_group,
-                           max_group_size=args.max_group_size), name
+                           max_group_size=args.max_group_size,
+                           patch_size=args.patch_size,
+                           multi_patch=mp_specs)
+    if args.ratein:
+        from tsfm.benchmarks.ratein import ratein_predictor
+        pred = ratein_predictor(
+            pred, max_context=args.max_context, tau=args.ratein_tau,
+            base_bonus=args.ratein_base_bonus, n_bt_windows=args.ratein_windows,
+            clip_nonnegative=args.clip_nonnegative,
+        )
+        if not args.name:
+            name += "_ratein"
+    return pred, name
 
 
 def _report(name: str, rows: list[dict], partial: bool) -> str:
@@ -123,6 +140,10 @@ def main() -> None:
     ap.add_argument("--max-context", type=int, default=1024)
     ap.add_argument("--context-ensemble", type=int, nargs="*",
                     help="average the forecasts made with these context lengths (replaces --max-context)")
+    ap.add_argument("--patch-size", type=int, default=None,
+                    help="explicit patch size override for ForecasterV6 multi-patch models (e.g. 4, 8, 16)")
+    ap.add_argument("--multi-patch", nargs="*", default=None,
+                    help="native multi-patch pro averaging as PATCH:MAX_CTX pairs (e.g. 4:2048 8:8192 16:32768)")
     ap.add_argument("--symmetric", action=argparse.BooleanOptionalAction, default=True,
                     help="also forecast -x and average the reflected forecast (2x inference cost)")
     ap.add_argument("--full-horizon", action="store_true",
@@ -134,6 +155,11 @@ def main() -> None:
                     help="group aligned variates of multivariate GIFT-Eval items for cross-channel inference")
     ap.add_argument("--max-group-size", type=int, default=32,
                     help="maximum variates per multivariate group (default 32 covers all GIFT-Eval datasets)")
+    ap.add_argument("--ratein", action=argparse.BooleanOptionalAction, default=False,
+                    help="enable parameter-free per-series multi-rate + multi-context causal backtest blending")
+    ap.add_argument("--ratein-tau", type=float, default=0.08, help="softmax temperature for RateIN backtest weights")
+    ap.add_argument("--ratein-base-bonus", type=float, default=0.05, help="relative prior bonus for native base view")
+    ap.add_argument("--ratein-windows", type=int, default=2, help="number of non-overlapping causal backtest windows")
     ap.add_argument("--save-preds", help="directory for each config's forecasts (.npz), for external re-scoring")
     args = ap.parse_args()
 

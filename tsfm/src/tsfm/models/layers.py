@@ -53,10 +53,13 @@ class SwiGLU(nn.Module):
 
 
 def rope(x: Tensor, positions: Tensor, base: float) -> Tensor:
-    """Rotary embedding on the last dim of ``x`` [N, heads, P, head_dim]."""
+    """Rotary embedding on the last dim of ``x`` [N, heads, P, head_dim].
+    ``positions`` may be [P] (shared across batch) or [N, P] (per-sequence)."""
     half = x.shape[-1] // 2
     freqs = base ** (-torch.arange(half, device=x.device, dtype=torch.float32) / half)
-    angles = positions.to(torch.float32)[:, None] * freqs  # [P, half]
+    angles = positions.to(torch.float32)[..., None] * freqs  # [P, half] or [N, P, half]
+    if angles.ndim == 3:
+        angles = angles[:, None, :, :]  # [N, 1, P, half]
     cos, sin = angles.cos().to(x.dtype), angles.sin().to(x.dtype)
     x1, x2 = x[..., :half], x[..., half:]
     return torch.cat([x1 * cos - x2 * sin, x1 * sin + x2 * cos], dim=-1)
@@ -104,7 +107,7 @@ class GroupAttention(nn.Module):
     channel padding, ensuring exact train/eval consistency for univariate series.
     """
 
-    def __init__(self, cfg: ModelConfig) -> None:
+    def __init__(self, cfg: ModelConfig, gate_init: float = 0.0) -> None:
         super().__init__()
         if cfg.d_model % cfg.n_heads:
             raise ValueError("d_model must be divisible by n_heads")
@@ -112,7 +115,7 @@ class GroupAttention(nn.Module):
         self.norm = nn.RMSNorm(cfg.d_model)
         self.qkv = nn.Linear(cfg.d_model, 3 * cfg.d_model, bias=False)
         self.out = nn.Linear(cfg.d_model, cfg.d_model, bias=False)
-        self.gate = nn.Parameter(torch.zeros(cfg.d_model))
+        self.gate = nn.Parameter(torch.full((cfg.d_model,), float(gate_init)))
 
     def forward(self, hz_valid: Tensor, valid_ch: Tensor) -> Tensor:
         """``hz_valid`` [N_valid, T, D], ``valid_ch`` [B, C] bool -> [N_valid, T, D]."""
@@ -147,9 +150,9 @@ class GroupAttention(nn.Module):
         delta = torch.tanh(self.gate).to(o.dtype) * o
         delta = delta * grp_mask[:, :, None, None].to(o.dtype)
 
-        out_dense = hz_valid.new_zeros(B, C, T, D)
+        out_dense = delta.new_zeros(B, C, T, D)
         out_dense[has_group] = delta
-        return hz_valid + out_dense[valid_ch]
+        return hz_valid + out_dense[valid_ch].to(hz_valid.dtype)
 
 
 class AsymmetricBlock(nn.Module):
@@ -167,7 +170,7 @@ class AsymmetricBlock(nn.Module):
     each patch position independently (preserving strict ``K``-invariance).
     """
 
-    def __init__(self, cfg: ModelConfig, use_group_attn: bool = False) -> None:
+    def __init__(self, cfg: ModelConfig, use_group_attn: bool = False, gate_init: float = 0.0) -> None:
         super().__init__()
         if cfg.d_model % cfg.n_heads:
             raise ValueError("d_model must be divisible by n_heads")
@@ -176,7 +179,7 @@ class AsymmetricBlock(nn.Module):
         self.norm1 = nn.RMSNorm(cfg.d_model)
         self.qkv = nn.Linear(cfg.d_model, 3 * cfg.d_model, bias=False)
         self.out = nn.Linear(cfg.d_model, cfg.d_model, bias=False)
-        self.group_attn = GroupAttention(cfg) if use_group_attn else None
+        self.group_attn = GroupAttention(cfg, gate_init=gate_init) if use_group_attn else None
         self.norm2 = nn.RMSNorm(cfg.d_model)
         self.ffn = SwiGLU(cfg.d_model, cfg.ffn_hidden)
 
@@ -186,7 +189,7 @@ class AsymmetricBlock(nn.Module):
         z: Tensor,
         pos_h: Tensor,
         pos_z: Tensor,
-        key_mask: Tensor,
+        key_mask: Tensor | None,
         z_mask: Tensor,
         valid_ch: Tensor | None = None,
     ) -> tuple[Tensor, Tensor]:
@@ -205,8 +208,12 @@ class AsymmetricBlock(nn.Module):
         qh, qz = q[:, :, :P], q[:, :, P:]
         kh, vh = k[:, :, :P], v[:, :, :P]
 
-        # Context: pure bidirectional self-attention over history only
-        oh = F.scaled_dot_product_attention(qh, kh, vh, attn_mask=key_mask[:, None, None, :])
+        # Context: pure bidirectional self-attention over history only.
+        # When key_mask is None (all patches real), attn_mask=None hits FlashAttention-2 directly!
+        if key_mask is None:
+            oh = F.scaled_dot_product_attention(qh, kh, vh)
+        else:
+            oh = F.scaled_dot_product_attention(qh, kh, vh, attn_mask=key_mask[:, None, None, :])
         # Queries: cross-attention over context + causal self-attention over future queries
         oz = F.scaled_dot_product_attention(qz, k, v, attn_mask=z_mask)
 

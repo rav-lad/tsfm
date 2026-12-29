@@ -1,4 +1,6 @@
 from .forecaster import Forecaster, ModelConfig
+from .forecaster_v5 import ForecasterV5
+from .forecaster_v6 import ForecasterV6
 from .layers import QUANTILES, QUANTILES_21
 
 # Named architectures selectable from the training CLI (``--model``).
@@ -53,7 +55,7 @@ MODEL_PRESETS: dict[str, ModelConfig] = {
         group_attention=True,
         group_every=2,
     ),
-    "tsfm_v4": ModelConfig(  # ~14.3M: 12L x 10H (d=320, ffn=896), patch=8, dual-scale + diff velocity channel, 21Q
+    "tsfm_v4": ModelConfig(  # ~15.8M: 12L x 10H (d=320, ffn=896), patch=8, dual-scale + diff velocity channel, 21Q
         patch_size=8,
         d_model=320,
         n_layers=12,
@@ -69,6 +71,51 @@ MODEL_PRESETS: dict[str, ModelConfig] = {
         local_window=256,
         out_conv_kernel=5,
         diff_channel=True,
+    ),
+    "tsfm_v5": ModelConfig(  # ~10.1M: Causal DHF + Context GroupAttention, 10L x 8H (d=256, ffn=704), patch=8, 21Q
+        patch_size=8,
+        d_model=256,
+        n_layers=10,
+        n_pred_layers=0,
+        n_heads=8,
+        ffn_hidden=704,
+        embed_hidden=384,
+        head_hidden=384,
+        rope_base=100_000.0,
+        quantiles=QUANTILES_21,
+        unified_asymmetric=True,
+        dual_scale=True,
+        local_window=256,
+        out_conv_kernel=5,
+        diff_channel=True,
+        group_attention=True,
+        group_every=2,
+        causal_dhf=True,
+        dhf_n_origins=4,
+        dhf_short_patches=6,
+        dhf_aux_patches=3,
+    ),
+    # V6 (~9.93M params, 100% active at inference): Bidirectional Multi-Patch (p={4,8,16}, ctx<=32768)
+    # + Bidirectional Variate/Covariate GroupAttention (h & z, blocks 1,4,7,9) + KNOWN_FUTURE support!
+    "tsfm_v6": ModelConfig(
+        patch_size=8,
+        d_model=256,
+        n_layers=10,
+        n_pred_layers=0,
+        n_heads=8,
+        ffn_hidden=720,
+        embed_hidden=256,
+        head_hidden=384,
+        rope_base=100_000.0,
+        quantiles=QUANTILES_21,
+        unified_asymmetric=True,
+        dual_scale=True,
+        local_window=256,
+        out_conv_kernel=5,
+        diff_channel=True,
+        group_attention=True,
+        multi_patch_sizes=(4, 8, 16),
+        group_layers=(1, 4, 7, 9),
     ),
     "tiny": ModelConfig(d_model=128, n_layers=4, n_pred_layers=2, n_heads=2, ffn_hidden=384,
                         embed_hidden=256, head_hidden=256),  # for tests and smoke runs
@@ -138,6 +185,49 @@ MODEL_PRESETS: dict[str, ModelConfig] = {
         out_conv_kernel=5,
         diff_channel=True,
     ),
+    "tiny_v5": ModelConfig(
+        patch_size=8,
+        d_model=128,
+        n_layers=4,
+        n_pred_layers=0,
+        n_heads=4,
+        ffn_hidden=320,
+        embed_hidden=256,
+        head_hidden=256,
+        rope_base=100_000.0,
+        quantiles=QUANTILES_21,
+        unified_asymmetric=True,
+        dual_scale=True,
+        local_window=64,
+        out_conv_kernel=5,
+        diff_channel=True,
+        group_attention=True,
+        group_every=2,
+        causal_dhf=True,
+        dhf_n_origins=3,
+        dhf_short_patches=4,
+        dhf_aux_patches=2,
+    ),
+    "tiny_v6": ModelConfig(
+        patch_size=8,
+        d_model=128,
+        n_layers=4,
+        n_pred_layers=0,
+        n_heads=4,
+        ffn_hidden=320,
+        embed_hidden=128,
+        head_hidden=192,
+        rope_base=100_000.0,
+        quantiles=QUANTILES_21,
+        unified_asymmetric=True,
+        dual_scale=True,
+        local_window=64,
+        out_conv_kernel=5,
+        diff_channel=True,
+        group_attention=True,
+        multi_patch_sizes=(4, 8, 16),
+        group_layers=(1, 3),
+    ),
 }
 
 # Options of earlier research code still stored in old checkpoints, with the only value
@@ -146,8 +236,10 @@ _REMOVED = {"arch": "jepa", "use_jepa": False, "anchor_last": True, "normalizati
             "gated_attn": False, "causal_encoder": False, "dense_weight": 0.0, "anchor_mix": False}
 
 
-def build_model(cfg: ModelConfig) -> Forecaster:
-    return Forecaster(cfg)
+def build_model(cfg: ModelConfig) -> Forecaster | ForecasterV5 | ForecasterV6:
+    if cfg.multi_patch_sizes:
+        return ForecasterV6(cfg)
+    return ForecasterV5(cfg) if cfg.causal_dhf else Forecaster(cfg)
 
 
 def config_from_dict(d: dict) -> ModelConfig:
@@ -158,7 +250,21 @@ def config_from_dict(d: dict) -> ModelConfig:
         if value != supported:
             raise ValueError(f"checkpoint of a removed variant ({key}={value!r}): see the git tag archive-research")
     d["quantiles"] = tuple(d.get("quantiles", ()))
+    if "multi_patch_sizes" in d:
+        d["multi_patch_sizes"] = tuple(d["multi_patch_sizes"])
+    if "group_layers" in d:
+        d["group_layers"] = tuple(d["group_layers"])
     return ModelConfig(**d)
 
 
-__all__ = ["MODEL_PRESETS", "QUANTILES", "QUANTILES_21", "Forecaster", "ModelConfig", "build_model", "config_from_dict"]
+__all__ = [
+    "MODEL_PRESETS",
+    "QUANTILES",
+    "QUANTILES_21",
+    "Forecaster",
+    "ForecasterV5",
+    "ForecasterV6",
+    "ModelConfig",
+    "build_model",
+    "config_from_dict",
+]

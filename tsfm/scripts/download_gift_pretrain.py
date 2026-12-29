@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 from collections import defaultdict
 from pathlib import Path
 
@@ -28,6 +29,7 @@ def select_shards(
     max_total_gb: float,
     max_mb_per_subset: float,
     max_shards_per_subset: int,
+    climate_max_mb: float | None = None,
 ) -> tuple[list[str], dict[str, int]]:
     api = HfApi()
     by_family: dict[str, list[tuple[str, int]]] = defaultdict(list)
@@ -43,20 +45,22 @@ def select_shards(
     if not by_family:
         raise RuntimeError(f"no .arrow shards discovered in {REPO_ID}")
 
-    # Sort canonical families by smallest shard first so every non-climate dataset
-    # (energy, traffic, retail, finance, health, cloudops) is included before giant grids.
+    # Sort canonical families by total size (non-climate first) so every diverse dataset
+    # (energy, traffic, retail, finance, health, cloudops) gets 100% coverage before giant grids.
     family_order = sorted(
         by_family.items(),
-        key=lambda kv: (min(sz for _, sz in kv[1]), kv[0]),
+        key=lambda kv: (kv[0] in ("cmip6", "era5"), sum(sz for _, sz in kv[1]), kv[0]),
     )
     max_total_bytes = int(max_total_gb * (1024**3))
     max_sub_bytes = int(max_mb_per_subset * (1024**2))
+    clim_bytes = int(climate_max_mb * (1024**2)) if climate_max_mb is not None else max_sub_bytes
 
     selected: list[str] = []
     fam_bytes: dict[str, int] = {}
     total_bytes = 0
 
     for family, shards in family_order:
+        cap_bytes = clim_bytes if family in ("cmip6", "era5") else max_sub_bytes
         # Spread picks across sorted shards (e.g. earliest & latest years for era5/cmip6/largest)
         shards.sort(key=lambda pair: pair[0])
         if len(shards) > max_shards_per_subset:
@@ -68,7 +72,7 @@ def select_shards(
         for path, size in shards:
             if taken_cnt >= max_shards_per_subset:
                 break
-            if taken_cnt > 0 and taken_sub + size > max_sub_bytes:
+            if taken_cnt > 0 and taken_sub + size > cap_bytes:
                 break
             if total_bytes + size > max_total_bytes:
                 if taken_cnt > 0 or size > 32 * 1024 * 1024:
@@ -95,6 +99,13 @@ def main() -> None:
     ap.add_argument("--max-mb-per-subset", type=float, default=200.0)
     ap.add_argument("--max-shards-per-subset", type=int, default=2)
     ap.add_argument("--max-series-per-subset", type=int, default=25_000)
+    ap.add_argument("--climate-max-mb", type=float, default=None,
+                    help="separate per-family MB cap for giant climate grids (cmip6/era5)")
+    ap.add_argument("--preserve-multivariate", action="store_true",
+                    help="keep native 2D [D, T] multivariate items intact instead of flattening")
+    ap.add_argument("--max-group-channels", type=int, default=16)
+    ap.add_argument("--delete-arrow-after-pack", action="store_true",
+                    help="delete downloaded raw .arrow shards after packed memmap is written")
     ap.add_argument("--pack-only", action="store_true")
     ap.add_argument("--force", action="store_true")
     args = ap.parse_args()
@@ -110,6 +121,7 @@ def main() -> None:
             max_total_gb=args.max_total_gb,
             max_mb_per_subset=args.max_mb_per_subset,
             max_shards_per_subset=args.max_shards_per_subset,
+            climate_max_mb=args.climate_max_mb,
         )
         arrow_dir.mkdir(parents=True, exist_ok=True)
         snapshot_download(
@@ -127,11 +139,16 @@ def main() -> None:
         arrow_root=arrow_dir,
         out_dir=packed_dir,
         max_series_per_subset=args.max_series_per_subset,
+        preserve_multivariate=args.preserve_multivariate,
+        max_group_channels=args.max_group_channels,
     )
     print(
-        f"packed {manifest['n_series']:,} series across {manifest['n_subsets']} subsets "
-        f"({manifest['size_mb']:.1f} MB) -> {packed_dir}"
+        f"packed {manifest['n_series']:,} items ({manifest.get('n_mv_items', 0):,} multivariate) "
+        f"across {manifest['n_subsets']} subsets ({manifest['size_mb']:.1f} MB) -> {packed_dir}"
     )
+    if args.delete_arrow_after_pack and arrow_dir.exists():
+        shutil.rmtree(arrow_dir)
+        print(f"deleted raw arrow cache {arrow_dir}")
 
 
 if __name__ == "__main__":

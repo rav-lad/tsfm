@@ -73,6 +73,10 @@ class TrainConfig:
     real_corpus_dir: str | None = None  # optional packed real corpus (e.g. Salesforce/GiftEvalPretrain)
     real_mix_prob: float = 0.0  # fraction of training episodes drawn from real_corpus_dir
     real_subsample_prob: float = 0.0  # probability of 2x/3x/4x/6x temporal decimation on long real series
+    real_mv_prob: float = 0.0  # fraction of real draws sampled as native [D, T] multivariate groups (V5)
+    dhf_loss_weight: float = 0.50  # weight of interior sampled DHF query origins (ForecasterV5)
+    dhf_aux_weight: float = 0.25  # weight of dense per-patch auxiliary short-horizon head (ForecasterV5)
+    short_horizon_weight: float = 0.0  # extra weight on near-horizon steps [:48] and [:16] of every long batch
 
 
 def resolve_device(device: str) -> torch.device:
@@ -256,7 +260,140 @@ class Trainer:
         print(f"resumed from {path} at step {self.step}")
 
     # ------------------------------------------------------------------ loop
-    def loss(self, out: dict[str, torch.Tensor], labels: dict[str, torch.Tensor]) -> torch.Tensor:
+    def _hybrid_pinball(
+        self,
+        q_m: torch.Tensor,
+        y_raw: torch.Tensor,
+        mask: torch.Tensor,
+        loc: torch.Tensor,
+        scale: torch.Tensor,
+    ) -> torch.Tensor:
+        """Asinh + optional linear pinball loss on flat rows: q_m [R, H, Q], y_raw/mask [R, H], loc/scale [R]."""
+        per_series = self.cfg.loss_reduction == "series"
+        y_m = self.model.to_model_space(y_raw, loc, scale)
+        loss_m = masked_pinball(
+            q_m.unsqueeze(1), y_m.unsqueeze(1), mask.unsqueeze(1), self.model.quantile_levels, per_series=per_series
+        )
+        w_lin = float(self.cfg.linear_loss_weight)
+        if w_lin > 0.0:
+            z_true = (y_raw - loc[:, None]) / scale[:, None]
+            z_pred = torch.sinh(q_m.clamp(-6.0, 6.0))
+            lin_mask = mask & (z_true.abs() <= float(self.cfg.linear_loss_clamp))
+            if lin_mask.any():
+                loss_lin = masked_pinball(
+                    z_pred.unsqueeze(1),
+                    z_true.unsqueeze(1),
+                    lin_mask.unsqueeze(1),
+                    self.model.quantile_levels,
+                    per_series=per_series,
+                )
+                return (1.0 - w_lin) * loss_m + w_lin * loss_lin
+        return loss_m
+
+    def _dhf_losses(
+        self,
+        pack: dict[str, torch.Tensor],
+        labels: dict[str, torch.Tensor],
+        inputs: dict[str, torch.Tensor],
+    ) -> torch.Tensor:
+        """Vectorized multi-origin DHF query loss + dense per-patch short-horizon auxiliary loss."""
+        p = self.model.cfg.patch_size
+        valid_ch = pack["valid_ch"]
+        is_target = pack["target_in_valid"]  # [N]
+        origin = int(pack["origin"].item())
+        pad = int(pack["pad"].item())
+
+        # Reconstruct full padded ground-truth timeline [N, pad + origin + H] from history + labels
+        hist_v = inputs["input_values"][..., :origin][valid_ch].float()
+        hist_m = (inputs["input_mask"][..., :origin] & inputs["padding_mask"][..., :origin])[valid_ch]
+        fut_v = labels["target_future"][valid_ch].float()
+        fut_m = labels["loss_mask"][valid_ch]
+
+        extra_r = max(
+            self.model.cfg.dhf_short_patches * p,
+            self.model.cfg.dhf_aux_patches * p,
+        )
+        y_full = torch.cat(
+            [
+                hist_v.new_zeros(hist_v.shape[0], pad),
+                hist_v,
+                fut_v,
+                hist_v.new_zeros(hist_v.shape[0], extra_r),
+            ],
+            dim=-1,
+        )
+        m_full = torch.cat(
+            [
+                hist_m.new_zeros(hist_m.shape[0], pad, dtype=torch.bool),
+                hist_m,
+                fut_m,
+                hist_m.new_zeros(hist_m.shape[0], extra_r, dtype=torch.bool),
+            ],
+            dim=-1,
+        )
+        N = y_full.shape[0]
+        dev = y_full.device
+        total_extra = y_full.new_zeros(())
+
+        # 1) Interior sampled DHF origins passing through the full Transformer stack + main head
+        w_dhf = float(self.cfg.dhf_loss_weight)
+        if w_dhf > 0.0 and "q_dhf" in pack:
+            q_dhf = pack["q_dhf"].float()  # [N, M, H_s, Q]
+            _, M, H_s, Q = q_dhf.shape
+            starts = (pack["dhf_origins"] + 1) * p  # [N, M]
+            idx = starts[:, :, None] + torch.arange(H_s, device=dev)[None, None, :]  # [N, M, H_s]
+            y_dhf = y_full.gather(1, idx.reshape(N, M * H_s)).reshape(N, M, H_s)
+            m_dhf = m_full.gather(1, idx.reshape(N, M * H_s)).reshape(N, M, H_s)
+            row_ok = pack["dhf_valid"] & is_target[:, None]  # [N, M]
+            m_dhf = m_dhf & row_ok[:, :, None]
+            if m_dhf.any():
+                l_dhf = self._hybrid_pinball(
+                    q_dhf.reshape(N * M, H_s, Q),
+                    y_dhf.reshape(N * M, H_s),
+                    m_dhf.reshape(N * M, H_s),
+                    pack["dhf_loc"].reshape(N * M).float(),
+                    pack["dhf_scale"].reshape(N * M).float(),
+                )
+                total_extra = total_extra + w_dhf * l_dhf
+
+        # 2) Dense per-patch short-horizon auxiliary head on valid context patches (strided if P > 256)
+        w_aux = float(self.cfg.dhf_aux_weight)
+        if w_aux > 0.0 and "q_aux" in pack:
+            q_aux = pack["q_aux"].float()  # [N, P_a, H_a, Q]
+            _, P_a, H_a, Q = q_aux.shape
+            P_full = (pad + origin) // p
+            # Zero-copy unfold of future windows at patch boundaries (p, 2p, ..., P_full*p) -> [N, P_full, H_a]
+            y_all = y_full[:, p : p * P_full + H_a].unfold(1, H_a, p)
+            m_all = m_full[:, p : p * P_full + H_a].unfold(1, H_a, p)
+            if "aux_idx" in pack:
+                aux_idx = pack["aux_idx"]
+                y_aux = y_all[:, aux_idx]
+                m_aux = m_all[:, aux_idx]
+                row_ok = pack["aux_valid"] & is_target[:, None]  # [N, P_a]
+            else:
+                y_aux, m_aux = y_all, m_all
+                row_ok = pack["aux_valid"] & is_target[:, None]
+                if P_a > 1:
+                    row_ok = row_ok.clone()
+                    row_ok[:, 0] = False
+            m_aux = m_aux & row_ok[:, :, None]
+            if m_aux.any():
+                l_aux = self._hybrid_pinball(
+                    q_aux.reshape(N * P_a, H_a, Q),
+                    y_aux.reshape(N * P_a, H_a),
+                    m_aux.reshape(N * P_a, H_a),
+                    pack["aux_loc"].reshape(N * P_a).float(),
+                    pack["aux_scale"].reshape(N * P_a).float(),
+                )
+                total_extra = total_extra + w_aux * l_aux
+
+        return total_extra
+
+    def loss(
+        self,
+        out: dict[str, torch.Tensor],
+        labels: dict[str, torch.Tensor],
+    ) -> torch.Tensor:
         y, mask = labels["target_future"], labels["loss_mask"]
         q = out["quantiles"]
         per_series = self.cfg.loss_reduction == "series"
@@ -265,18 +402,30 @@ class Trainer:
             loc, scale = out["space_loc"].reshape(-1).float(), out["space_scale"].reshape(-1).float()
             y_flat = y.reshape(B * C, H).float()
             y_m = self.model.to_model_space(y_flat, loc, scale).reshape(B, C, H)
-            loss_m = masked_pinball(q_m, y_m, mask, self.model.quantile_levels, per_series=per_series)
             w_lin = float(self.cfg.linear_loss_weight)
-            if w_lin > 0.0:
-                z_true = ((y_flat - loc[:, None]) / scale[:, None]).reshape(B, C, H)
-                z_pred = torch.sinh(q_m.clamp(-6.0, 6.0))
-                lin_mask = mask & (z_true.abs() <= float(self.cfg.linear_loss_clamp))
-                if lin_mask.any():
-                    loss_lin = masked_pinball(
-                        z_pred, z_true, lin_mask, self.model.quantile_levels, per_series=per_series
-                    )
-                    return (1.0 - w_lin) * loss_m + w_lin * loss_lin
-            return loss_m
+            z_true = ((y_flat - loc[:, None]) / scale[:, None]).reshape(B, C, H) if w_lin > 0.0 else None
+            z_pred = torch.sinh(q_m.clamp(-6.0, 6.0)) if w_lin > 0.0 else None
+            lin_clamp = float(self.cfg.linear_loss_clamp)
+
+            def _slice_loss(h_end: int) -> torch.Tensor:
+                mk = mask[..., :h_end]
+                lm = masked_pinball(q_m[..., :h_end, :], y_m[..., :h_end], mk, self.model.quantile_levels, per_series=per_series)
+                if w_lin > 0.0 and z_true is not None and z_pred is not None:
+                    zt, zp = z_true[..., :h_end], z_pred[..., :h_end, :]
+                    lin_mask = mk & (zt.abs() <= lin_clamp)
+                    if lin_mask.any():
+                        ll = masked_pinball(zp, zt, lin_mask, self.model.quantile_levels, per_series=per_series)
+                        return (1.0 - w_lin) * lm + w_lin * ll
+                return lm
+
+            total = _slice_loss(H)
+            w_short = float(self.cfg.short_horizon_weight)
+            if w_short > 0.0:
+                if H > 48 and mask[..., :48].any():
+                    total = total + (0.60 * w_short) * _slice_loss(48)
+                if H > 16 and mask[..., :16].any():
+                    total = total + (0.40 * w_short) * _slice_loss(16)
+            return total
         return masked_pinball(q.float(), y.float(), mask, self.model.quantile_levels, per_series=per_series)
 
     def evaluate(self, suites: list[str], max_batches: int | None) -> dict[str, dict[str, Any]]:
@@ -316,6 +465,7 @@ class Trainer:
             real_corpus_dir=cfg.real_corpus_dir,
             real_mix_prob=cfg.real_mix_prob,
             real_subsample_prob=cfg.real_subsample_prob,
+            real_mv_prob=cfg.real_mv_prob,
         )
         stop_at = self.total_steps
         if cfg.stop_after_steps is not None:
@@ -341,6 +491,8 @@ class Trainer:
                 out = self._compiled_model(**inputs)
             with torch.amp.autocast(device_type=self.device.type, enabled=False):
                 loss = self.loss(out, labels)
+                if "dhf_pack" in out:
+                    loss = loss + self._dhf_losses(out["dhf_pack"], labels, inputs)
             self.opt.zero_grad(set_to_none=True)
             loss.backward()
             grad_norm = torch.nn.utils.clip_grad_norm_(self.model.parameters(), cfg.grad_clip)

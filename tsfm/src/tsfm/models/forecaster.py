@@ -62,6 +62,12 @@ class ModelConfig:
     group_attention: bool = False  # zero-init gated cross-channel GroupAttention across variates
     group_every: int = 2  # insert GroupAttention every Nth block (e.g. 2 -> blocks 1, 3, 5, 7, 9)
     diff_channel: bool = False  # add first-difference velocity channel du_t = u_t - u_{t-1} alongside u
+    causal_dhf: bool = False  # V5: causal prefix norm + Decoupled Horizon Forecasting (multi-origin)
+    dhf_n_origins: int = 4  # extra sampled interior DHF query origins per sequence during training
+    dhf_short_patches: int = 6  # horizon patches per sampled DHF origin (6 x 8 = 48 steps)
+    dhf_aux_patches: int = 3  # dense auxiliary short-horizon patches predicted at every context patch (3 x 8 = 24)
+    multi_patch_sizes: tuple[int, ...] = ()  # V6: e.g. (4, 8, 16) activates ForecasterV6 multi-patch backbone
+    group_layers: tuple[int, ...] = ()  # V6: explicit 0-based block indices using bidirectional GroupAttention
 
 
 ASINH_CLAMP = 20.0  # sinh(20) ~ 2.4e8 normalized units: no overflow in fp32
@@ -240,9 +246,10 @@ class Forecaster(SeriesForecaster):
                 [key_mask[:, None, None, :].expand(N, 1, K, P), causal[None, None, :, :].expand(N, 1, K, K)],
                 dim=-1,
             )
+            ctx_mask = None if bool(key_mask.all()) else key_mask
             pos_h, pos_z = positions[:P], positions[P:]
             for block in self.blocks:
-                h, z = block(h, z, pos_h, pos_z, key_mask, z_mask, valid_ch=valid_ch)
+                h, z = block(h, z, pos_h, pos_z, ctx_mask, z_mask, valid_ch=valid_ch)
             z = self.pred_norm(z)
         else:
             h = self.encoder(tokens, positions[:P], key_mask)

@@ -1,0 +1,33 @@
+# TSFM v5 Stage 2 (Zero-Shot Hybrid long-context + native real multivariate GiftEvalPretrain):
+# - Discrete patch-aligned context buckets up to 8192 so key_mask.all() == True -> FlashAttention-2!
+#   (DHF interior origins + dense aux head continuously cover all intermediate context lengths 16..8184.)
+# - 55% weight on long horizons (336/720/1024) on main head while DHF supervises short horizons densely.
+# - Paired with --real-corpus-dir (packed with --preserve-multivariate), --real-mix-prob 0.55,
+#   --real-mv-prob 0.35, and --real-subsample-prob 0.30.
+extends: v5_stage1_synth.yaml
+overrides:
+  seed: 20261228
+  stage: v5_stage2_hybrid
+  curriculum:
+    milestones: null
+    total_episodes: 3500000
+  sequence:
+    context_lengths: {64: 0.06, 128: 0.09, 256: 0.09, 512: 0.10, 1024: 0.13, 2048: 0.16, 4096: 0.21, 6144: 0.06, 8192: 0.10}
+    horizons: {24: 0.05, 48: 0.10, 96: 0.14, 192: 0.16, 336: 0.18, 720: 0.21, 1024: 0.16}
+    bucket_contexts_per_batch: true
+  multivariate:
+    enabled: true
+    probability: 0.40
+    min_channels: 2
+    max_channels: 6
+    max_targets: 4
+    known_future_probability: 0.0
+    all_targets_probability: 0.85
+    decoy_fraction_range: [0.0, 0.5]
+    minimum_decoy_fraction_of_tasks: 0.30
+    max_lag: 32
+    system_mix:
+      factor_group: 0.30
+      var_seasonal: 0.25
+      cointegrated_group: 0.15
+      null_independent: 0.30

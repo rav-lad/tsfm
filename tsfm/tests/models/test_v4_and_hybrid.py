@@ -9,7 +9,7 @@ import numpy as np
 import pyarrow as pa
 import torch
 
-from tsfm.data import SyntheticEpisodeSource, collate_episodes, load_config
+from tsfm.data import Episode, Role, SyntheticEpisodeSource, collate_episodes, load_config
 from tsfm.data.real_corpus import RealPackedCorpus, corpus_family, pack_arrow_corpus
 from tsfm.data.validation import check_episode
 from tsfm.models import MODEL_PRESETS, build_model
@@ -217,3 +217,79 @@ def test_hybrid_dataset_and_trainer_resume_exact(tmp_path):
     assert tr2.step == 4
     m = load_model(run_dir / "ema.pt", "cpu")
     assert m.cfg.group_attention is True
+
+
+def test_v4_stage3_short_horizon_loss_and_flash_fastpath(tmp_path):
+    """Verify v4_hybrid_stage3 config (discrete buckets up to 16384), short_horizon_weight > 0,
+    and bit-exactness of AsymmetricBlock FlashAttention fast path (key_mask=None vs all-True)."""
+    cfg = load_config(CONFIG_DIR / "v4_hybrid_stage3.yaml")
+    assert 16384 in cfg["sequence"]["context_lengths"]
+    assert 8 in cfg["sequence"]["horizons"]
+
+    torch.manual_seed(0)
+    rng = np.random.default_rng(0)
+    ep = Episode(
+        values=rng.normal(0, 1, (1, 128 + 96)).astype(np.float32),
+        observed_mask=np.c_[np.ones((1, 128), bool), np.zeros((1, 96), bool)],
+        loss_mask=np.ones((1, 96), bool),
+        roles=np.array([Role.TARGET], np.int8),
+        context_length=128,
+        prediction_length=96,
+        origin=128,
+    )
+    batch = to_torch(collate_episodes([ep], pad_to_multiple=8), "cpu")
+    inputs, labels = split_batch(batch)
+
+    t0 = Trainer(
+        TrainConfig(
+            model="tiny_v4",
+            data_config=str(CONFIG_DIR / "v4_hybrid_stage3.yaml"),
+            run_dir=str(tmp_path / "sh0"),
+            total_episodes=4,
+            batch_size=1,
+            num_workers=0,
+            device="cpu",
+            val_suites=[],
+            linear_loss_weight=0.15,
+            short_horizon_weight=0.0,
+        )
+    )
+    t1 = Trainer(
+        TrainConfig(
+            model="tiny_v4",
+            data_config=str(CONFIG_DIR / "v4_hybrid_stage3.yaml"),
+            run_dir=str(tmp_path / "sh1"),
+            total_episodes=4,
+            batch_size=1,
+            num_workers=0,
+            device="cpu",
+            val_suites=[],
+            linear_loss_weight=0.15,
+            short_horizon_weight=0.35,
+        )
+    )
+    t1.model.load_state_dict(t0.model.state_dict())
+    t0.model.train()
+    t1.model.train()
+    out0 = t0.model(**inputs)
+    out1 = t1.model(**inputs)
+    l0 = t0.loss(out0, labels)
+    l1 = t1.loss(out1, labels)
+    assert torch.isfinite(l0) and torch.isfinite(l1)
+    assert l1.item() > l0.item() * 1.15  # short-horizon boost adds [:48] + [:16] terms
+    l1.backward()
+    assert any(p.grad is not None and torch.isfinite(p.grad).all() for p in t1.model.parameters())
+
+    # Exact equivalence of AsymmetricBlock key_mask=None vs all-True key_mask
+    blk = t0.model.blocks[0].eval()
+    h = torch.randn(2, 16, blk.norm1.normalized_shape[0])
+    z = torch.randn(2, 6, blk.norm1.normalized_shape[0])
+    pos_h = torch.arange(16) - 15
+    pos_z = torch.arange(1, 7)
+    km = torch.ones(2, 16, dtype=torch.bool)
+    zm = torch.cat([km[:, None, None, :].expand(2, 1, 6, 16), torch.tril(torch.ones(6, 6, dtype=torch.bool))[None, None].expand(2, 1, 6, 6)], dim=-1)
+    with torch.no_grad():
+        h_a, z_a = blk(h, z, pos_h, pos_z, None, zm)
+        h_b, z_b = blk(h, z, pos_h, pos_z, km, zm)
+    torch.testing.assert_close(h_a, h_b, atol=1e-5, rtol=1e-5)
+    torch.testing.assert_close(z_a, z_b, atol=1e-5, rtol=1e-5)

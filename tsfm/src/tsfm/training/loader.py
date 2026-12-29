@@ -55,6 +55,7 @@ class SyntheticBatchDataset(IterableDataset):
         real_corpus_dir: str | Path | None = None,
         real_mix_prob: float = 0.0,
         real_subsample_prob: float = 0.0,
+        real_mv_prob: float = 0.0,
     ) -> None:
         self.config = _as_config(config)
         self.split = split
@@ -66,6 +67,7 @@ class SyntheticBatchDataset(IterableDataset):
         self.real_corpus_dir = str(real_corpus_dir) if real_corpus_dir else None
         self.real_mix_prob = float(real_mix_prob)
         self.real_subsample_prob = float(real_subsample_prob)
+        self.real_mv_prob = float(real_mv_prob)
         self._source: SyntheticEpisodeSource | None = None
         self._real: RealPackedCorpus | None = None
 
@@ -87,6 +89,7 @@ class SyntheticBatchDataset(IterableDataset):
                 self.config,
                 seed=self.seed,
                 subsample_prob=self.real_subsample_prob,
+                mv_prob=self.real_mv_prob,
             )
         return self._real
 
@@ -192,6 +195,7 @@ def make_train_loader(
     real_corpus_dir: str | Path | None = None,
     real_mix_prob: float = 0.0,
     real_subsample_prob: float = 0.0,
+    real_mv_prob: float = 0.0,
 ) -> DataLoader:
     ds = SyntheticBatchDataset(
         config,
@@ -203,6 +207,7 @@ def make_train_loader(
         real_corpus_dir=real_corpus_dir,
         real_mix_prob=real_mix_prob,
         real_subsample_prob=real_subsample_prob,
+        real_mv_prob=real_mv_prob,
     )
     return _loader(ds, num_workers, pin_memory, prefetch_factor)
 

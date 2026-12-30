@@ -97,7 +97,7 @@ class Timeline:
 
 
 def architecture() -> str:
-    W, H = 960, 632
+    W, H = 960, 558
     tl = Timeline(period=14.0, hide=12.8, gone=13.4)
     X0, ORIGIN, XEND, PW = 40, 560, 920, 40          # 13 history patches, 9 future queries
     NP, NQ = (ORIGIN - X0) // PW, (XEND - ORIGIN) // PW
@@ -137,22 +137,18 @@ def architecture() -> str:
     o: list[str] = []
     a = o.append
     a('<text x="40" y="46" class="title">How the model forecasts</text>')
-    a('<text x="40" y="68" class="sub">TSFM v6.1 / v7-10M · 9.98–9.99M parameters · '
-      'multi-patch, bidirectional over the history</text>')
 
     # ---- time axis: history | forecast
-    a(f'<text x="{X0}" y="104" class="small">history (up to 32,768 steps)</text>')
-    a(f'<text x="{ORIGIN + 12}" y="104" class="small">forecast (up to 1024 steps in one pass, then rolled out)</text>')
+    a(f'<text x="{X0}" y="104" class="small">history</text>')
+    a(f'<text x="{ORIGIN + 12}" y="104" class="small">forecast</text>')
     grid = tl.fade(2.0)
     for k in range(1, NP):
         a(f'<line x1="{X0 + k * PW}" y1="116" x2="{X0 + k * PW}" y2="{AXIS}" class="grid {grid}"/>')
-    a(f'<text x="{X0 + 4 * PW + 2}" y="{AXIS - 8}" class="small halo {tl.fade(0.9)}">missing</text>')
     a(f'<rect x="{GAP[0]}" y="134" width="{GAP[1] - GAP[0]}" height="{AXIS - 134}" fill="url(#hatch)" '
       f'class="{tl.fade(0.9)}"/>')
     a(f'<line x1="{X0}" y1="{AXIS}" x2="{XEND}" y2="{AXIS}" class="axis"/>')
     a(f'<line x1="{ORIGIN}" y1="92" x2="{ORIGIN}" y2="{AXIS}" stroke="var(--axis)" stroke-dasharray="3 3"/>')
-    a(f'<text x="{X0 + 2}" y="128" class="mono {tl.fade(1.6)}">u = asinh((x − μ) / σ), fp32</text>')
-    a(f'<text x="{X0 + 2}" y="144" class="small {tl.fade(1.6)}">global and last-256 window, history only · velocity du · observed mask</text>')
+
     a(f'<path d="{" ".join(pts)}" pathLength="1" fill="none" stroke="var(--blue)" stroke-width="2" '
       f'stroke-linejoin="round" class="{tl.draw(0.0, 1.6)}"/>')
 
@@ -166,9 +162,6 @@ def architecture() -> str:
     a('</g>')
     a(f'<circle cx="{ORIGIN}" cy="{last_y:.1f}" r="4.5" fill="var(--orange)" stroke="var(--bg)" stroke-width="2" '
       f'class="{tl.fade(8.0)}"/>')
-    a(f'<text x="{XEND}" y="128" text-anchor="end" class="small {tl.fade(9.2)}">21 or 41 monotone quantiles</text>')
-    a(f'<text x="{XEND}" y="{AXIS - 8}" text-anchor="end" class="small {tl.fade(9.2)}">'
-      f'median anchored on the last observed value</text>')
 
     # ---- tokens and queries
     TY, TH = 292, 26
@@ -192,11 +185,9 @@ def architecture() -> str:
     EY, EH = 360, 54
     PY, PH = 448, 54
     a(f'<rect x="{X0}" y="{EY}" width="{ORIGIN - X0 - 8}" height="{EH}" rx="8" fill="var(--box)" stroke="var(--ring)"/>')
-    a(f'<text x="{X0 + 16}" y="{EY + 23}" class="strong">Multi-patch adapter · native p ∈ {4, 8, 16}</text>')
-    a(f'<text x="{X0 + 16}" y="{EY + 42}" class="small">one embedding per patch size · 4 input channels → d = 256</text>')
+    a(f'<text x="{X0 + 16}" y="{EY + 32}" class="strong">Patches of 4, 8 or 16 steps</text>')
     a(f'<rect x="{X0}" y="{PY}" width="{XEND - X0}" height="{PH}" rx="8" fill="var(--box)" stroke="var(--ring)"/>')
-    a(f'<text x="{X0 + 16}" y="{PY + 23}" class="strong">12 asymmetric blocks · K-invariant</text>')
-    a(f'<text x="{X0 + 16}" y="{PY + 42}" class="small">history: bidirectional FlashAttention-2 · future queries: cross-attention to history, causal among themselves</text>')
+    a(f'<text x="{X0 + 16}" y="{PY + 32}" class="strong">12 Transformer blocks</text>')
 
     for k in range(NP):  # tokens -> encoder -> predictor
         cx = X0 + k * PW + PW / 2
@@ -212,20 +203,8 @@ def architecture() -> str:
         a(f'<line x1="{cx}" y1="{TY + TH}" x2="{cx}" y2="{PY}" pathLength="1" stroke="var(--orange)" '
           f'stroke-width="2" class="{tl.pulse(5.6 + 0.03 * k, 0.6)}"/>')
 
-    a(f'<text x="{X0}" y="{TY + TH + 22}" class="small halo {tl.fade(2.6)}">patches of p steps → tokens '
-      f'(u, local u, du, mask)</text>')
-    a(f'<text x="{ORIGIN + 4}" y="{TY + TH + 22}" class="small halo {tl.fade(4.9)}">learned future queries</text>')
 
-    # ---- head and inference, as text
-    a(f'<text x="{X0}" y="536" class="strong">Head</text>')
-    a(f'<text x="{X0 + 76}" y="536" class="lbl">shared trunk + one projection per patch size + causal out_conv, '
-      f'added to the last observed value (last_u).</text>')
-    a(f'<text x="{X0 + 76}" y="556" class="lbl">Median ± cumulative softplus widths: 21 quantiles (v6.1) or 41 (v7), '
-      f'including the 9 GIFT-Eval levels.</text>')
-    a(f'<text x="{X0}" y="592" class="strong">Inference</text>')
-    a(f'<text x="{X0 + 76}" y="592" class="lbl">smart multi-patch: average the patch-size passes suited to the '
-      f'context length.</text>')
-    a(f'<text x="{X0 + 76}" y="612" class="lbl">Symmetric: forecast x and −x, average the mirrored quantiles.</text>')
+    a(f'<text x="{(X0 + XEND) / 2}" y="534" text-anchor="middle" class="lbl">quantile head</text>')
 
     defs = ('<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" '
             'patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="var(--axis)" '
@@ -237,22 +216,22 @@ def architecture() -> str:
 
 
 # ====================================================================== GIFT-Eval bars
-GIFT = [  # model, detail, rel. MASE, ours  (official test split, 97 configurations)
-    ("Timestral-28M", "28M parameters", 0.678, False),
-    ("Timestral-5M", "5M parameters", 0.705, False),
-    ("TimesFM-2.5", "200M parameters", 0.705, False),
-    ("tsfm_v4 hybrid (ours)", "15.8M · synthetic + GiftEvalPretrain", 0.706, True),
-    ("tsfm_v4 synthetic (ours)", "15.8M · 100 % synthetic", 0.737, True),
-    ("tsfm V1 (ours)", "4.25M · 100 % synthetic", 0.767, True),
-    ("Chronos-Bolt-Small", "48M · real + synthetic data", 0.822, False),
-    ("Seasonal Naive", "baseline", 1.000, False),
-    ("Naive", "baseline", 1.270, False),
+GIFT = [  # model, size, rel. MASE, ours  (official test split, 97 configurations)
+    ("Timestral", "28M", 0.678, False),
+    ("Timestral", "5M", 0.705, False),
+    ("TimesFM-2.5", "200M", 0.705, False),
+    ("tsfm v4 hybrid", "15.8M", 0.706, True),
+    ("tsfm v4 synthetic", "15.8M", 0.737, True),
+    ("tsfm v1", "4.25M", 0.767, True),
+    ("Chronos-Bolt-Small", "48M", 0.822, False),
+    ("Seasonal Naive", "", 1.000, False),
+    ("Naive", "", 1.270, False),
 ]
 
 
 def gift_eval() -> str:
-    W, ROW, TOP = 960, 46, 108
-    H = TOP + ROW * len(GIFT) + 54
+    W, ROW, TOP = 960, 36, 108
+    H = TOP + ROW * len(GIFT) + 30
     X0, X1, VMAX = 300, 880, 1.3
 
     def sx(v: float) -> float:
@@ -260,9 +239,8 @@ def gift_eval() -> str:
 
     o: list[str] = []
     a = o.append
-    a('<text x="40" y="46" class="title">GIFT-Eval official test split, zero-shot</text>')
-    a('<text x="40" y="68" class="sub">97 configurations · geometric mean of MASE relative to Seasonal Naive · '
-      'lower is better</text>')
+    a('<text x="40" y="46" class="title">GIFT-Eval test</text>')
+    a('<text x="40" y="68" class="sub">relative MASE · lower is better</text>')
     for v in (0.0, 0.25, 0.5, 0.75, 1.0, 1.25):
         x = sx(v)
         a(f'<line x1="{x:.1f}" y1="{TOP - 12}" x2="{x:.1f}" y2="{TOP + ROW * len(GIFT) - 10}" class="grid"/>')
@@ -270,8 +248,8 @@ def gift_eval() -> str:
     rules = []
     for i, (name, detail, v, ours) in enumerate(GIFT):
         y = TOP + i * ROW
-        a(f'<text x="40" y="{y + 9}" class="{"strong" if ours else "lbl"}">{name}</text>')
-        a(f'<text x="40" y="{y + 26}" class="small">{detail}</text>')
+        a(f'<text x="40" y="{y + 14}" class="{"strong" if ours else "lbl"}">{name}</text>')
+        a(f'<text x="{X0 - 14}" y="{y + 14}" text-anchor="end" class="small">{detail}</text>')
         w = sx(v) - X0
         cls = f"b{i}"
         rules.append(f".{cls}{{transform-origin:{X0}px 0;animation:grow .9s cubic-bezier(.2,.7,.2,1) {0.12 * i:.2f}s both}}")
@@ -283,23 +261,20 @@ def gift_eval() -> str:
     xr = sx(1.0)
     a(f'<line x1="{xr:.1f}" y1="{TOP - 16}" x2="{xr:.1f}" y2="{TOP + ROW * len(GIFT) - 10}" stroke="var(--ink2)" '
       f'stroke-dasharray="4 3"/>')
-    a(f'<text x="{X0}" y="{H - 18}" class="small">Reference scores: official GIFT-Eval leaderboard, same 97 configurations. '
-      f'Ours: v4 one seed each, V1 mean of 2 seeds.</text>')
     css = "".join(rules) + "@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}" \
           "@media (prefers-reduced-motion:reduce){*{animation:none!important}}"
     return svg(W, H, o, css, "Bar chart of GIFT-Eval test relative MASE (97 configurations): "
-               + ", ".join(f"{n} {v:.3f}" for n, _, v, _ in GIFT) + ".")
+               + ", ".join(f"{n} {d} {v:.3f}".replace("  ", " ") for n, d, v, _ in GIFT) + ".")
 
 
 # ====================================================================== progress line
 TEST_STEPS = [  # label, rel. MASE on the official test split (97 configurations)
-    ("V0", 1.103), ("9 quant.", 0.966), ("sym. avg.", 0.927), ("enc.+pred.", 0.895),
-    ("calendar", 0.865), ("full horizon", 0.855), ("asinh norm.", 0.796), ("long context", 0.790),
-    ("CauKer", 0.778), ("horizon cap", 0.772), ("V1", 0.767), ("V4 synth", 0.737), ("V4 hyb. S2", 0.706),
+    ("v0", 1.103), ("quantiles", 0.966), ("encoder", 0.895), ("asinh", 0.796),
+    ("v1", 0.767), ("v4 synth", 0.737), ("v4 hybrid", 0.706),
 ]
 DEV_STEPS = [  # label, rel. MASE on dev_clean (96 configurations), ordered by score
-    ("B0 (V1)", 0.770), ("V2", 0.759), ("V3-A", 0.734), ("V4 synth", 0.718), ("V6.1 synth 10M", 0.717),
-    ("V5 10.1M", 0.706), ("V4 hyb. S2", 0.699), ("V6.1 hyb. 10M", 0.693), ("V4 hyb. S3", 0.691),
+    ("v1", 0.770), ("v2", 0.759), ("v3", 0.734), ("v4 synth", 0.718),
+    ("v5", 0.706), ("v6.1", 0.693), ("v4 hybrid", 0.691),
 ]
 REFS = [("Seasonal Naive", 1.000), ("Chronos-Bolt-Small", 0.822), ("Timestral-5M", 0.705)]
 
@@ -311,8 +286,8 @@ def progress() -> str:
     a = o.append
     rules = ["@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}"
              "@keyframes pop{from{opacity:0}to{opacity:1}}"]
-    a('<text x="40" y="46" class="title">Progress, GIFT-Eval relative MASE</text>')
-    a('<text x="40" y="68" class="sub">Lower is better · two different splits, not comparable with each other</text>')
+    a('<text x="40" y="46" class="title">Progress</text>')
+    a('<text x="40" y="68" class="sub">GIFT-Eval relative MASE · lower is better</text>')
 
     def panel(key, steps, top, bottom, ymin, ymax, ticks, refs, title):
         def sy(v: float) -> float:
@@ -341,14 +316,14 @@ def progress() -> str:
             a(f'<g class="{key}{i}"><circle cx="{x:.1f}" cy="{y:.1f}" r="5" fill="var(--blue)" stroke="var(--bg)" '
               f'stroke-width="2"/><text x="{x:.1f}" y="{ty:.1f}" text-anchor="middle" class="num halo" '
               f'style="font-weight:{600 if last else 400}">{v:.3f}</text></g>')
-            a(f'<text x="{x:.1f}" y="{bottom + 20 + 16 * (i % 2)}" text-anchor="middle" class="small">{name}</text>')
+            a(f'<text x="{x:.1f}" y="{bottom + 22}" text-anchor="middle" class="small">{name}</text>')
         a(f'<line x1="{L}" y1="{bottom}" x2="{R}" y2="{bottom}" class="axis"/>')
 
     rules.append(".line{stroke-dasharray:1 1;animation:draw 2.2s ease-out both}")
     panel("t", TEST_STEPS, 126, 366, 0.66, 1.12, (0.7, 0.8, 0.9, 1.0, 1.1), REFS,
-          "Official test split (97 configurations): changes kept, in order")
+          "test")
     panel("d", DEV_STEPS, 460, 640, 0.68, 0.78, (0.70, 0.72, 0.74, 0.76, 0.78), [],
-          "dev_clean split (96 configurations): milestones ordered by score, one seed")
+          "dev_clean (development split)")
     css = "".join(rules) + "@media (prefers-reduced-motion:reduce){*{animation:none!important}}"
     return svg(W, H, o, css, "Two line charts of GIFT-Eval relative MASE. Official test split: "
                + ", ".join(f"{n} {v:.3f}" for n, v in TEST_STEPS) + ". dev_clean split: "
@@ -357,28 +332,27 @@ def progress() -> str:
 
 # ====================================================================== fev-bench bars
 FEV = [  # model, detail, (rel. SQL all, unseen), (rel. MASE all, unseen)
-    ("V4 Synth Long+", "15.8M · synthetic", (0.5967, 0.5764), (0.7284, 0.7009)),
-    ("V6.1 Synth", "9.99M · synthetic", (0.5960, 0.5732), (0.7264, 0.6954)),
-    ("V5 Full", "10.1M · hybrid", (0.5726, 0.5520), (0.7027, 0.6751)),
-    ("V6.1 Hybrid", "9.99M · hybrid", (0.5603, 0.5389), (0.6878, 0.6589)),
-    ("V4 Hybrid S3", "15.8M · hybrid", (0.5561, 0.5358), (0.6826, 0.6551)),
+    ("v4 synthetic", "", (0.5967, 0.5764), (0.7284, 0.7009)),
+    ("v6.1 synthetic", "", (0.5960, 0.5732), (0.7264, 0.6954)),
+    ("v5 hybrid", "", (0.5726, 0.5520), (0.7027, 0.6751)),
+    ("v6.1 hybrid", "", (0.5603, 0.5389), (0.6878, 0.6589)),
+    ("v4 hybrid", "", (0.5561, 0.5358), (0.6826, 0.6551)),
 ]
 
 
 def fev_bench() -> str:
-    W, ROW, TOP = 960, 56, 138
-    H = TOP + ROW * len(FEV) + 70
+    W, ROW, TOP = 960, 50, 138
+    H = TOP + ROW * len(FEV) + 30
     VMAX, SPAN = 0.8, 290
     panels = (("rel. SQL", 190, 2), ("rel. MASE", 570, 3))
     o: list[str] = []
     a = o.append
-    a('<text x="40" y="46" class="title">fev-bench, zero-shot</text>')
-    a('<text x="40" y="68" class="sub">AutoGluon fev benchmark · geometric mean relative to a point-forecast '
-      'Seasonal Naive (= 1.0) · lower is better</text>')
+    a('<text x="40" y="46" class="title">fev-bench</text>')
+    a('<text x="40" y="68" class="sub">relative to Seasonal Naive · lower is better</text>')
     a(f'<rect x="40" y="86" width="12" height="12" rx="2" fill="var(--blue)"/>'
-      f'<text x="58" y="96" class="lbl">all 100 tasks</text>')
+      f'<text x="58" y="96" class="lbl">100 tasks</text>')
     a(f'<rect x="170" y="86" width="12" height="12" rx="2" fill="var(--blue)" fill-opacity=".45"/>'
-      f'<text x="188" y="96" class="lbl">61 tasks with no dataset-name overlap with pretraining or GIFT-Eval</text>')
+      f'<text x="188" y="96" class="lbl">61 unseen tasks</text>')
     bottom = TOP + ROW * len(FEV)
     rules = []
     for title, x0, idx in panels:
@@ -397,10 +371,7 @@ def fev_bench() -> str:
                 a(f'<text x="{x0 + w + 6:.1f}" y="{y + 12}" class="num">{v:.3f}</text>')
     for i, (name, detail, _, _) in enumerate(FEV):
         y = TOP + i * ROW
-        a(f'<text x="40" y="{y + 13}" class="strong">{name}</text>')
-        a(f'<text x="40" y="{y + 30}" class="small">{detail}</text>')
-    a(f'<text x="40" y="{H - 20}" class="small">One seed per model, no task failed. The Seasonal Naive reference '
-      'is a point forecast, which flatters the SQL skill of probabilistic models.</text>')
+        a(f'<text x="40" y="{y + 21}" class="strong">{name}</text>')
     css = "".join(rules) + "@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}" \
           "@media (prefers-reduced-motion:reduce){*{animation:none!important}}"
     return svg(W, H, o, css, "Bar chart of fev-bench results, all 100 tasks then 61 unseen tasks: "

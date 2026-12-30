@@ -127,7 +127,7 @@ on random walks and regime shifts it is well behind. Full report, with interval 
 
 ### Progress
 
-<p align="center"><img src="docs/assets/progress.svg" width="100%" alt="Two curves of GIFT-Eval relative MASE: on the test split from V0 1.103 to V4 Hybrid S2 0.706, and on the dev_clean split from B0 0.770 to V4 Hybrid S3 0.691"></p>
+<p align="center"><img src="docs/assets/progress.svg" width="100%" alt="Two curves of GIFT-Eval relative MASE: on the test split from V0 1.103 to v4 hybrid 0.706, and on the dev_clean split from B0 0.770 to v4 hybrid 0.691"></p>
 
 Most ideas did not survive their test: a JEPA latent-prediction loss, 7.5× more data, a causal
 encoder, gated attention, and more. The list, with numbers, is in the

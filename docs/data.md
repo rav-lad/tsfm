@@ -1,6 +1,7 @@
 # Synthetic data
 
-No real series enters training. The model learns from a mixture of generative *mechanisms*, sampled
+In the 100 % synthetic track no real series enters training (the hybrid track also draws public
+series from GiftEvalPretrain, see the [main README](../README.md#training)). The model learns from a mixture of generative *mechanisms*, sampled
 fresh for every training example. The code lives in
 [`src/tsfm/data/`](../tsfm/src/tsfm/data/).
 

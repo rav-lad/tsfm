@@ -768,3 +768,30 @@ Single evaluation of the two champions selected on `dev_clean` (`--max-context 8
   `Timestral-5M`; `GiftEvalPretrain` non-overlap relies on Salesforce's official decontamination
   and family-name verification (value-level deduplication was not independently re-run). The `test`
   split has now been consulted and serves as a final reporting milestone.
+
+## 7. After V4 Hybrid S2 (2026-12-26 to 2026-12-30)
+
+All scores are `dev_clean` (96 configs) and fev-bench, one seed. None of these models was run on
+`test`.
+
+| campaign | model | what changed | `dev_clean` MASE / WQL | fev-bench rel. SQL, 100 / 61 tasks | verdict |
+|---|---|---|---|---|---|
+| V5 pilot | 10.1M | causal DHF, multivariate | 0.72137 / 0.57000 | — | behind V4 Hybrid S2 |
+| V5 full | 10.13M | three stages, 5.65 GB packed corpus | 0.70623 / 0.55915 | 0.5726 / 0.5520 | behind V4 Hybrid S2; multivariate grouping and last stage gain about 0.2 % |
+| V4 Hybrid S3 | 15.78M | 4M more episodes, 24 GB packed corpus, ctx 16384 | 0.69093 / 0.54860 | 0.5561 / 0.5358 | best so far |
+| V6 pilot | 10M class | multi-patch, multivariate | 0.71741 / 0.56918 (univariate, ctx 32k) | 0.5925 / 0.5748 (no covariates) | behind V4 Hybrid S3; multivariate grouping gains nothing |
+| V6.1 synth | 9.99M | pure univariate, 12 layers, smart multi-patch | 0.71731 / 0.57555 | 0.5960 / 0.5732 | matches V4 Synth Long+ with 37 % fewer parameters |
+| V6.1 hybrid S3 | 9.99M | 43 GB packed corpus, 83 families | 0.69285 / 0.54873 | 0.5603 / 0.5389 | just behind V4 Hybrid S3; better on medium and long |
+
+- **V6 pilot covariates.** On the 30 fev-bench tasks with known future covariates, using them moves
+  the mean from 0.6036 to 0.5971 (16 tasks better, 14 worse).
+- **Corpus size.** The download caps per family, not the global cap, set the corpus size: requested
+  sizes were not reached in V5 and V4 Hybrid S3.
+
+### 7.1 V7-10M (in progress, no score)
+
+`tsfm_v7_10m`: 9,981,918 parameters, 12 layers, 41 quantiles, patches 4/8/16, four stages (15M
+synthetic, then 30M, 15M and 5M hybrid episodes). The packed corpus for this run holds 90 families,
+2,164,432 series and 13.82B points (51.5 GB), about 9 % of draws from climate families. One
+whitelisted Chronos family (`ushcn_daily`) produced no series.
+

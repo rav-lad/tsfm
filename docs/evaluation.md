@@ -25,6 +25,20 @@ reported model, MASE and WQL differ by at most 2·10⁻⁷ (relative) on each of
 
 Model and training choices were first screened on frozen synthetic suites, then on a dev split.
 
+## fev-bench
+
+[`eval_fev.py`](../tsfm/scripts/eval_fev.py) runs the 100 tasks of
+[AutoGluon fev-bench](https://github.com/autogluon/fev), zero-shot. The reported value is the
+geometric mean over tasks of the model's SQL (scaled quantile loss) or MASE divided by the Seasonal
+Naive one.
+
+- **0-overlap subset.** With `--pretrain-manifest`, tasks whose dataset name matches a
+  GiftEvalPretrain family or a GIFT-Eval dataset are flagged. The 61 remaining tasks are reported
+  separately. The match is on names only: it does not rule out the same values under another name.
+- **Reference.** Seasonal Naive is a point forecast here, so its SQL has no spread. This flatters the
+  relative SQL of any probabilistic model.
+- **One seed** per model, no confidence interval.
+
 ## Limits
 
 - **The test split is not blind.** Early experiments chose between variants from GIFT-Eval test
@@ -37,3 +51,7 @@ Model and training choices were first screened on frozen synthetic suites, then 
   last stage gains 0.005 over its control, confirmed on two seeds but close to that noise.
 - **Not uniform.** The model is weakest where persistence or regime shifts dominate, and on long
   horizons at 10-second to 15-minute frequencies.
+- **Recent models.** From V2 on, choices were made on `dev_clean` with one seed. The two V4 champions
+  were then run once on `test`. V4 Hybrid S3 and V6.1 have no `test` score.
+- **Real data.** Hybrid models rely on GiftEvalPretrain being separate from the test data, as its
+  authors state, and on a family-name check. Value-level deduplication was not re-run.

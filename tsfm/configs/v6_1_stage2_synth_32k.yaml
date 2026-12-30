@@ -1,0 +1,25 @@
+# TSFM v6.1 Branch A (Model A: TSFM-v6.1-Synth, 9.99M, 100% Pure Synthetic up to ctx=32,768):
+# - Zero real data; strictly pure synthetic zero-shot track!
+# - Discrete buckets 32..32768 (p=4 on <=2K, p=8 on <=8K, p=16 on <=32K -> FlashAttention-2 <= 2048 tokens!)
+extends: v6_1_stage1_synth.yaml
+overrides:
+  seed: 20261231
+  stage: v6_1_stage2_synth_32k
+  curriculum:
+    milestones: null
+    total_episodes: 4000000
+  sequence:
+    context_lengths:
+      32: 0.03
+      64: 0.04
+      128: 0.06
+      256: 0.07
+      512: 0.08
+      1024: 0.10
+      2048: 0.13
+      4096: 0.15
+      8192: 0.14
+      16384: 0.11
+      32768: 0.09
+    horizons: {8: 0.04, 16: 0.06, 24: 0.07, 48: 0.11, 96: 0.13, 192: 0.15, 336: 0.15, 720: 0.17, 1024: 0.12}
+    bucket_contexts_per_batch: true

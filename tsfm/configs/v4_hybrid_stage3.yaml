@@ -1,0 +1,29 @@
+# V4 Hybrid Stage 3 (Option A surgical upgrade from V4 Hybrid S2 @ 0.69863 dev_clean / 0.7064 test):
+# - 6x larger real GiftEvalPretrain corpus (~35 GB downloaded / ~25-30 GB packed across 87 families!)
+# - Discrete patch-aligned context buckets up to 16,384 (FlashAttention-2 fast path enabled!)
+# - Rebalanced short + medium + long horizons (8..1024), paired with --short-horizon-weight 0.35
+#   to boost [:16] and [:48] gradients on EVERY long-horizon batch without hurting bidirectional context!
+extends: v4_hybrid_balanced.yaml
+overrides:
+  seed: 20261228
+  stage: v4_hybrid_stage3
+  curriculum:
+    milestones: null
+    total_episodes: 4000000
+  sequence:
+    context_lengths:
+      32: 0.04
+      64: 0.05
+      128: 0.07
+      256: 0.08
+      512: 0.09
+      1024: 0.11
+      2048: 0.13
+      4096: 0.16
+      8192: 0.14
+      12288: 0.05
+      16384: 0.08
+    horizons: {8: 0.04, 16: 0.06, 24: 0.07, 48: 0.11, 96: 0.13, 192: 0.15, 336: 0.15, 720: 0.17, 1024: 0.12}
+    bucket_contexts_per_batch: true
+  multivariate:
+    enabled: false

@@ -1,0 +1,9 @@
+# TSFM v5 Stage 3 (Low-LR Hybrid Polish — fresh seed, 60% real + 40% synth, FlashAttention buckets):
+# Sharpens long-horizon calibration, WQL tails, and GroupAttention gates on top of Stage 2 ema.pt.
+extends: v5_stage2_hybrid.yaml
+overrides:
+  seed: 20261229
+  stage: v5_stage3_polish
+  curriculum:
+    milestones: null
+    total_episodes: 1500000

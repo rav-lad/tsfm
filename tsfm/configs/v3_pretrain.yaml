@@ -1,0 +1,38 @@
+# Phase A (V3 Stage 1 pretrain):
+# - bucket_contexts_per_batch=true in Stage 1 (~2x less left-padding waste at batch=128, identical marginal context dist!)
+# - CauKer period_mode=balanced: 50% short/classic periods (fixes D/M/H dilution from v2_full) + 50% long/continuous (keeps -20% on 5T/10T)
+# - Restores classic smooth/periodic/GP priors while keeping calendar weekly_only + realistic solar + ETS/TSMixup
+extends: pretrain.yaml
+overrides:
+  stage: v3_pretrain
+  sequence:
+    bucket_contexts_per_batch: true
+  generator_mix:
+    trend_seasonal: 0.05
+    complex_periodic: 0.05
+    gaussian_process: 0.03
+    autoregressive: 0.075
+    regime_sde: 0.085
+    events_counts: 0.02
+    composite: 0.12
+    calendar_seasonal: 0.17
+    cauker: 0.40
+  univariate_generators:
+    cauker:
+      use_scm: false
+      period_mode: balanced
+    calendar_seasonal:
+      realistic_solar: true
+      weekly_only_prob: 0.25
+      min_cycles: 1.05
+    composite:
+      ets_llt_prob: 0.22
+      tsmixup_prob: 0.50
+      component_mix:
+        cauker: 0.30
+        calendar_seasonal: 0.20
+        regime_sde: 0.15
+        autoregressive: 0.15
+        trend_seasonal: 0.07
+        complex_periodic: 0.07
+        events_counts: 0.06

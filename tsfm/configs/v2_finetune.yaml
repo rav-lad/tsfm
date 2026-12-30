@@ -1,0 +1,14 @@
+# V2 Stage 3 (finetune): more nested & weekly calendar cycles, keeping strong ETS/Mixup and CauKer-v2.
+extends: v2_long_context.yaml
+overrides:
+  stage: v2_finetune
+  generator_mix:
+    trend_seasonal: 0.035
+    complex_periodic: 0.035
+    gaussian_process: 0.0
+    autoregressive: 0.08
+    regime_sde: 0.10
+    events_counts: 0.03
+    composite: 0.15
+    calendar_seasonal: 0.25
+    cauker: 0.32

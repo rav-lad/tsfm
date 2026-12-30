@@ -62,7 +62,21 @@ class TrainConfig:
     val_suites: list[str] = field(default_factory=lambda: ["val_id"])
     best_metric_suite: str = "val_id"
     loss_reduction: str = "series"  # series (mean per series first, then over series) | position
+    linear_loss_weight: float = 0.0  # optional blend of linear-space pinball (masked to |z| <= linear_loss_clamp)
+    linear_loss_clamp: float = 10.0  # exclude extreme outliers from the linear loss term
+    amp_bf16: bool = False  # bf16 autocast for Transformer blocks (stats, anchoring, head, loss stay fp32)
+    compile_model: bool = False  # torch.compile the model on CUDA for throughput
+    ema_decay: float = 0.0  # >0 enables exponential moving average of weights, saved to ema.pt
     init_from: str | None = None  # start from these weights (same model config), new optimizer / schedule
+    allow_partial_init: bool = False  # allow loading a univariate checkpoint into a group_attention model
+    new_param_lr_mult: float = 1.0  # LR multiplier for newly added group_attn parameters
+    real_corpus_dir: str | None = None  # optional packed real corpus (e.g. Salesforce/GiftEvalPretrain)
+    real_mix_prob: float = 0.0  # fraction of training episodes drawn from real_corpus_dir
+    real_subsample_prob: float = 0.0  # probability of 2x/3x/4x/6x temporal decimation on long real series
+    real_mv_prob: float = 0.0  # fraction of real draws sampled as native [D, T] multivariate groups (V5)
+    dhf_loss_weight: float = 0.50  # weight of interior sampled DHF query origins (ForecasterV5)
+    dhf_aux_weight: float = 0.25  # weight of dense per-patch auxiliary short-horizon head (ForecasterV5)
+    short_horizon_weight: float = 0.0  # extra weight on near-horizon steps [:48] and [:16] of every long batch
 
 
 def resolve_device(device: str) -> torch.device:
@@ -86,11 +100,29 @@ def lr_factor(step: int, warmup: int, total: int, min_ratio: float) -> float:
     return min_ratio + (1 - min_ratio) * 0.5 * (1 + math.cos(math.pi * progress))
 
 
-def make_optimizer(model: torch.nn.Module, lr: float, weight_decay: float) -> torch.optim.AdamW:
-    params = [p for p in model.parameters() if p.requires_grad]
-    decay = [p for p in params if p.ndim >= 2]
-    no_decay = [p for p in params if p.ndim < 2]
-    groups = [{"params": decay, "weight_decay": weight_decay}, {"params": no_decay, "weight_decay": 0.0}]
+def make_optimizer(
+    model: torch.nn.Module,
+    lr: float,
+    weight_decay: float,
+    new_param_lr_mult: float = 1.0,
+) -> torch.optim.AdamW:
+    base_decay, base_no_decay, new_decay, new_no_decay = [], [], [], []
+    for name, p in model.named_parameters():
+        if not p.requires_grad:
+            continue
+        is_new = new_param_lr_mult != 1.0 and ".group_attn." in name
+        if is_new:
+            (new_decay if p.ndim >= 2 else new_no_decay).append(p)
+        else:
+            (base_decay if p.ndim >= 2 else base_no_decay).append(p)
+    groups = [
+        {"params": base_decay, "weight_decay": weight_decay, "lr": lr},
+        {"params": base_no_decay, "weight_decay": 0.0, "lr": lr},
+    ]
+    if new_decay:
+        groups.append({"params": new_decay, "weight_decay": weight_decay, "lr": lr * new_param_lr_mult})
+    if new_no_decay:
+        groups.append({"params": new_no_decay, "weight_decay": 0.0, "lr": lr * new_param_lr_mult})
     return torch.optim.AdamW(groups, lr=lr, betas=(0.9, 0.95))
 
 
@@ -111,7 +143,7 @@ class Trainer:
         if cfg.loss_reduction not in ("position", "series"):
             raise ValueError(f"unknown loss_reduction {cfg.loss_reduction!r}: position | series")
         self.model = build_model(self.model_cfg).to(self.device)
-        self.opt = make_optimizer(self.model, cfg.lr, cfg.weight_decay)
+        self.opt = make_optimizer(self.model, cfg.lr, cfg.weight_decay, cfg.new_param_lr_mult)
         self.sched = torch.optim.lr_scheduler.LambdaLR(
             self.opt, lambda s: lr_factor(s, cfg.warmup_steps, self.total_steps, cfg.min_lr_ratio)
         )
@@ -119,6 +151,7 @@ class Trainer:
         self.skipped_steps = 0
         self.best = math.inf
         self.eval_cache: dict[str, Any] = {}
+        self.ema_state: dict[str, torch.Tensor] | None = None
         if resume and (self.run_dir / "last.pt").exists():
             self._load(self.run_dir / "last.pt")
         else:
@@ -126,11 +159,40 @@ class Trainer:
                 (self.run_dir / "metrics.jsonl").unlink(missing_ok=True)
             if cfg.init_from:  # post-training stage: weights only
                 ckpt = torch.load(cfg.init_from, map_location=self.device)
-                if config_from_dict(ckpt["model_config"]) != self.model_cfg:
+                src_cfg = config_from_dict(ckpt["model_config"])
+                if src_cfg == self.model_cfg:
+                    self.model.load_state_dict(ckpt["model"])
+                    print(f"initialized from {cfg.init_from} (step {ckpt.get('step')})")
+                elif cfg.allow_partial_init and self._compatible_group_upgrade(src_cfg, self.model_cfg):
+                    res = self.model.load_state_dict(ckpt["model"], strict=False)
+                    if res.unexpected_keys:
+                        raise ValueError(f"{cfg.init_from}: unexpected keys on partial init: {res.unexpected_keys}")
+                    bad_missing = [k for k in res.missing_keys if ".group_attn." not in k]
+                    if bad_missing:
+                        raise ValueError(f"{cfg.init_from}: non-group_attn missing keys: {bad_missing}")
+                    print(
+                        f"partially initialized from {cfg.init_from} (step {ckpt.get('step')}): "
+                        f"{len(ckpt['model'])} loaded, {len(res.missing_keys)} new group_attn params zero-gated"
+                    )
+                else:
                     raise ValueError(f"{cfg.init_from}: model config differs from preset {cfg.model!r}")
-                self.model.load_state_dict(ckpt["model"])
-                print(f"initialized from {cfg.init_from} (step {ckpt.get('step')})")
+        if cfg.ema_decay > 0.0 and self.ema_state is None:
+            self.ema_state = {k: v.detach().float().clone() for k, v in self.model.state_dict().items()}
+        self._compiled_model = (
+            torch.compile(self.model, dynamic=True) if cfg.compile_model and self.device.type == "cuda" else self.model
+        )
         self._write_run_info()
+
+    @staticmethod
+    def _compatible_group_upgrade(src: ModelConfig, dst: ModelConfig) -> bool:
+        """True iff ``dst`` is ``src`` with ``group_attention=True`` added."""
+        if not dst.group_attention or src.group_attention:
+            return False
+        s, d = asdict(src), asdict(dst)
+        for k in ("group_attention", "group_every"):
+            s.pop(k, None)
+            d.pop(k, None)
+        return s == d
 
     # ------------------------------------------------------------------ io
     def _write_run_info(self) -> None:
@@ -150,19 +212,42 @@ class Trainer:
         with open(self.run_dir / "metrics.jsonl", "a", encoding="utf-8") as f:
             f.write(json.dumps(record) + "\n")
 
+    def _update_ema(self) -> None:
+        if self.ema_state is None:
+            return
+        decay = min(float(self.cfg.ema_decay), (1.0 + self.step) / (10.0 + self.step))
+        with torch.no_grad():
+            for k, v in self.model.state_dict().items():
+                e = self.ema_state[k]
+                if e.is_floating_point():
+                    e.lerp_(v.detach().float(), 1.0 - decay)
+                else:
+                    e.copy_(v)
+
     def save(self, name: str) -> None:
-        torch.save(
-            {
-                "model": self.model.state_dict(),
-                "optimizer": self.opt.state_dict(),
-                "scheduler": self.sched.state_dict(),
-                "step": self.step,
-                "best": self.best,
-                "model_config": asdict(self.model_cfg),
-                "train_config": asdict(self.cfg),
-            },
-            self.run_dir / name,
-        )
+        payload: dict[str, Any] = {
+            "model": self.model.state_dict(),
+            "optimizer": self.opt.state_dict(),
+            "scheduler": self.sched.state_dict(),
+            "step": self.step,
+            "best": self.best,
+            "model_config": asdict(self.model_cfg),
+            "train_config": asdict(self.cfg),
+        }
+        if self.ema_state is not None:
+            payload["ema_model"] = self.ema_state
+        torch.save(payload, self.run_dir / name)
+        if name == "last.pt" and self.ema_state is not None:
+            torch.save(
+                {
+                    "model": {k: v.to(self.model.state_dict()[k].dtype) for k, v in self.ema_state.items()},
+                    "step": self.step,
+                    "best": self.best,
+                    "model_config": asdict(self.model_cfg),
+                    "train_config": asdict(self.cfg),
+                },
+                self.run_dir / "ema.pt",
+            )
 
     def _load(self, path: Path) -> None:
         ckpt = torch.load(path, map_location=self.device)
@@ -170,18 +255,178 @@ class Trainer:
         self.opt.load_state_dict(ckpt["optimizer"])
         self.sched.load_state_dict(ckpt["scheduler"])
         self.step, self.best = ckpt["step"], ckpt["best"]
+        if "ema_model" in ckpt and self.cfg.ema_decay > 0.0:
+            self.ema_state = {k: v.to(self.device).float() for k, v in ckpt["ema_model"].items()}
         print(f"resumed from {path} at step {self.step}")
 
     # ------------------------------------------------------------------ loop
-    def loss(self, out: dict[str, torch.Tensor], labels: dict[str, torch.Tensor]) -> torch.Tensor:
+    def _hybrid_pinball(
+        self,
+        q_m: torch.Tensor,
+        y_raw: torch.Tensor,
+        mask: torch.Tensor,
+        loc: torch.Tensor,
+        scale: torch.Tensor,
+    ) -> torch.Tensor:
+        """Asinh + optional linear pinball loss on flat rows: q_m [R, H, Q], y_raw/mask [R, H], loc/scale [R]."""
+        per_series = self.cfg.loss_reduction == "series"
+        y_m = self.model.to_model_space(y_raw, loc, scale)
+        loss_m = masked_pinball(
+            q_m.unsqueeze(1), y_m.unsqueeze(1), mask.unsqueeze(1), self.model.quantile_levels, per_series=per_series
+        )
+        w_lin = float(self.cfg.linear_loss_weight)
+        if w_lin > 0.0:
+            z_true = (y_raw - loc[:, None]) / scale[:, None]
+            z_pred = torch.sinh(q_m.clamp(-6.0, 6.0))
+            lin_mask = mask & (z_true.abs() <= float(self.cfg.linear_loss_clamp))
+            if lin_mask.any():
+                loss_lin = masked_pinball(
+                    z_pred.unsqueeze(1),
+                    z_true.unsqueeze(1),
+                    lin_mask.unsqueeze(1),
+                    self.model.quantile_levels,
+                    per_series=per_series,
+                )
+                return (1.0 - w_lin) * loss_m + w_lin * loss_lin
+        return loss_m
+
+    def _dhf_losses(
+        self,
+        pack: dict[str, torch.Tensor],
+        labels: dict[str, torch.Tensor],
+        inputs: dict[str, torch.Tensor],
+    ) -> torch.Tensor:
+        """Vectorized multi-origin DHF query loss + dense per-patch short-horizon auxiliary loss."""
+        p = self.model.cfg.patch_size
+        valid_ch = pack["valid_ch"]
+        is_target = pack["target_in_valid"]  # [N]
+        origin = int(pack["origin"].item())
+        pad = int(pack["pad"].item())
+
+        # Reconstruct full padded ground-truth timeline [N, pad + origin + H] from history + labels
+        hist_v = inputs["input_values"][..., :origin][valid_ch].float()
+        hist_m = (inputs["input_mask"][..., :origin] & inputs["padding_mask"][..., :origin])[valid_ch]
+        fut_v = labels["target_future"][valid_ch].float()
+        fut_m = labels["loss_mask"][valid_ch]
+
+        extra_r = max(
+            self.model.cfg.dhf_short_patches * p,
+            self.model.cfg.dhf_aux_patches * p,
+        )
+        y_full = torch.cat(
+            [
+                hist_v.new_zeros(hist_v.shape[0], pad),
+                hist_v,
+                fut_v,
+                hist_v.new_zeros(hist_v.shape[0], extra_r),
+            ],
+            dim=-1,
+        )
+        m_full = torch.cat(
+            [
+                hist_m.new_zeros(hist_m.shape[0], pad, dtype=torch.bool),
+                hist_m,
+                fut_m,
+                hist_m.new_zeros(hist_m.shape[0], extra_r, dtype=torch.bool),
+            ],
+            dim=-1,
+        )
+        N = y_full.shape[0]
+        dev = y_full.device
+        total_extra = y_full.new_zeros(())
+
+        # 1) Interior sampled DHF origins passing through the full Transformer stack + main head
+        w_dhf = float(self.cfg.dhf_loss_weight)
+        if w_dhf > 0.0 and "q_dhf" in pack:
+            q_dhf = pack["q_dhf"].float()  # [N, M, H_s, Q]
+            _, M, H_s, Q = q_dhf.shape
+            starts = (pack["dhf_origins"] + 1) * p  # [N, M]
+            idx = starts[:, :, None] + torch.arange(H_s, device=dev)[None, None, :]  # [N, M, H_s]
+            y_dhf = y_full.gather(1, idx.reshape(N, M * H_s)).reshape(N, M, H_s)
+            m_dhf = m_full.gather(1, idx.reshape(N, M * H_s)).reshape(N, M, H_s)
+            row_ok = pack["dhf_valid"] & is_target[:, None]  # [N, M]
+            m_dhf = m_dhf & row_ok[:, :, None]
+            if m_dhf.any():
+                l_dhf = self._hybrid_pinball(
+                    q_dhf.reshape(N * M, H_s, Q),
+                    y_dhf.reshape(N * M, H_s),
+                    m_dhf.reshape(N * M, H_s),
+                    pack["dhf_loc"].reshape(N * M).float(),
+                    pack["dhf_scale"].reshape(N * M).float(),
+                )
+                total_extra = total_extra + w_dhf * l_dhf
+
+        # 2) Dense per-patch short-horizon auxiliary head on valid context patches (strided if P > 256)
+        w_aux = float(self.cfg.dhf_aux_weight)
+        if w_aux > 0.0 and "q_aux" in pack:
+            q_aux = pack["q_aux"].float()  # [N, P_a, H_a, Q]
+            _, P_a, H_a, Q = q_aux.shape
+            P_full = (pad + origin) // p
+            # Zero-copy unfold of future windows at patch boundaries (p, 2p, ..., P_full*p) -> [N, P_full, H_a]
+            y_all = y_full[:, p : p * P_full + H_a].unfold(1, H_a, p)
+            m_all = m_full[:, p : p * P_full + H_a].unfold(1, H_a, p)
+            if "aux_idx" in pack:
+                aux_idx = pack["aux_idx"]
+                y_aux = y_all[:, aux_idx]
+                m_aux = m_all[:, aux_idx]
+                row_ok = pack["aux_valid"] & is_target[:, None]  # [N, P_a]
+            else:
+                y_aux, m_aux = y_all, m_all
+                row_ok = pack["aux_valid"] & is_target[:, None]
+                if P_a > 1:
+                    row_ok = row_ok.clone()
+                    row_ok[:, 0] = False
+            m_aux = m_aux & row_ok[:, :, None]
+            if m_aux.any():
+                l_aux = self._hybrid_pinball(
+                    q_aux.reshape(N * P_a, H_a, Q),
+                    y_aux.reshape(N * P_a, H_a),
+                    m_aux.reshape(N * P_a, H_a),
+                    pack["aux_loc"].reshape(N * P_a).float(),
+                    pack["aux_scale"].reshape(N * P_a).float(),
+                )
+                total_extra = total_extra + w_aux * l_aux
+
+        return total_extra
+
+    def loss(
+        self,
+        out: dict[str, torch.Tensor],
+        labels: dict[str, torch.Tensor],
+    ) -> torch.Tensor:
         y, mask = labels["target_future"], labels["loss_mask"]
         q = out["quantiles"]
+        per_series = self.cfg.loss_reduction == "series"
         if "quantiles_model" in out:  # training mode: pinball loss in the model's normalized space
-            q, (B, C, H) = out["quantiles_model"], y.shape
-            loc, scale = out["space_loc"].reshape(-1), out["space_scale"].reshape(-1)
-            y = self.model.to_model_space(y.reshape(B * C, H), loc, scale).reshape(B, C, H)
-        return masked_pinball(q.float(), y, mask, self.model.quantile_levels,
-                              per_series=self.cfg.loss_reduction == "series")
+            q_m, (B, C, H) = out["quantiles_model"].float(), y.shape
+            loc, scale = out["space_loc"].reshape(-1).float(), out["space_scale"].reshape(-1).float()
+            y_flat = y.reshape(B * C, H).float()
+            y_m = self.model.to_model_space(y_flat, loc, scale).reshape(B, C, H)
+            w_lin = float(self.cfg.linear_loss_weight)
+            z_true = ((y_flat - loc[:, None]) / scale[:, None]).reshape(B, C, H) if w_lin > 0.0 else None
+            z_pred = torch.sinh(q_m.clamp(-6.0, 6.0)) if w_lin > 0.0 else None
+            lin_clamp = float(self.cfg.linear_loss_clamp)
+
+            def _slice_loss(h_end: int) -> torch.Tensor:
+                mk = mask[..., :h_end]
+                lm = masked_pinball(q_m[..., :h_end, :], y_m[..., :h_end], mk, self.model.quantile_levels, per_series=per_series)
+                if w_lin > 0.0 and z_true is not None and z_pred is not None:
+                    zt, zp = z_true[..., :h_end], z_pred[..., :h_end, :]
+                    lin_mask = mk & (zt.abs() <= lin_clamp)
+                    if lin_mask.any():
+                        ll = masked_pinball(zp, zt, lin_mask, self.model.quantile_levels, per_series=per_series)
+                        return (1.0 - w_lin) * lm + w_lin * ll
+                return lm
+
+            total = _slice_loss(H)
+            w_short = float(self.cfg.short_horizon_weight)
+            if w_short > 0.0:
+                if H > 48 and mask[..., :48].any():
+                    total = total + (0.60 * w_short) * _slice_loss(48)
+                if H > 16 and mask[..., :16].any():
+                    total = total + (0.40 * w_short) * _slice_loss(16)
+            return total
+        return masked_pinball(q.float(), y.float(), mask, self.model.quantile_levels, per_series=per_series)
 
     def evaluate(self, suites: list[str], max_batches: int | None) -> dict[str, dict[str, Any]]:
         out = {}
@@ -211,8 +456,17 @@ class Trainer:
         if self.step >= self.total_steps:
             print("nothing to do: training already finished")
             return
-        loader = make_train_loader(cfg.data_config, cfg.batch_size, cfg.num_workers,
-                                   start_batch=self.step, num_batches=self.total_steps - self.step)
+        loader = make_train_loader(
+            cfg.data_config,
+            cfg.batch_size,
+            cfg.num_workers,
+            start_batch=self.step,
+            num_batches=self.total_steps - self.step,
+            real_corpus_dir=cfg.real_corpus_dir,
+            real_mix_prob=cfg.real_mix_prob,
+            real_subsample_prob=cfg.real_subsample_prob,
+            real_mv_prob=cfg.real_mv_prob,
+        )
         stop_at = self.total_steps
         if cfg.stop_after_steps is not None:
             stop_at = min(stop_at, self.step + cfg.stop_after_steps)
@@ -232,14 +486,20 @@ class Trainer:
             win_wait += time.perf_counter() - t_wait
 
             inputs, labels = split_batch(to_torch(batch, self.device))
-            out = self.model(**inputs)
-            loss = self.loss(out, labels)
+            use_bf16 = cfg.amp_bf16 and self.device.type == "cuda"
+            with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
+                out = self._compiled_model(**inputs)
+            with torch.amp.autocast(device_type=self.device.type, enabled=False):
+                loss = self.loss(out, labels)
+                if "dhf_pack" in out:
+                    loss = loss + self._dhf_losses(out["dhf_pack"], labels, inputs)
             self.opt.zero_grad(set_to_none=True)
             loss.backward()
             grad_norm = torch.nn.utils.clip_grad_norm_(self.model.parameters(), cfg.grad_clip)
             finite = bool(torch.isfinite(grad_norm))
             if finite:
                 self.opt.step()
+                self._update_ema()
                 consecutive_skips = 0
             else:  # rare non-finite step: drop it, keep the weights
                 self.skipped_steps += 1

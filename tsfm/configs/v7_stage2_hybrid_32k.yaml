@@ -1,0 +1,25 @@
+# TSFM v7-10M Stage 2 (30.0M broad hybrid up to ctx=32,768 on ~80-85 GB leak-free multi-source corpus):
+# - p=4 trains up to L=4096 (1024 tokens), p=8 up to L=16384 (2048 tokens), p=16 up to L=32768 (2048 tokens)!
+# - Paired with 70% real (GiftEvalPretrain full non-climate + zero-leak chronos whitelist) + block-mean x4..30!
+extends: v7_stage1_synth.yaml
+overrides:
+  seed: 20270202
+  stage: v7_stage2_hybrid_32k
+  curriculum:
+    milestones: null
+    total_episodes: 30000000
+  sequence:
+    context_lengths:
+      32: 0.04
+      64: 0.05
+      128: 0.07
+      256: 0.08
+      512: 0.10
+      1024: 0.12
+      2048: 0.13
+      4096: 0.14
+      8192: 0.11
+      16384: 0.09
+      32768: 0.07
+    horizons: {8: 0.05, 16: 0.07, 24: 0.08, 48: 0.12, 96: 0.14, 192: 0.14, 336: 0.14, 720: 0.15, 1024: 0.11}
+    bucket_contexts_per_batch: true

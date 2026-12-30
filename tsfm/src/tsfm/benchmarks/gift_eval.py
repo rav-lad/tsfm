@@ -419,7 +419,10 @@ def run(root: str | Path, predictor: Predictor, configs: list[GiftConfig] | None
             log(f"{cfg.config_name:<40} skipped: no {split} window")
             continue
         t0 = time.perf_counter()
-        fc = predictor(task.contexts, task.prediction_length, task.seasonality)
+        if getattr(predictor, "accepts_item_ids", False):
+            fc = predictor(task.contexts, task.prediction_length, task.seasonality, item_ids=task.item_ids)
+        else:
+            fc = predictor(task.contexts, task.prediction_length, task.seasonality)
         infer_s = time.perf_counter() - t0
         fc, fq = fc if isinstance(fc, tuple) else (fc, None)
         if save_dir is not None:

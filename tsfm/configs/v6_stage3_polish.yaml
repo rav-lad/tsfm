@@ -1,0 +1,8 @@
+# TSFM v6 Stage 3 (Low-LR Hybrid Polish up to 32,768 — fresh seed, ema=0.9995):
+extends: v6_stage2_hybrid_32k.yaml
+overrides:
+  seed: 20270101
+  stage: v6_stage3_polish
+  curriculum:
+    milestones: null
+    total_episodes: 2000000

@@ -1,0 +1,27 @@
+# TSFM v6 Stage 2 (Zero-Shot Hybrid Long-Context up to 32,768 -> Model B: TSFM-v6-Hybrid ~9.93M):
+# - Discrete patch-aligned buckets up to 32,768 (p=4 on <=2K, p=8 on <=8K, p=16 on <=32K -> FlashAttention-2!)
+# - Paired with ~36-40 GB native-MV GiftEvalPretrain (--real-mix-prob 0.60, --real-mv-prob 0.35, --real-subsample-prob 0.35)
+# - Synthetic half keeps 45% MV with both all-TARGET groups and KNOWN_FUTURE/PAST_ONLY covariates!
+extends: v6_stage2_synth_32k.yaml
+overrides:
+  seed: 20261231
+  stage: v6_stage2_hybrid_32k
+  curriculum:
+    milestones: null
+    total_episodes: 5000000
+  multivariate:
+    enabled: true
+    probability: 0.45
+    min_channels: 2
+    max_channels: 6
+    max_targets: 4
+    known_future_probability: 0.40
+    all_targets_probability: 0.55
+    decoy_fraction_range: [0.0, 0.5]
+    minimum_decoy_fraction_of_tasks: 0.30
+    max_lag: 32
+    system_mix:
+      factor_group: 0.30
+      var_seasonal: 0.25
+      cointegrated_group: 0.15
+      null_independent: 0.30

@@ -18,6 +18,7 @@ from typing import Any
 import numpy as np
 import pyarrow as pa
 import pyarrow.compute as pc
+import pyarrow.parquet as pq
 
 from .dataset import _capped, _dist, _draw, _floored
 from .episode import Episode, Role
@@ -77,7 +78,12 @@ def _arrow_target_items(arr: pa.Array, preserve_multivariate: bool = False) -> l
 
 
 def _read_arrow_table(path: Path) -> pa.Table:
-    """Read a HuggingFace Arrow IPC stream (or file fallback)."""
+    """Read a HuggingFace Arrow IPC stream/file or Parquet file (target column only for Parquet)."""
+    if path.suffix.lower() == ".parquet":
+        pf = pq.ParquetFile(str(path))
+        if "target" not in pf.schema_arrow.names:
+            return pa.table({})
+        return pf.read(columns=["target"])
     with pa.memory_map(str(path), "r") as mm:
         try:
             return pa.ipc.open_stream(mm).read_all()
@@ -96,8 +102,10 @@ def pack_arrow_corpus(
     preserve_multivariate: bool = False,
     max_group_channels: int = 16,
 ) -> dict[str, Any]:
-    """Pack a directory tree of HuggingFace ``*.arrow`` subsets into ``values.bin`` + ``index.npz``.
+    """Pack a directory tree of HuggingFace ``*.arrow`` / ``*.parquet`` subsets into ``values.bin`` + ``index.npz``.
 
+    Uses exact Algorithm-R reservoir sampling per subset so huge multi-shard families (e.g.
+    ``buildings_900k`` across 127 shards) get uniform coverage while keeping peak RAM bounded.
     When ``preserve_multivariate=True``, native 2D ``[D, T]`` items are stored intact (chunked to
     at most ``max_group_channels`` variates) with ``n_channels`` recorded in ``index.npz``."""
     arrow_root = Path(arrow_root)
@@ -105,13 +113,14 @@ def pack_arrow_corpus(
     out_dir.mkdir(parents=True, exist_ok=True)
 
     by_subset: dict[str, list[Path]] = {}
-    for p in sorted(arrow_root.rglob("*.arrow")):
+    data_files = sorted(list(arrow_root.rglob("*.arrow")) + list(arrow_root.rglob("*.parquet")))
+    for p in data_files:
         rel = p.relative_to(arrow_root)
         raw_subset = rel.parts[0] if len(rel.parts) > 1 else "root"
         subset = corpus_family(raw_subset)
         by_subset.setdefault(subset, []).append(p)
     if not by_subset:
-        raise FileNotFoundError(f"no .arrow files found under {arrow_root}")
+        raise FileNotFoundError(f"no .arrow or .parquet files found under {arrow_root}")
 
     rng = np.random.default_rng(seed)
     offsets: list[int] = []
@@ -127,6 +136,19 @@ def pack_arrow_corpus(
     with open(bin_path, "wb") as bin_f:
         for subset_name, files in sorted(by_subset.items()):
             collected: list[np.ndarray] = []
+            seen = 0
+            cap_k = int(max_series_per_subset)
+
+            def _reservoir_push(item: np.ndarray) -> None:
+                nonlocal seen
+                seen += 1
+                if len(collected) < cap_k:
+                    collected.append(item)
+                else:
+                    j = int(rng.integers(0, seen))
+                    if j < cap_k:
+                        collected[j] = item
+
             for fp in files:
                 try:
                     table = _read_arrow_table(fp)
@@ -162,17 +184,12 @@ def pack_arrow_corpus(
                             starts = np.linspace(0, T - max_length_per_series, n_seg, dtype=np.int64)
                             for st in starts:
                                 seg = np.ascontiguousarray(grp[:, st : st + max_length_per_series], dtype=np.float32)
-                                collected.append(seg)
+                                _reservoir_push(seg)
                         else:
-                            collected.append(np.ascontiguousarray(grp, dtype=np.float32))
-                if len(collected) >= max_series_per_subset * 2:
-                    break
+                            _reservoir_push(np.ascontiguousarray(grp, dtype=np.float32))
 
             if not collected:
                 continue
-            if len(collected) > max_series_per_subset:
-                idx = rng.choice(len(collected), size=max_series_per_subset, replace=False)
-                collected = [collected[int(i)] for i in sorted(idx)]
 
             sid = len(subset_names)
             subset_names.append(subset_name)
@@ -367,9 +384,13 @@ class RealPackedCorpus:
         return np.array(self.mm[off + start : off + start + span], dtype=np.float32, copy=True)
 
     def _decimate(self, raw: np.ndarray, stride: int, L_plus_H: int, rng: np.random.Generator) -> np.ndarray:
+        """Multi-frequency downsampling: point decimation or physical block-mean aggregation.
+        For larger strides (e.g. x7 daily->weekly, x24 hourly->daily, x30 daily->monthly),
+        prefers block-mean aggregation (70%) matching how real D/W/M series are constructed."""
         if stride <= 1:
             return raw
-        if rng.random() < 0.5:
+        point_prob = 0.30 if stride >= 6 else 0.50
+        if rng.random() < point_prob:
             return raw[::stride].copy()
         blk = raw.reshape(L_plus_H, stride)
         fin = np.isfinite(blk)
@@ -385,7 +406,7 @@ class RealPackedCorpus:
         ch = int(rng.integers(0, D)) if D > 1 else 0
         stride = 1
         if self.subsample_prob > 0.0 and rng.random() < self.subsample_prob:
-            cands = [s for s in (2, 3, 4, 6) if T >= s * max(48, L + H)]
+            cands = [s for s in (2, 3, 4, 6, 7, 8, 12, 24, 30) if T >= s * max(48, L + H)]
             if cands:
                 stride = int(cands[int(rng.integers(0, len(cands)))])
         if stride > 1:
@@ -544,24 +565,31 @@ class RealPackedCorpus:
             seg, L, H = sliced
             mixup_used = False
 
-            # Optional Real-TSMixup: convex mixture of two standardized real windows
+            # Optional Real-TSMixup: convex Dirichlet mixture of 2 or 3 standardized real windows
             if self.real_tsmixup_prob > 0.0 and rng.random() < self.real_tsmixup_prob:
-                si2, _ = self._pick_series(rng, L + H)
-                if int(self.lengths[si2]) >= L + H:
-                    sliced2 = self._slice_series(rng, si2, L, H)
-                    if sliced2 is not None and sliced2[1] == L and sliced2[2] == H:
-                        seg2 = sliced2[0]
-                        fin1, fin2 = np.isfinite(seg[:L]), np.isfinite(seg2[:L])
-                        both_hist = fin1 & fin2
-                        both_fut = np.isfinite(seg[L:]) & np.isfinite(seg2[L:])
-                        if int(both_hist.sum()) >= min(16, L) and bool(both_fut.any()):
-                            m1, s1 = float(np.mean(seg[:L][fin1])), float(np.std(seg[:L][fin1])) or 1.0
-                            m2, s2 = float(np.mean(seg2[:L][fin2])), float(np.std(seg2[:L][fin2])) or 1.0
-                            w = float(rng.beta(1.5, 1.5))
-                            z1 = (seg - m1) / s1
-                            z2 = (seg2 - m2) / s2
-                            seg = (w * z1 + (1.0 - w) * z2).astype(np.float32)
-                            mixup_used = True
+                k_mix = 3 if rng.random() < 0.35 else 2
+                parts = [seg]
+                for _ in range(k_mix - 1):
+                    si_m, _ = self._pick_series(rng, L + H)
+                    if int(self.lengths[si_m]) >= L + H:
+                        sm = self._slice_series(rng, si_m, L, H)
+                        if sm is not None and sm[1] == L and sm[2] == H:
+                            parts.append(sm[0])
+                if len(parts) >= 2:
+                    both_hist = np.ones(L, dtype=bool)
+                    both_fut = np.ones(H, dtype=bool)
+                    for a in parts:
+                        both_hist &= np.isfinite(a[:L])
+                        both_fut &= np.isfinite(a[L:])
+                    if int(both_hist.sum()) >= min(16, L) and bool(both_fut.any()):
+                        zs = []
+                        for a in parts:
+                            f_a = np.isfinite(a[:L])
+                            ma, sa = float(np.mean(a[:L][f_a])), float(np.std(a[:L][f_a])) or 1.0
+                            zs.append((a - ma) / sa)
+                        ws = rng.dirichlet(np.full(len(zs), 1.3))
+                        seg = sum(float(w) * z for w, z in zip(ws, zs)).astype(np.float32)
+                        mixup_used = True
 
             # Light support-preserving augmentation (scale + optional sign flip on signed series)
             fin_all = np.isfinite(seg)

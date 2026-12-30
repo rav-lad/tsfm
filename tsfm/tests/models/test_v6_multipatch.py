@@ -380,3 +380,119 @@ def test_v6_1_pure_univariate_preset_smart_multipatch_and_configs(tmp_path):
         check_episode(ep)
 
 
+def test_v7_10m_preset_41q_parquet_blockmean_and_compile(tmp_path):
+    """Verify TSFM v7-10M (9.98M, 12L, 41Q), 4K/16K/32K training scale coverage, mixed arrow+parquet
+    reservoir packing, block-mean x24/30 + 3-series Real-TSMixup, zero-leak Chronos whitelist,
+    all 4 v7 configs, and CUDA bf16 + torch.compile smoke test."""
+    import sys
+    import pyarrow.parquet as pq
+    from tsfm.data.real_corpus import RealPackedCorpus
+    from tsfm.models import QUANTILES_41
+
+    cfg = MODEL_PRESETS["tsfm_v7_10m"]
+    model = build_model(cfg)
+    n_params = model.num_parameters()
+    assert 9_800_000 <= n_params < 10_000_000, f"unexpected tsfm_v7_10m params: {n_params:,}"
+    assert len(cfg.quantiles) == 41 and cfg.quantiles == QUANTILES_41
+    assert model.median_index == 20 and len(model.blocks) == 12
+    assert all(b.group_attn is None for b in model.blocks)
+
+    # Verify p=4 now trains up to L=4096 and p=8 up to L=16384!
+    tiny = build_model(MODEL_PRESETS["tiny_v7"]).train()
+    seen_4k = {tiny._choose_train_patch_size(4096, torch.device("cpu")) for _ in range(60)}
+    seen_16k = {tiny._choose_train_patch_size(16384, torch.device("cpu")) for _ in range(60)}
+    assert 4 in seen_4k and 8 in seen_4k
+    assert 8 in seen_16k and 16 in seen_16k and 4 not in seen_16k
+
+    # Verify 41Q predictor extracts exact 9 GIFT-Eval quantiles with 4:4096 8:16384 16:32768
+    tiny.eval()
+    pred = model_predictor(
+        tiny, "cpu", batch_size=8, symmetric=True, clip_nonnegative=True,
+        multi_patch=((4, 4096), (8, 16384), (16, 32768)), smart_multi_patch=True,
+    )
+    rng = np.random.default_rng(101)
+    ctxs = [np.abs(rng.normal(5.0, 1.0, L).astype(np.float32)) for L in (20, 128, 300)]
+    med, q = pred(ctxs, prediction_length=24, seasonality=12)
+    assert med.shape == (3, 24) and q.shape == (3, 24, 9)
+    assert np.isfinite(q).all() and (q >= 0.0).all() and (np.diff(q, axis=-1) >= -1e-5).all()
+
+    # Verify mixed .arrow + .parquet reservoir packing + block-mean x24/30 + 2/3-series Real-TSMixup
+    raw_dir = tmp_path / "raw_v7"
+    packed_dir = tmp_path / "packed_v7"
+    (raw_dir / "fam_arrow").mkdir(parents=True)
+    (raw_dir / "chronos_dominick").mkdir(parents=True)
+    t_arr = pa.table({"target": [rng.normal(0, 1, 5000).astype(np.float32).tolist() for _ in range(12)]})
+    with pa.OSFile(str(raw_dir / "fam_arrow" / "data-00000.arrow"), "wb") as sink:
+        with pa.ipc.new_stream(sink, t_arr.schema) as w:
+            w.write_table(t_arr)
+    t_pq = pa.table({"id": [f"s{i}" for i in range(12)], "target": [rng.normal(10, 2, 5000).tolist() for _ in range(12)]})
+    pq.write_table(t_pq, str(raw_dir / "chronos_dominick" / "train-00000.parquet"))
+
+    man = pack_arrow_corpus(raw_dir, packed_dir, min_length=48, max_series_per_subset=5, seed=0)
+    assert man["n_subsets"] == 2
+    assert man["subset_counts"]["fam_arrow"] == 5 and man["subset_counts"]["chronos_dominick"] == 5
+
+    ycfg = load_config(CONFIG_DIR / "v7_stage2_hybrid_32k.yaml")
+    corpus = RealPackedCorpus(packed_dir, ycfg, seed=7, real_tsmixup_prob=0.5, subsample_prob=0.8)
+    for i in range(16):
+        ep = corpus.episode(i, context_bucket=2)
+        check_episode(ep)
+
+    # Automated zero-leak verification: CHRONOS_CLEAN_WHITELIST vs GIFT-Eval + fev token stripping!
+    scripts_dir = str(Path(__file__).parents[2] / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    from download_gift_pretrain import CHRONOS_CLEAN_WHITELIST
+    from eval_fev import DEFAULT_GIFTEVAL_FAMILIES, classify_overlap, load_pretrain_tokens
+
+    for sub in CHRONOS_CLEAN_WHITELIST:
+        assert not any(tok in sub for tok in DEFAULT_GIFTEVAL_FAMILIES), f"leak in whitelist: {sub}"
+    toks = load_pretrain_tokens(str(packed_dir / "manifest.json"))
+    assert "dominick" in toks
+    ov_pre, ov_ge = classify_overlap("dominick", "dominick", toks)
+    assert ov_pre and not ov_ge
+
+    # All 4 v7 YAML configs load cleanly and emit valid univariate episodes
+    for name in (
+        "v7_stage1_synth.yaml",
+        "v7_stage2_hybrid_32k.yaml",
+        "v7_stage3_short_balanced.yaml",
+        "v7_stage4_anneal.yaml",
+    ):
+        c = load_config(CONFIG_DIR / name)
+        assert not c["multivariate"]["enabled"]
+        ep = SyntheticEpisodeSource(c, split="debug", seed=9).episode(0, context_bucket=2)
+        assert ep.values.shape[0] == 1
+        check_episode(ep)
+
+    # On CUDA (VM pytest gate before downloading 121 GB!), test real bf16 + torch.compile(dynamic=True)!
+    if torch.cuda.is_available():
+        tr = Trainer(
+            TrainConfig(
+                model="tiny_v7",
+                data_config=str(CONFIG_DIR / "v7_stage1_synth.yaml"),
+                run_dir=str(tmp_path / "v7_cuda_compile"),
+                total_episodes=32,
+                batch_size=8,
+                lr=1e-3,
+                warmup_steps=1,
+                num_workers=0,
+                device="cuda",
+                seed=0,
+                log_every=2,
+                eval_every=4,
+                stop_after_steps=4,
+                val_suites=[],
+                amp_bf16=True,
+                compile_model=True,
+                linear_loss_weight=0.20,
+                linear_loss_clamp=10.0,
+                short_horizon_weight=0.40,
+                ema_decay=0.99,
+            )
+        )
+        tr.train()
+        assert tr.step == 4 and tr.skipped_steps == 0
+
+
+

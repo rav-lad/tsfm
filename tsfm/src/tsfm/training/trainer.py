@@ -179,7 +179,7 @@ class Trainer:
         if cfg.ema_decay > 0.0 and self.ema_state is None:
             self.ema_state = {k: v.detach().float().clone() for k, v in self.model.state_dict().items()}
         self._compiled_model = (
-            torch.compile(self.model) if cfg.compile_model and self.device.type == "cuda" else self.model
+            torch.compile(self.model, dynamic=True) if cfg.compile_model and self.device.type == "cuda" else self.model
         )
         self._write_run_info()
 

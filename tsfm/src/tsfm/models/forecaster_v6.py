@@ -119,11 +119,15 @@ class ForecasterV6(nn.Module):
         if not eligible:
             eligible = [p for p in avail if (origin + p - 1) // p <= 2048] or [avail[-1]]
         if origin <= 512:
-            weight_map = {4: 0.50, 8: 0.35, 16: 0.15}
+            weight_map = {4: 0.55, 8: 0.35, 16: 0.10}
         elif origin <= 2048:
-            weight_map = {4: 0.40, 8: 0.35, 16: 0.25}
+            weight_map = {4: 0.45, 8: 0.35, 16: 0.20}
+        elif origin <= 4096:
+            weight_map = {4: 0.35, 8: 0.40, 16: 0.25}
         elif origin <= 8192:
             weight_map = {4: 0.0, 8: 0.55, 16: 0.45}
+        elif origin <= 16384:
+            weight_map = {4: 0.0, 8: 0.45, 16: 0.55}
         else:
             weight_map = {4: 0.0, 8: 0.0, 16: 1.0}
         weights = [weight_map.get(p, 1.0 / len(eligible)) for p in eligible]

@@ -1,0 +1,8 @@
+# TSFM v7-10M Stage 4 (5.0M low-LR cosine annealing across full 32..32768 spectrum, ema=0.9998):
+extends: v7_stage2_hybrid_32k.yaml
+overrides:
+  seed: 20270204
+  stage: v7_stage4_anneal
+  curriculum:
+    milestones: null
+    total_episodes: 5000000

@@ -1,0 +1,24 @@
+# TSFM v7-10M Stage 3 (15.0M short+medium sharpness polish with 75% real, keeping 16K/32K active):
+# - Targets the single remaining gap of v6.1 vs SOTA (short horizons 8..48 & low-frequency D/W/M series!)
+extends: v7_stage2_hybrid_32k.yaml
+overrides:
+  seed: 20270203
+  stage: v7_stage3_short_balanced
+  curriculum:
+    milestones: null
+    total_episodes: 15000000
+  sequence:
+    context_lengths:
+      32: 0.06
+      64: 0.07
+      128: 0.09
+      256: 0.10
+      512: 0.12
+      1024: 0.13
+      2048: 0.13
+      4096: 0.12
+      8192: 0.08
+      16384: 0.06
+      32768: 0.04
+    horizons: {8: 0.08, 16: 0.10, 24: 0.12, 48: 0.16, 96: 0.14, 192: 0.12, 336: 0.11, 720: 0.10, 1024: 0.07}
+    bucket_contexts_per_batch: true

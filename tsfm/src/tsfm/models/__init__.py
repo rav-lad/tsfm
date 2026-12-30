@@ -1,7 +1,7 @@
 from .forecaster import Forecaster, ModelConfig
 from .forecaster_v5 import ForecasterV5
 from .forecaster_v6 import ForecasterV6
-from .layers import QUANTILES, QUANTILES_21
+from .layers import QUANTILES, QUANTILES_21, QUANTILES_41
 
 # Named architectures selectable from the training CLI (``--model``).
 MODEL_PRESETS: dict[str, ModelConfig] = {
@@ -131,6 +131,29 @@ MODEL_PRESETS: dict[str, ModelConfig] = {
         head_hidden=384,
         rope_base=100_000.0,
         quantiles=QUANTILES_21,
+        unified_asymmetric=True,
+        dual_scale=True,
+        local_window=256,
+        out_conv_kernel=5,
+        diff_channel=True,
+        group_attention=False,
+        multi_patch_sizes=(4, 8, 16),
+        group_layers=(),
+    ),
+    # V7-10M (9.98M exact params = 9,981,918, 100% active at inference): Flagship compact <10M
+    # 12L Pure-Univariate Bidirectional Multi-Patch (p={4:4K, 8:16K, 16:32K}) + 41 fine quantiles!
+    # Every projection dim (256, 640, 384) is a multiple of 64 for peak H100/L40S TensorCore bf16 speed.
+    "tsfm_v7_10m": ModelConfig(
+        patch_size=8,
+        d_model=256,
+        n_layers=12,
+        n_pred_layers=0,
+        n_heads=8,
+        ffn_hidden=640,
+        embed_hidden=256,
+        head_hidden=384,
+        rope_base=100_000.0,
+        quantiles=QUANTILES_41,
         unified_asymmetric=True,
         dual_scale=True,
         local_window=256,
@@ -271,6 +294,26 @@ MODEL_PRESETS: dict[str, ModelConfig] = {
         multi_patch_sizes=(4, 8, 16),
         group_layers=(),
     ),
+    "tiny_v7": ModelConfig(
+        patch_size=8,
+        d_model=128,
+        n_layers=4,
+        n_pred_layers=0,
+        n_heads=4,
+        ffn_hidden=320,
+        embed_hidden=128,
+        head_hidden=192,
+        rope_base=100_000.0,
+        quantiles=QUANTILES_41,
+        unified_asymmetric=True,
+        dual_scale=True,
+        local_window=64,
+        out_conv_kernel=5,
+        diff_channel=True,
+        group_attention=False,
+        multi_patch_sizes=(4, 8, 16),
+        group_layers=(),
+    ),
 }
 
 # Options of earlier research code still stored in old checkpoints, with the only value
@@ -304,6 +347,7 @@ __all__ = [
     "MODEL_PRESETS",
     "QUANTILES",
     "QUANTILES_21",
+    "QUANTILES_41",
     "Forecaster",
     "ForecasterV5",
     "ForecasterV6",

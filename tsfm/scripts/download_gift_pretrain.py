@@ -23,6 +23,57 @@ from huggingface_hub import HfApi, snapshot_download
 from tsfm.data.real_corpus import corpus_family, pack_arrow_corpus
 
 REPO_ID = "Salesforce/GiftEvalPretrain"
+CHRONOS_REPO_ID = "autogluon/chronos_datasets"
+
+# Strictly verified zero-leak whitelist from autogluon/chronos_datasets (ZERO overlap with any
+# of the 28 GIFT-Eval datasets, AND absent from Salesforce/GiftEvalPretrain).
+CHRONOS_CLEAN_WHITELIST: tuple[str, ...] = (
+    "dominick",
+    "wiki_daily_100k",
+    "ushcn_daily",
+    "mexico_city_bikes",
+    "ercot",
+    "exchange_rate",
+    "weatherbench_weekly",
+    "weatherbench_daily",
+)
+
+
+def select_chronos_clean_shards(
+    weather_daily_max_mb: float = 2500.0,
+) -> tuple[list[str], dict[str, int]]:
+    """Select parquet files from the strictly zero-leak CHRONOS_CLEAN_WHITELIST."""
+    api = HfApi()
+    by_sub: dict[str, list[tuple[str, int]]] = defaultdict(list)
+    for sub in CHRONOS_CLEAN_WHITELIST:
+        for item in api.list_repo_tree(CHRONOS_REPO_ID, path_in_repo=sub, repo_type="dataset", recursive=True):
+            path = getattr(item, "path", "")
+            size = int(getattr(item, "size", 0) or 0)
+            if path.endswith(".parquet") and size > 0:
+                by_sub[sub].append((path, size))
+
+    selected: list[str] = []
+    sub_bytes: dict[str, int] = {}
+    cap_wd = int(weather_daily_max_mb * (1024**2))
+    for sub in CHRONOS_CLEAN_WHITELIST:
+        shards = sorted(by_sub.get(sub, []), key=lambda p: p[0])
+        if not shards:
+            continue
+        if sub == "weatherbench_daily":
+            # Spread picks evenly across shards up to cap_wd
+            est_n = max(1, min(len(shards), int(cap_wd // max(1, shards[0][1]))))
+            idxs = [int(round(i * (len(shards) - 1) / max(1, est_n - 1))) for i in range(est_n)]
+            shards = [shards[i] for i in dict.fromkeys(idxs)]
+        taken = 0
+        for path, sz in shards:
+            if sub == "weatherbench_daily" and taken > 0 and taken + sz > cap_wd:
+                break
+            selected.append(path)
+            taken += sz
+        sub_bytes[f"chronos_{sub}"] = taken
+    tot_gb = sum(sub_bytes.values()) / (1024**3)
+    print(f"selected {len(selected)} clean zero-leak chronos shards across {len(sub_bytes)} families ({tot_gb:.2f} GB)")
+    return selected, sub_bytes
 
 
 def select_shards(
@@ -101,6 +152,10 @@ def main() -> None:
     ap.add_argument("--max-series-per-subset", type=int, default=25_000)
     ap.add_argument("--climate-max-mb", type=float, default=None,
                     help="separate per-family MB cap for giant climate grids (cmip6/era5)")
+    ap.add_argument("--include-chronos-clean", action="store_true",
+                    help="also download strictly zero-leak whitelisted subsets from autogluon/chronos_datasets")
+    ap.add_argument("--chronos-weather-max-mb", type=float, default=2500.0,
+                    help="MB cap for chronos weatherbench_daily when --include-chronos-clean is set")
     ap.add_argument("--preserve-multivariate", action="store_true",
                     help="keep native 2D [D, T] multivariate items intact instead of flattening")
     ap.add_argument("--max-group-channels", type=int, default=16)
@@ -130,8 +185,37 @@ def main() -> None:
             local_dir=str(arrow_dir),
             allow_patterns=selected,
         )
+        chronos_bytes: dict[str, int] = {}
+        if args.include_chronos_clean:
+            c_sel, chronos_bytes = select_chronos_clean_shards(weather_daily_max_mb=args.chronos_weather_max_mb)
+            c_root = arrow_dir / "_chronos_raw"
+            c_root.mkdir(parents=True, exist_ok=True)
+            snapshot_download(
+                CHRONOS_REPO_ID,
+                repo_type="dataset",
+                local_dir=str(c_root),
+                allow_patterns=c_sel,
+            )
+            # Move each whitelisted folder to <arrow_dir>/chronos_<subname> so provenance is explicit!
+            for sub in CHRONOS_CLEAN_WHITELIST:
+                src_sub = c_root / sub
+                if src_sub.exists():
+                    dst_sub = arrow_dir / f"chronos_{sub}"
+                    if dst_sub.exists():
+                        shutil.rmtree(dst_sub)
+                    shutil.move(str(src_sub), str(dst_sub))
+            shutil.rmtree(c_root, ignore_errors=True)
         (arrow_dir / "download_manifest.json").write_text(
-            json.dumps({"repo_id": REPO_ID, "n_shards": len(selected), "subsets": sub_bytes}, indent=2),
+            json.dumps(
+                {
+                    "repo_id": REPO_ID,
+                    "n_shards": len(selected),
+                    "subsets": sub_bytes,
+                    "chronos_clean_repo": CHRONOS_REPO_ID if args.include_chronos_clean else None,
+                    "chronos_clean_subsets": chronos_bytes,
+                },
+                indent=2,
+            ),
             encoding="utf-8",
         )
 

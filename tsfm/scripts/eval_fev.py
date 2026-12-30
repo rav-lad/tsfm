@@ -63,7 +63,10 @@ def load_pretrain_tokens(manifest_path: str | None) -> set[str]:
     if manifest_path and Path(manifest_path).exists():
         man = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
         for k in man.get("subset_counts", {}):
-            tokens.add(_norm(k))
+            nk = _norm(k)
+            tokens.add(nk)
+            if nk.startswith("chronos_"):
+                tokens.add(nk[len("chronos_"):])
     return tokens
 
 

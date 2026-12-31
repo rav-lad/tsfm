@@ -124,7 +124,7 @@ class AxialAdapterBlock(nn.Module):
 class CovariateAdapterV8(nn.Module):
     """~1.6M Backbone-Agnostic Residual Quantile Covariate Adapter."""
 
-    def __init__(self, cfg: ModelConfig, quantile_levels: tuple[float, ...], max_adapter_ctx: int = 2048) -> None:
+    def __init__(self, cfg: ModelConfig, quantile_levels: tuple[float, ...], max_adapter_ctx: int = 1024) -> None:
         super().__init__()
         self.cfg = cfg
         self.p = int(cfg.adapter_patch_size)
@@ -277,18 +277,17 @@ class CovariateAdapterV8(nn.Module):
         t_allow = torch.where(is_kf[:, :, None, None], bidir_t[None, None], causal_t[None, None])  # [B, C, T_p, T_p]
         time_mask = ((t_allow & real_p[:, :, None, :]) | diag_t[None, None]).reshape(B * C, 1, T_p, T_p)
 
-        # Exogenous variate mask [B, 1, C, C] (Timestral Sec. 3.2):
-        #   Query TARGET -> attends to all valid channels (TARGET, PAST_ONLY, KNOWN_FUTURE)
+        # Exogenous variate mask [B, 1, C, C] (Timestral Sec. 3.2 + strict multi-target isolation):
+        #   Query TARGET -> attends ONLY to self + valid PAST_ONLY / KNOWN_FUTURE (NEVER other TARGETs!)
         #   Query PAST_ONLY -> attends ONLY to valid PAST_ONLY & KNOWN_FUTURE (never TARGET!)
         #   Query KNOWN_FUTURE -> attends ONLY to valid KNOWN_FUTURE (zero future target leakage!)
         #   Query PAD -> attends to self only (prevents NaN softmax)
         eye_c = torch.eye(C, device=dev, dtype=torch.bool)[None, :, :]  # [1, C, C]
-        key_valid = is_valid[:, None, :]  # [B, 1, C]
         key_kf = is_kf[:, None, :]
         key_exo = (is_past | is_kf)[:, None, :]
 
         v_allow = (
-            (is_target[:, :, None] & key_valid)
+            (is_target[:, :, None] & key_exo)
             | (is_past[:, :, None] & key_exo)
             | (is_kf[:, :, None] & key_kf)
             | eye_c

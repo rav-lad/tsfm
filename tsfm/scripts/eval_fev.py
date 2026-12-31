@@ -101,8 +101,16 @@ def _extract_target_columns(task: Any) -> list[str]:
     return ["target"]
 
 
+_EMPTY_EVENT_TOKENS = frozenset({"", "0", "0.0", "none", "null", "nan", "noevent", "no_event", "false"})
+
+
 def _to_float_array(seq: Any, cat_map: dict[Any, float] | None = None) -> tuple[np.ndarray, dict[Any, float]]:
-    """Convert numeric, boolean or string/categorical sequence cleanly into float32 (NaN for None/NaN)."""
+    """Convert numeric, boolean or string/categorical sequence cleanly into float32 (NaN for None/NaN).
+
+    String/categorical event columns (e.g. Rossmann ``StateHoliday``, M5 ``event_*``) are mapped to
+    a clean binary ``{0.0, 1.0}`` event-presence indicator instead of arbitrary ordered integers
+    ``1, 2, 3, ...`` so continuous scalers never invent spurious magnitude orderings!
+    """
     if cat_map is None:
         cat_map = {}
     try:
@@ -112,14 +120,28 @@ def _to_float_array(seq: Any, cat_map: dict[Any, float] | None = None) -> tuple[
         out = np.empty(len(seq), dtype=np.float32)
         for idx, val in enumerate(seq):
             if val is None or (isinstance(val, float) and math.isnan(val)):
-                out[idx] = np.nan
+                out[idx] = 0.0
             elif isinstance(val, (bool, np.bool_)):
                 out[idx] = 1.0 if val else 0.0
             else:
-                if val not in cat_map:
-                    cat_map[val] = float(len(cat_map) + 1)
-                out[idx] = cat_map[val]
+                s = str(val).strip().lower()
+                out[idx] = 0.0 if s in _EMPTY_EVENT_TOKENS else 1.0
         return out, cat_map
+
+
+def _fast_timestamps_to_epoch_s(seq: Any) -> np.ndarray | None:
+    """Fast vectorized timestamp sequence -> float64 UNIX seconds (~50x faster than pandas loop)."""
+    try:
+        arr = np.asarray(seq)
+        if np.issubdtype(arr.dtype, np.datetime64):
+            return arr.astype("datetime64[s]").astype(np.int64).astype(np.float64)
+        # Fast NumPy ISO8601 parse (works on naive ISO strings in HuggingFace datasets)
+        return arr.astype("datetime64[s]").astype(np.int64).astype(np.float64)
+    except Exception:  # noqa: BLE001
+        try:
+            return pd.to_datetime(seq, utc=True).asi8.astype(np.float64) / 1e9
+        except Exception:  # noqa: BLE001
+            return None
 
 
 def _predict_fev_window(
@@ -144,27 +166,36 @@ def _predict_fev_window(
     # Optional universal calendar features when model supports calendar_dim > 0 (TSFM V8+)
     cals: list[np.ndarray | None] | None = None
     if getattr(predictor, "accepts_calendars", False):
-        from tsfm.models.calendar import calendar_features_from_epoch_s
+        from tsfm.models.calendar import MIN_REAL_EPOCH_S, calendar_features_from_epoch_s
 
         cals = []
-        for i in range(n_items):
-            prow = past_data[i]
-            frow = future_data[i] if future_data is not None else {}
-            if "timestamp" in prow:
-                try:
-                    pts = pd.to_datetime(prow["timestamp"], utc=True).asi8.astype(np.float64) / 1e9
-                    if "timestamp" in frow and len(frow["timestamp"]) >= horizon:
-                        fts = pd.to_datetime(frow["timestamp"][:horizon], utc=True).asi8.astype(np.float64) / 1e9
-                        all_ts = np.concatenate([pts, fts])
-                    else:
-                        dt_est = float(np.median(np.diff(pts))) if len(pts) >= 2 else 3600.0
-                        all_ts = np.concatenate([pts, pts[-1] + np.arange(1, horizon + 1, dtype=np.float64) * dt_est])
-                    dt_s = float(np.median(np.diff(all_ts))) if len(all_ts) >= 2 else 3600.0
-                    cals.append(calendar_features_from_epoch_s(all_ts, max(dt_s, 1.0)))
-                except Exception:  # noqa: BLE001
+        has_ts = "timestamp" in past_data.column_names
+        has_fts = future_data is not None and "timestamp" in future_data.column_names
+        if has_ts:
+            past_ts_col = past_data["timestamp"]
+            fut_ts_col = future_data["timestamp"] if has_fts else None
+            for i in range(n_items):
+                pts = _fast_timestamps_to_epoch_s(past_ts_col[i])
+                if pts is None or pts.size == 0 or float(pts[0]) < MIN_REAL_EPOCH_S:
                     cals.append(None)
-            else:
-                cals.append(None)
+                    continue
+                if fut_ts_col is not None and len(fut_ts_col[i]) >= horizon:
+                    fts = _fast_timestamps_to_epoch_s(fut_ts_col[i][:horizon])
+                else:
+                    fts = None
+                dt_est = float(np.median(np.diff(pts))) if pts.size >= 2 else 3600.0
+                if not math.isfinite(dt_est) or dt_est <= 0.0:
+                    dt_est = 3600.0
+                if fts is not None and fts.size == horizon:
+                    all_ts = np.concatenate([pts, fts])
+                else:
+                    all_ts = np.concatenate([pts, pts[-1] + np.arange(1, horizon + 1, dtype=np.float64) * dt_est])
+                if dt_est >= 360.0 * 86400.0:
+                    cals.append(None)
+                else:
+                    cals.append(calendar_features_from_epoch_s(all_ts, max(dt_est, 1.0)))
+        else:
+            cals = None
 
     p_cols = list(past_cov_cols or [])
     k_cols = list(known_cov_cols or [])

@@ -153,10 +153,10 @@ def sample_tiled_dhf_blocks(
     while pos < P:
         rem = P - pos
         u = float(torch.rand((), dtype=torch.float32).item())
-        if u < 0.55:
+        if u < 0.35:
             k_max = min(4, max_b, rem)
             k = int(torch.randint(1, k_max + 1, ()).item())
-        elif u < 0.85:
+        elif u < 0.70:
             k_lo = min(5, max_b, rem)
             k_hi = min(12, max_b, rem)
             k = int(torch.randint(k_lo, k_hi + 1, ()).item())
@@ -540,6 +540,45 @@ class ForecasterV8(nn.Module):
 
             u_out = torch.sinh(q_fut_m.clamp(-ASINH_CLAMP, ASINH_CLAMP))
             return u_out * scale_end[:, None, None] + loc_end[:, None, None]
+
+    def refine_quantiles(
+        self,
+        base_quantiles: Tensor,
+        input_values: Tensor,
+        input_mask: Tensor,
+        padding_mask: Tensor,
+        channel_roles: Tensor,
+        origin: int,
+        horizon: int,
+    ) -> dict[str, Tensor]:
+        """Run ``CovariateAdapterV8`` ONCE on pre-computed (e.g. multi-patch averaged) full-Q base quantiles."""
+        if self.adapter is None:
+            return {
+                "prediction": base_quantiles[..., self.median_index],
+                "quantiles": base_quantiles,
+                "target_channels": channel_roles == Role.TARGET,
+            }
+        has_cov = channel_roles.shape[1] > 1 and bool((channel_roles > Role.TARGET).any())
+        if not has_cov:
+            return {
+                "prediction": base_quantiles[..., self.median_index],
+                "quantiles": base_quantiles,
+                "target_channels": channel_roles == Role.TARGET,
+            }
+        refined, _ = self.adapter(
+            base_quantiles=base_quantiles,
+            input_values=input_values,
+            input_mask=input_mask,
+            padding_mask=padding_mask,
+            channel_roles=channel_roles,
+            origin=origin,
+            horizon=horizon,
+        )
+        return {
+            "prediction": refined[..., self.median_index],
+            "quantiles": refined,
+            "target_channels": channel_roles == Role.TARGET,
+        }
 
     def forward(
         self,

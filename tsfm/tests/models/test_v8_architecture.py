@@ -390,3 +390,68 @@ def test_covsynth_all_families_and_v8_yaml_configs():
         c = load_config(CONFIG_DIR / name)
         ep = SyntheticEpisodeSource(c, split="debug", seed=9).episode(0, context_bucket=2)
         check_episode(ep)
+
+
+def test_v8_1_bug_regression_guards():
+    """Explicit unit guards for every V8 pilot bug fixed in V8.1."""
+    # 1) Sub-Nyquist calendar masking & M4 placeholder (year < 1800) + annual guard
+    assert calendar_features_from_start_freq("1750-01-01", "A", 30) is None
+    assert calendar_features_from_start_freq("1750-01-01", "M", 30) is None
+    assert calendar_features_from_start_freq("2000-01-01", "A", 30) is None
+
+    cal_m = calendar_features_from_start_freq("1969-01-01", "M", 24)
+    assert cal_m is not None and cal_m.shape == (24, CALENDAR_DIM)
+    # Monthly: minute/hour/dow/dom/is_weekend MUST be strictly zero, while month + days_in_month active!
+    assert np.all(cal_m[:, :8] == 0.0) and np.all(cal_m[:, 13] == 0.0)
+    assert cal_m[1, 12] < -0.05 and cal_m[0, 12] > 0.01  # Feb 28d < 0, Jan 31d > 0
+
+    cal_d = calendar_features_from_start_freq("2020-01-01", "D", 14)
+    assert cal_d is not None and np.all(cal_d[:, :4] == 0.0) and np.all(cal_d[:, 12] == 0.0)
+    assert cal_d[:, 13].sum() == 4.0  # 2 weekends = 4 days in 14 days
+
+    # 2) Multi-target isolation in CovariateAdapterV8 (mv=True tasks like fred_md / uk_covid!):
+    # Corrupting target channel 1 MUST NOT alter target channel 0's refined forecast!
+    torch.manual_seed(99)
+    pro = build_model(MODEL_PRESETS["tiny_v8_pro"]).eval()
+    with torch.no_grad():
+        pro.adapter.out_head.weight.normal_(0.0, 0.2)
+    L, H = 64, 16
+    rng = np.random.default_rng(99)
+    vals = rng.normal(0.0, 2.0, (4, L + H)).astype(np.float32)
+    obs = np.zeros((4, L + H), dtype=bool)
+    obs[:, :L] = True
+    roles = np.array([Role.TARGET, Role.TARGET, Role.PAST_ONLY, Role.PAST_ONLY], dtype=np.int8)
+    ep0 = Episode(vals.copy(), obs, np.zeros((4, H), bool), roles, L, H, L)
+    vals2 = vals.copy()
+    vals2[1, :L] = 500.0 * rng.normal(10.0, 5.0, L).astype(np.float32)  # drastically alter Target #1!
+    ep1 = Episode(vals2, obs, np.zeros((4, H), bool), roles, L, H, L)
+    inp0, _ = split_batch(to_torch(collate_episodes([ep0], pad_to_multiple=16), "cpu"))
+    inp1, _ = split_batch(to_torch(collate_episodes([ep1], pad_to_multiple=16), "cpu"))
+    with torch.no_grad():
+        o0 = pro(**inp0, horizon=H, patch_size=8)["quantiles"][0, 0]
+        o1 = pro(**inp1, horizon=H, patch_size=8)["quantiles"][0, 0]
+    torch.testing.assert_close(o0, o1, atol=1e-5, rtol=1e-5)
+
+    # 3) Batched Polar Express matches single-matrix Polar Express closely
+    from tsfm.training.optim import polar_express_orthogonalize_batch
+
+    g_b = torch.randn(4, 32, 64)
+    o_b = polar_express_orthogonalize_batch(g_b, steps=5)
+    for i in range(4):
+        torch.testing.assert_close(o_b[i], polar_express_orthogonalize(g_b[i], steps=5), atol=1e-5, rtol=1e-5)
+
+    # 4) Decoupled single-pass V8-Pro predict_covariates works for non-multiple-of-32 horizons (e.g. H=13, H=28)
+    pred = model_predictor(pro, "cpu", batch_size=4, multi_patch=((4, 64), (8, 128)), symmetric=True)
+    y0 = np.abs(rng.normal(100.0, 10.0, 80).astype(np.float32))
+    y1 = np.abs(rng.normal(50.0, 5.0, 80).astype(np.float32))
+    k0 = (rng.integers(0, 2, 80).astype(np.float32), rng.integers(0, 2, 13).astype(np.float32))
+    med, q = pred.predict_covariates([([y0, y1], [], [k0])], prediction_length=13, seasonality=7)
+    assert med.shape == (1, 2, 13) and q.shape == (1, 2, 13, 9) and np.isfinite(q).all()
+
+    # 5) Clean binary event encoding in eval_fev._to_float_array (no fake ordered 1, 2, 3...)
+    import sys
+    sys.path.insert(0, str(Path(__file__).parents[2] / "scripts"))
+    from eval_fev import _to_float_array
+
+    ev_arr, _ = _to_float_array(["0", "a", "b", "c", None, "", "None", "Christmas"])
+    np.testing.assert_array_equal(ev_arr, np.array([0.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0], dtype=np.float32))

@@ -24,14 +24,14 @@ from .episode import Episode, Role
 from .validation import check_episode
 
 TAFSUT_FAMILIES: tuple[tuple[str, float], ...] = (
-    ("control", 0.10),
-    ("latent_linear", 0.20),
-    ("delayed_linear", 0.15),
-    ("nonlinear_structural", 0.15),
-    ("functional_view", 0.10),
-    ("cointegration", 0.10),
-    ("event_gating", 0.12),
-    ("amplitude_modulation", 0.08),
+    ("control", 0.26),
+    ("latent_linear", 0.16),
+    ("delayed_linear", 0.11),
+    ("nonlinear_structural", 0.11),
+    ("functional_view", 0.06),
+    ("cointegration", 0.08),
+    ("event_gating", 0.16),
+    ("amplitude_modulation", 0.06),
 )
 
 
@@ -168,6 +168,34 @@ def _assign_roles_and_masks(
     return ep
 
 
+def _redundant_calendar_distractor(rng: np.random.Generator, T: int) -> np.ndarray:
+    """Periodic calendar/integer distractor (e.g. DayOfWeek 0..6) already observable in target history."""
+    per = int(rng.choice([7, 12, 24, 30]))
+    phase = int(rng.integers(0, per))
+    t = (np.arange(T) + phase) % per
+    if rng.random() < 0.5:
+        return t.astype(np.float64)
+    return (t >= per - max(1, per // 4)).astype(np.float64)
+
+
+def _append_distractors(rng: np.random.Generator, covs: list[np.ndarray], T: int, max_total: int = 8) -> list[np.ndarray]:
+    """Mix 1..4 pure-noise / redundant-calendar distractors alongside true drivers (channel selection)."""
+    if len(covs) >= max_total or rng.random() >= 0.45:
+        return covs
+    n_extra = int(rng.integers(1, min(4, max_total - len(covs)) + 1))
+    out = list(covs)
+    for _ in range(n_extra):
+        u = float(rng.random())
+        if u < 0.40:
+            out.append(_base_driver(rng, T))
+        elif u < 0.70:
+            out.append(_binary_event_driver(rng, T))
+        else:
+            out.append(_redundant_calendar_distractor(rng, T))
+    rng.shuffle(out)
+    return out
+
+
 def generate_tafsut_cov_episode(rng: np.random.Generator, L: int, H: int) -> Episode:
     """Generate one causal synthetic covariate episode across Tafsut's 8 Table-5 families."""
     T = L + H
@@ -176,18 +204,28 @@ def generate_tafsut_cov_episode(rng: np.random.Generator, L: int, H: int) -> Epi
     probs /= probs.sum()
     fam = names[int(rng.choice(len(names), p=probs))]
 
-    n_cov = int(rng.integers(1, 6))
+    n_cov = int(rng.integers(1, 7))
     base_y = _base_driver(rng, T)
     covs: list[np.ndarray] = []
 
     if fam == "control":
-        # Pure-noise independent distractors -> adapter MUST learn to emit delta ~= 0!
+        # Pure-noise / binary / redundant-calendar distractors -> adapter MUST emit delta ~= 0!
         y = base_y + rng.normal(0.0, 0.2, T)
-        covs = [_base_driver(rng, T) for _ in range(n_cov)]
+        if rng.random() < 0.35:
+            y = np.maximum(3.0 + y, 0.1)
+        for _ in range(n_cov):
+            u = float(rng.random())
+            if u < 0.45:
+                covs.append(_base_driver(rng, T))
+            elif u < 0.75:
+                covs.append(_binary_event_driver(rng, T))
+            else:
+                covs.append(_redundant_calendar_distractor(rng, T))
     elif fam == "latent_linear":
         covs = [_base_driver(rng, T) for _ in range(n_cov)]
         weights = rng.normal(0.0, 1.0, n_cov)
         y = 0.4 * base_y + sum(float(w) * c for w, c in zip(weights, covs)) + rng.normal(0.0, 0.25, T)
+        covs = _append_distractors(rng, covs, T)
     elif fam == "delayed_linear":
         covs = [_base_driver(rng, T) for _ in range(n_cov)]
         y = 0.3 * base_y + rng.normal(0.0, 0.2, T)
@@ -196,6 +234,7 @@ def generate_tafsut_cov_episode(rng: np.random.Generator, L: int, H: int) -> Epi
             k = int(rng.choice([1, 4, 8, 16]))
             shifted = np.r_[np.full(d, c[0]), c[: T - d]] if d > 0 else c
             y += float(rng.normal(0.0, 0.9)) * _moving_avg(shifted, k)
+        covs = _append_distractors(rng, covs, T)
     elif fam == "nonlinear_structural":
         covs = [_base_driver(rng, T) for _ in range(n_cov)]
         y = 0.35 * base_y + rng.normal(0.0, 0.2, T)
@@ -210,6 +249,7 @@ def generate_tafsut_cov_episode(rng: np.random.Generator, L: int, H: int) -> Epi
                 y += w * np.sign(c) * np.log1p(np.abs(c))
             else:
                 y += 0.35 * w * (c * c)
+        covs = _append_distractors(rng, covs, T)
     elif fam == "functional_view":
         y = base_y + rng.normal(0.0, 0.2, T)
         covs.append(_moving_avg(y, int(rng.choice([4, 8, 16]))) + rng.normal(0.0, 0.2, T))
@@ -223,25 +263,53 @@ def generate_tafsut_cov_episode(rng: np.random.Generator, L: int, H: int) -> Epi
         covs = [rw + float(rng.uniform(0.3, 1.2)) * _base_driver(rng, T) for _ in range(n_cov)]
         beta = float(rng.uniform(0.5, 1.8)) * float(rng.choice([-1.0, 1.0]))
         y = beta * rw + 0.5 * base_y + rng.normal(0.0, 0.25, T)
+        covs = _append_distractors(rng, covs, T)
     elif fam == "event_gating":
-        n_bin = int(rng.integers(1, min(4, n_cov + 1)))
-        bin_covs = [_binary_event_driver(rng, T) for _ in range(n_bin)]
-        cont_covs = [_base_driver(rng, T) for _ in range(max(0, n_cov - n_bin))]
-        covs = bin_covs + cont_covs
-        # Positive base (retail sales / demand) with additive/multiplicative promo & closure effects
-        y = np.maximum(3.0 + base_y, 0.2)
-        for bc in bin_covs:
-            if rng.random() < 0.35:  # store closure / outage drops demand near 0!
-                y = y * (1.0 - float(rng.uniform(0.7, 1.0)) * bc)
-            else:  # promotion / holiday lift
-                y = y * (1.0 + float(rng.uniform(0.3, 1.8)) * bc) + float(rng.uniform(0.2, 2.0)) * bc
+        # Realistic retail/energy daily & weekly events with strict precedence:
+        #   1) promos lift demand (blocks or spikes)
+        #   2) store closures / holidays strictly override promos -> demand drops near 0!
+        #   3) includes isolated 1-step shocks in the future + noisy distractors (rossmann/m5/rohlik!)
+        n_promo = int(rng.integers(1, 3))
+        promo_covs = [_binary_event_driver(rng, T) for _ in range(n_promo)]
+        has_closure = rng.random() < 0.65
+        closure_cov: np.ndarray | None = None
+        if has_closure:
+            closure_cov = np.zeros(T, dtype=np.float64)
+            if rng.random() < 0.60:
+                ph = int(rng.integers(0, 7))
+                closure_cov[(np.arange(T) + ph) % 7 == 6] = 1.0
+            n_hol = int(rng.integers(2, max(3, min(14, T // 20))))
+            hol_idx = rng.choice(T, size=min(n_hol, T), replace=False)
+            closure_cov[hol_idx] = 1.0
+            if rng.random() < 0.50:
+                closure_flag = 1.0 - closure_cov  # "Open" encoding (like Rossmann!)
+            else:
+                closure_flag = closure_cov.copy()
+        else:
+            closure_flag = None
+
+        cont_covs = [_base_driver(rng, T) for _ in range(int(rng.integers(0, 2)))]
+        t_idx = np.arange(T, dtype=np.float64)
+        y = np.maximum(3.5 + 0.6 * np.sin(2.0 * np.pi * t_idx / 7.0) + 0.7 * base_y, 0.3)
+        for pc in promo_covs:
+            y = y * (1.0 + float(rng.uniform(0.25, 1.5)) * pc) + float(rng.uniform(0.15, 1.5)) * pc
         for cc in cont_covs:
-            y = y + float(rng.normal(0.0, 0.5)) * cc
-        y = y + rng.normal(0.0, 0.15, T)
+            y = np.maximum(y + float(rng.normal(0.0, 0.4)) * cc, 0.1)
+        y = np.maximum(y + rng.normal(0.0, 0.15, T), 0.05)
+        if closure_cov is not None:
+            drop_frac = float(rng.uniform(0.85, 1.0)) if rng.random() < 0.75 else 1.0
+            y = y * (1.0 - drop_frac * closure_cov)
+
+        covs = list(promo_covs)
+        if closure_flag is not None:
+            covs.append(closure_flag)
+        covs.extend(cont_covs)
+        covs = _append_distractors(rng, covs, T)
     else:  # amplitude_modulation
         env = np.exp(0.6 * np.clip(_base_driver(rng, T), -2.5, 2.5))
         y = env * base_y + rng.normal(0.0, 0.2, T)
         covs = [np.log(env)] + [_base_driver(rng, T) for _ in range(max(0, n_cov - 1))]
+        covs = _append_distractors(rng, covs, T)
 
     # Random overall scale/offset on target (keeps covariates naturally decoupled in scale!)
     scale_y = float(np.exp(rng.uniform(-2.0, 4.0)))
@@ -256,8 +324,7 @@ def synthesize_covsynth_from_real(
     L: int,
     H: int,
 ) -> Episode:
-    """CITRAS-FM CovSynth (arXiv:2606.10798, Sec. II.C): decompose a real univariate window
-    into Trend + Seasonal + Residual and create noisy Event / Macro / Periodic covariates."""
+    """CITRAS-FM CovSynth (arXiv:2606.10798, Sec. II.C) + 25% pure-control real distractors."""
     T = L + H
     y = np.asarray(real_series[:T], dtype=np.float64)
     fin = np.isfinite(y)
@@ -266,6 +333,20 @@ def synthesize_covsynth_from_real(
         y_clean = np.where(fin, y, med)
     else:
         y_clean = y
+
+    # 25% pure-control on real target windows: pure noise / unrelated binary / redundant calendar
+    if rng.random() < 0.25:
+        n_d = int(rng.integers(1, 7))
+        covs_ctrl: list[np.ndarray] = []
+        for _ in range(n_d):
+            u = float(rng.random())
+            if u < 0.45:
+                covs_ctrl.append(_base_driver(rng, T))
+            elif u < 0.75:
+                covs_ctrl.append(_binary_event_driver(rng, T))
+            else:
+                covs_ctrl.append(_redundant_calendar_distractor(rng, T))
+        return _assign_roles_and_masks(rng, y, covs_ctrl, L, H, "real_control")
 
     # Fast vectorized STL-like decomposition: long moving-avg trend + periodic residual
     win_trend = max(5, min(T // 4, int(rng.choice([7, 12, 24, 48, 96]))))
@@ -287,25 +368,22 @@ def synthesize_covsynth_from_real(
     std_s = float(np.std(seas)) or 1.0
 
     covs: list[np.ndarray] = []
-    # 1) Event binary covariate (CITRAS-FM): 1 where |resid| exceeds 88th..95th percentile + noise flips
     if rng.random() < 0.70:
         q_thr = float(np.quantile(np.abs(resid), rng.uniform(0.86, 0.95)))
         ev = (np.abs(resid) >= max(q_thr, 1e-6)).astype(np.float64)
         flip = rng.random(T) < float(rng.uniform(0.01, 0.05))
         ev = np.where(flip, 1.0 - ev, ev)
         covs.append(ev)
-    # 2) Long-term / macro driver: trend + partial residual + noise
     if rng.random() < 0.75:
-        noise_lvl = float(rng.uniform(0.15, 0.60))
+        noise_lvl = float(rng.uniform(0.15, 0.65))
         c_trend = trend + float(rng.uniform(0.2, 0.7)) * resid + rng.normal(0.0, noise_lvl * std_t, T)
         covs.append(c_trend)
-    # 3) Periodic / weather driver: seasonal + partial residual + noise
     if rng.random() < 0.75:
-        noise_lvl = float(rng.uniform(0.15, 0.60))
+        noise_lvl = float(rng.uniform(0.15, 0.65))
         c_seas = seas + float(rng.uniform(0.2, 0.7)) * resid + rng.normal(0.0, noise_lvl * std_s, T)
         covs.append(c_seas)
-    # 4) Optional pure-noise distractor so adapter learns channel selection
-    if not covs or rng.random() < 0.40:
+    if not covs:
         covs.append(_base_driver(rng, T) * std_r)
+    covs = _append_distractors(rng, covs, T)
 
     return _assign_roles_and_masks(rng, y, covs, L, H, "real_stl")

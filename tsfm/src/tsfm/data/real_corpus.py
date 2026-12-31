@@ -282,7 +282,7 @@ def pack_arrow_corpus(
                         if int(finite.sum()) < 16:
                             continue
                         vals = row[finite]
-                        if float(np.std(vals)) < 1e-8 or float(np.max(np.abs(vals))) > 1e11:
+                        if float(np.max(np.abs(vals))) > 1e11 or float(np.std(vals, dtype=np.float64)) < 1e-8:
                             continue
                         good_rows.append(row)
                     if not good_rows:
@@ -772,11 +772,19 @@ class RealPackedCorpus:
                 st_ep = float(self.start_epoch_s[si])
                 dt_s = float(self.freq_seconds[si])
                 if np.isfinite(st_ep) and np.isfinite(dt_s) and dt_s > 0.0:
-                    from tsfm.models.calendar import calendar_features_from_epoch_s
+                    from tsfm.models.calendar import (
+                        MIN_REAL_EPOCH_S,
+                        calendar_features_from_epoch_s,
+                        calendar_features_monthly_steps,
+                    )
 
                     eff_dt = dt_s * float(stride_used)
-                    ep_vec = st_ep + (float(start_idx) + np.arange(L + H, dtype=np.float64) * float(stride_used)) * dt_s
-                    cal_feats = calendar_features_from_epoch_s(ep_vec, eff_dt)
+                    if st_ep >= MIN_REAL_EPOCH_S and eff_dt < 360.0 * 86400.0:
+                        if 27.0 * 86400.0 <= dt_s <= 32.0 * 86400.0:
+                            cal_feats = calendar_features_monthly_steps(st_ep, start_idx, L + H, stride=stride_used)
+                        else:
+                            ep_vec = st_ep + (float(start_idx) + np.arange(L + H, dtype=np.float64) * float(stride_used)) * dt_s
+                            cal_feats = calendar_features_from_epoch_s(ep_vec, eff_dt)
 
             ep = Episode(
                 values=values,

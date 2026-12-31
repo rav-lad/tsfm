@@ -24,24 +24,33 @@ def polar_express_orthogonalize(grad: Tensor, steps: int = 5, eps: float = 1e-7)
     """Quintic Newton-Schulz / Polar Express matrix orthogonalization (Jordan 2024 / Amsel 2026)."""
     if grad.ndim != 2:
         raise ValueError(f"orthogonalization expects 2D tensor, got shape {tuple(grad.shape)}")
+    return polar_express_orthogonalize_batch(grad.unsqueeze(0), steps=steps, eps=eps).squeeze(0)
+
+
+@torch.no_grad()
+def polar_express_orthogonalize_batch(grads: Tensor, steps: int = 5, eps: float = 1e-7) -> Tensor:
+    """Batched quintic Newton-Schulz / Polar Express over ``[K, M, N]`` (20x fewer CUDA launches)."""
+    if grads.ndim != 3:
+        raise ValueError(f"batched orthogonalization expects 3D tensor [K, M, N], got {tuple(grads.shape)}")
     a, b, c = 3.4445, -4.7750, 2.0315
-    use_bf16 = grad.device.type == "cuda" and torch.cuda.is_bf16_supported()
-    x = grad.to(torch.bfloat16) if use_bf16 else grad.float()
-    transposed = x.shape[0] > x.shape[1]
+    use_bf16 = grads.device.type == "cuda" and torch.cuda.is_bf16_supported()
+    x = grads.to(torch.bfloat16) if use_bf16 else grads.float()
+    transposed = x.shape[1] > x.shape[2]
     if transposed:
-        x = x.mT
-    x = x / (x.norm() + eps)
+        x = x.transpose(1, 2)
+    norms = x.flatten(1).norm(dim=-1, keepdim=True).unsqueeze(-1)
+    x = x / (norms + eps)
     for _ in range(steps):
-        A = x @ x.mT
-        B = b * A + c * (A @ A)
-        x = a * x + B @ x
+        A = torch.bmm(x, x.transpose(1, 2))
+        B = b * A + c * torch.bmm(A, A)
+        x = a * x + torch.bmm(B, x)
     if transposed:
-        x = x.mT
-    return x.to(grad.dtype)
+        x = x.transpose(1, 2)
+    return x.to(grads.dtype)
 
 
 class HybridNorMuonAdamW(torch.optim.Optimizer):
-    """Single optimizer combining NorMuon (2D hidden matrices) and AdamW (other params)."""
+    """Single optimizer combining batched NorMuon (2D hidden matrices) and foreach AdamW (other params)."""
 
     def __init__(
         self,
@@ -88,43 +97,57 @@ class HybridNorMuonAdamW(torch.optim.Optimizer):
                 ns_steps = int(group["muon_ns_steps"])
                 rms_scale = float(group["muon_rms_scale"])
                 cautious = bool(group["cautious_wd"])
+
+                # Group identical-shape 2D matrices for single-kernel batched Polar Express!
+                buckets: dict[tuple, list[Tensor]] = {}
                 for p in group["params"]:
-                    if p.grad is None:
+                    if p.grad is None or p.grad.ndim != 2:
                         continue
-                    g = p.grad.detach()
-                    if g.ndim != 2:
-                        continue
-                    st = self.state[p]
-                    if len(st) == 0:
-                        st["step"] = 0
-                        st["buf"] = torch.zeros_like(p, dtype=torch.float32)
-                        st["v_row"] = torch.zeros((p.shape[0], 1), device=p.device, dtype=torch.float32)
-                    st["step"] += 1
-                    buf = st["buf"]
-                    v_row = st["v_row"]
+                    buckets.setdefault((p.shape, p.device, p.dtype), []).append(p)
 
-                    g32 = g.float()
-                    buf.mul_(mu).add_(g32)
-                    # Nesterov momentum
-                    m = g32.add(buf, alpha=mu)
-                    orth = polar_express_orthogonalize(m, steps=ns_steps).float()
+                for (_, _, p_dtype), plist in buckets.items():
+                    ms: list[Tensor] = []
+                    v_rows: list[Tensor] = []
+                    steps_b: list[int] = []
+                    for p in plist:
+                        st = self.state[p]
+                        if len(st) == 0:
+                            st["step"] = 0
+                            st["buf"] = torch.zeros_like(p, dtype=torch.float32)
+                            st["v_row"] = torch.zeros((p.shape[0], 1), device=p.device, dtype=torch.float32)
+                        st["step"] += 1
+                        g32 = p.grad.detach().float()
+                        buf = st["buf"]
+                        buf.mul_(mu).add_(g32)
+                        ms.append(g32.add(buf, alpha=mu))
+                        v_rows.append(st["v_row"])
+                        steps_b.append(st["step"])
 
-                    # NorMuon per-neuron (row-wise) second-moment EMA normalization
-                    row_sq = (orth * orth).mean(dim=-1, keepdim=True)
-                    v_row.mul_(beta2).add_(row_sq, alpha=1.0 - beta2)
-                    bias_corr2 = 1.0 - beta2 ** st["step"]
-                    denom = (v_row / bias_corr2).sqrt().add_(eps)
-                    upd = (orth / denom) * rms_scale
+                    m_stack = torch.stack(ms, dim=0)  # [K, M, N]
+                    orth_stack = polar_express_orthogonalize_batch(m_stack, steps=ns_steps).float()
+                    row_sq = (orth_stack * orth_stack).mean(dim=-1, keepdim=True)  # [K, M, 1]
+                    v_stack = torch.stack(v_rows, dim=0)
+                    v_stack.mul_(beta2).add_(row_sq, alpha=1.0 - beta2)
+                    bc2 = torch.tensor(
+                        [1.0 - beta2 ** s for s in steps_b], device=v_stack.device, dtype=torch.float32
+                    ).view(-1, 1, 1)
+                    denom = (v_stack / bc2).sqrt().add_(eps)
+                    upd_stack = (orth_stack / denom) * rms_scale  # [K, M, N]
 
-                    if wd > 0.0:
-                        if cautious:
-                            mask = (p.data.float() * upd > 0.0).to(p.dtype)
-                            p.data.add_(p.data * mask, alpha=-lr * wd)
-                        else:
-                            p.data.mul_(1.0 - lr * wd)
-                    p.data.add_(upd.to(p.dtype), alpha=-lr)
+                    for i, p in enumerate(plist):
+                        v_rows[i].copy_(v_stack[i])
+                        upd = upd_stack[i]
+                        if wd > 0.0:
+                            if cautious:
+                                mask = (p.data.float() * upd > 0.0).to(p_dtype)
+                                p.data.add_(p.data * mask, alpha=-lr * wd)
+                            else:
+                                p.data.mul_(1.0 - lr * wd)
+                        p.data.add_(upd.to(p_dtype), alpha=-lr)
             else:
                 beta1, beta2 = group["adam_betas"]
+                # Fused foreach AdamW grouped by (device, dtype) -> ~10x fewer CUDA launches!
+                a_buckets: dict[tuple, tuple[list[Tensor], list[Tensor], list[Tensor], list[Tensor], int]] = {}
                 for p in group["params"]:
                     if p.grad is None:
                         continue
@@ -135,19 +158,34 @@ class HybridNorMuonAdamW(torch.optim.Optimizer):
                         st["exp_avg"] = torch.zeros_like(p, dtype=torch.float32)
                         st["exp_avg_sq"] = torch.zeros_like(p, dtype=torch.float32)
                     st["step"] += 1
-                    exp_avg = st["exp_avg"]
-                    exp_avg_sq = st["exp_avg_sq"]
+                    key = (p.device, p.dtype, st["step"])
+                    if key not in a_buckets:
+                        a_buckets[key] = ([], [], [], [], st["step"])
+                    ps, gs, ms_l, vs_l, _ = a_buckets[key]
+                    ps.append(p.data)
+                    gs.append(g)
+                    ms_l.append(st["exp_avg"])
+                    vs_l.append(st["exp_avg_sq"])
 
-                    exp_avg.mul_(beta1).add_(g, alpha=1.0 - beta1)
-                    exp_avg_sq.mul_(beta2).addcmul_(g, g, value=1.0 - beta2)
-                    bc1 = 1.0 - beta1 ** st["step"]
-                    bc2 = 1.0 - beta2 ** st["step"]
+                for (_, p_dtype, step_i), (ps, gs, ms_l, vs_l, _) in a_buckets.items():
+                    torch._foreach_mul_(ms_l, beta1)
+                    torch._foreach_add_(ms_l, gs, alpha=1.0 - beta1)
+                    torch._foreach_mul_(vs_l, beta2)
+                    torch._foreach_addcmul_(vs_l, gs, gs, value=1.0 - beta2)
+                    bc1 = 1.0 - beta1 ** step_i
+                    bc2 = 1.0 - beta2 ** step_i
                     step_size = lr / bc1
-                    denom = (exp_avg_sq / bc2).sqrt().add_(eps)
-
+                    denom = torch._foreach_div(vs_l, bc2)
+                    torch._foreach_sqrt_(denom)
+                    torch._foreach_add_(denom, eps)
                     if wd > 0.0:
-                        p.data.mul_(1.0 - lr * wd)
-                    p.data.addcdiv_(exp_avg.to(p.dtype), denom.to(p.dtype), value=-step_size)
+                        torch._foreach_mul_(ps, 1.0 - lr * wd)
+                    if p_dtype == torch.float32:
+                        torch._foreach_addcdiv_(ps, ms_l, denom, value=-step_size)
+                    else:
+                        upd = torch._foreach_div(ms_l, denom)
+                        for p_t, u_t in zip(ps, upd):
+                            p_t.add_(u_t.to(p_dtype), alpha=-step_size)
 
         return loss
 

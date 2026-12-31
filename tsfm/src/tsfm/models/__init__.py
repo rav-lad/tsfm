@@ -343,12 +343,12 @@ MODEL_PRESETS: dict[str, ModelConfig] = {
         rotary_fraction=0.5,
         calendar_dim=CALENDAR_DIM,
         calendar_drop_prob=0.25,
-        dhf_max_pred_tokens=256,
+        dhf_max_pred_tokens=128,
         dhf_max_block_patches=32,
         covariate_adapter=False,
     ),
-    # V8-Pro (9.92M exact <= 10.0M total!): Frozen tsfm_v8_core (8.16M) + decoupled 1.76M
-    # CovariateAdapterV8 (Tafsut Sec. 4.2 + Timestral Sec. 3.2, 0.000% univariate drift!).
+    # V8-Pro (9.91M exact <= 10.0M total!): Frozen tsfm_v8_core (8.16M) + decoupled 1.75M
+    # CovariateAdapterV8 (p=4 sharp daily event localization, Tafsut Sec. 4.2 + Timestral Sec. 3.2).
     "tsfm_v8_pro": ModelConfig(
         patch_size=8,
         d_model=256,
@@ -372,14 +372,14 @@ MODEL_PRESETS: dict[str, ModelConfig] = {
         rotary_fraction=0.5,
         calendar_dim=CALENDAR_DIM,
         calendar_drop_prob=0.25,
-        dhf_max_pred_tokens=256,
+        dhf_max_pred_tokens=128,
         dhf_max_block_patches=32,
         covariate_adapter=True,
         adapter_d_model=160,
         adapter_layers=4,
         adapter_heads=4,
         adapter_ffn_hidden=448,
-        adapter_patch_size=8,
+        adapter_patch_size=4,
     ),
     "tiny_v8_core": ModelConfig(
         patch_size=8,
@@ -438,7 +438,7 @@ MODEL_PRESETS: dict[str, ModelConfig] = {
         adapter_layers=2,
         adapter_heads=4,
         adapter_ffn_hidden=128,
-        adapter_patch_size=8,
+        adapter_patch_size=4,
     ),
 }
 

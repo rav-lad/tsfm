@@ -35,6 +35,7 @@ from .layers import (
     QUANTILES,
     AsymmetricBlock,
     Block,
+    FusedRMSNorm,
     ResidualMLP,
     SeriesForecaster,
     check_quantiles,
@@ -68,6 +69,20 @@ class ModelConfig:
     dhf_aux_patches: int = 3  # dense auxiliary short-horizon patches predicted at every context patch (3 x 8 = 24)
     multi_patch_sizes: tuple[int, ...] = ()  # V6: e.g. (4, 8, 16) activates ForecasterV6 multi-patch backbone
     group_layers: tuple[int, ...] = ()  # V6: explicit 0-based block indices using bidirectional GroupAttention
+    # V8 additions (default False/0 so all V1-V7 checkpoints deserialize cleanly!)
+    v8_tiled_dhf: bool = False  # V8: causal encoder + Timestral Full-Sequence Tiled DHF + Value Residual + PerDimScale
+    rotary_fraction: float = 0.5  # Partial RoPE fraction (Timestral Sec. 3.3)
+    calendar_dim: int = 0  # Optional universal calendar/frequency embedding dim (e.g. 14; 0 = disabled)
+    calendar_drop_prob: float = 0.25  # Drop calendar features during training for timestamp-free invariance
+    dhf_max_pred_tokens: int = 256  # Cap tiled interior prediction tokens on ultra-long sequences (O(P) VRAM)
+    dhf_max_block_patches: int = 32  # Maximum forecast block length in patches for tiled DHF blocks
+    # V8-Pro Plug-and-Play Decoupled Covariate Adapter (Tafsut Sec. 4.2 + Timestral Sec. 3.2)
+    covariate_adapter: bool = False
+    adapter_d_model: int = 160
+    adapter_layers: int = 4
+    adapter_heads: int = 4
+    adapter_ffn_hidden: int = 384
+    adapter_patch_size: int = 8
 
 
 ASINH_CLAMP = 20.0  # sinh(20) ~ 2.4e8 normalized units: no overflow in fp32
@@ -159,9 +174,9 @@ class Forecaster(SeriesForecaster):
             )
         else:
             self.encoder = PatchEncoder(cfg, in_dim=in_dim)
-            self.enc_norm = nn.RMSNorm(cfg.d_model)
+            self.enc_norm = FusedRMSNorm(cfg.d_model)
             self.predictor = nn.ModuleList(Block(cfg) for _ in range(cfg.n_pred_layers))
-        self.pred_norm = nn.RMSNorm(cfg.d_model)
+        self.pred_norm = FusedRMSNorm(cfg.d_model)
         self.head = ResidualMLP(cfg.d_model, cfg.head_hidden, cfg.patch_size * self.n_outputs)
         if cfg.out_conv_kernel > 0:
             self.out_conv = nn.Conv1d(

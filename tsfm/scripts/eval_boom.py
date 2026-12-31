@@ -217,6 +217,7 @@ class BoomTask:
     contexts: list[np.ndarray]
     labels: np.ndarray  # [n, pl]
     item_ids: list[str]
+    starts: list | None = None
 
 
 def discover_boom_dirs(root: Path) -> dict[str, Path]:
@@ -328,21 +329,26 @@ def load_boom_task(cfg: BoomConfig) -> BoomTask | None:
 
     series: list[np.ndarray] = []
     series_ids: list[str] = []
+    series_starts: list[Any] = []
+    raw_starts = table.column("start").to_pylist() if "start" in table.column_names else [None] * len(targets)
     max_variates = 1
-    for item, t in zip(ids, targets):
+    for item, st, t in zip(ids, raw_starts, targets):
         if t.ndim == 1:
             series.append(t)
             series_ids.append(item)
+            series_starts.append(st)
         else:
             max_variates = max(max_variates, int(t.shape[0]))
             for d, row in enumerate(t):
                 series.append(row)
                 series_ids.append(f"{item}_dim{d}")
+                series_starts.append(st)
 
     contexts: list[np.ndarray] = []
     labels: list[np.ndarray] = []
     inst_ids: list[str] = []
-    for sid, y in zip(series_ids, series):
+    inst_starts: list[Any] = []
+    for sid, st, y in zip(series_ids, series_starts, series):
         T = len(y)
         if T - pl * windows < 1:
             continue
@@ -353,6 +359,7 @@ def load_boom_task(cfg: BoomConfig) -> BoomTask | None:
             contexts.append(y[:cut])
             labels.append(y[cut : cut + pl])
             inst_ids.append(f"{sid}@{cut}")
+            inst_starts.append(st)
 
     if not contexts:
         return None
@@ -366,6 +373,7 @@ def load_boom_task(cfg: BoomConfig) -> BoomTask | None:
         contexts=contexts,
         labels=np.stack(labels),
         item_ids=inst_ids,
+        starts=inst_starts if any(s is not None for s in inst_starts) else None,
     )
 
 
@@ -685,10 +693,19 @@ def main() -> None:
                 skipped += 1
                 continue
             t0 = time.perf_counter()
+            kw: dict[str, Any] = {}
             if getattr(predictor, "accepts_item_ids", False):
-                fc = predictor(task.contexts, task.prediction_length, task.seasonality, item_ids=task.item_ids)
-            else:
-                fc = predictor(task.contexts, task.prediction_length, task.seasonality)
+                kw["item_ids"] = task.item_ids
+            if getattr(predictor, "accepts_calendars", False) and task.starts is not None:
+                from tsfm.models.calendar import calendar_features_from_start_freq
+
+                kw["calendars"] = [
+                    calendar_features_from_start_freq(st, task.freq, len(ctx) + task.prediction_length)
+                    if st is not None
+                    else None
+                    for st, ctx in zip(task.starts, task.contexts)
+                ]
+            fc = predictor(task.contexts, task.prediction_length, task.seasonality, **kw)
             infer_s = time.perf_counter() - t0
             med, quant = fc if isinstance(fc, tuple) else (fc, None)
 

@@ -1,0 +1,27 @@
+# TSFM v8-10M Stage 1 (15.0M pure synthetic pretrain for 8.3M Tiled-DHF Core):
+# - Adds cold-start L=16, 24 coverage + Tafsut moderate long context bias
+# - Paired with NorMuon + WSD schedule + Full-Sequence Tiled DHF (50x-200x gradient density!)
+extends: v6_1_stage1_synth.yaml
+overrides:
+  seed: 20280101
+  stage: v8_stage1_synth
+  calendar_features: true
+  curriculum:
+    milestones: null
+    total_episodes: 15000000
+  sequence:
+    min_history_observed: 8
+    context_lengths:
+      16: 0.02
+      24: 0.02
+      32: 0.04
+      64: 0.06
+      128: 0.08
+      256: 0.10
+      512: 0.13
+      1024: 0.15
+      2048: 0.16
+      4096: 0.14
+      8192: 0.10
+    horizons: {8: 0.07, 16: 0.08, 24: 0.09, 48: 0.13, 96: 0.14, 192: 0.14, 336: 0.13, 720: 0.12, 1024: 0.10}
+    bucket_contexts_per_batch: true

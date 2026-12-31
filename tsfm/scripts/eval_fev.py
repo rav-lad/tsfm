@@ -141,6 +141,31 @@ def _predict_fev_window(
     n_items = len(past_data)
     q_keys = [f"{q:.1f}" for q in QUANTILES]
 
+    # Optional universal calendar features when model supports calendar_dim > 0 (TSFM V8+)
+    cals: list[np.ndarray | None] | None = None
+    if getattr(predictor, "accepts_calendars", False):
+        from tsfm.models.calendar import calendar_features_from_epoch_s
+
+        cals = []
+        for i in range(n_items):
+            prow = past_data[i]
+            frow = future_data[i] if future_data is not None else {}
+            if "timestamp" in prow:
+                try:
+                    pts = pd.to_datetime(prow["timestamp"], utc=True).asi8.astype(np.float64) / 1e9
+                    if "timestamp" in frow and len(frow["timestamp"]) >= horizon:
+                        fts = pd.to_datetime(frow["timestamp"][:horizon], utc=True).asi8.astype(np.float64) / 1e9
+                        all_ts = np.concatenate([pts, fts])
+                    else:
+                        dt_est = float(np.median(np.diff(pts))) if len(pts) >= 2 else 3600.0
+                        all_ts = np.concatenate([pts, pts[-1] + np.arange(1, horizon + 1, dtype=np.float64) * dt_est])
+                    dt_s = float(np.median(np.diff(all_ts))) if len(all_ts) >= 2 else 3600.0
+                    cals.append(calendar_features_from_epoch_s(all_ts, max(dt_s, 1.0)))
+                except Exception:  # noqa: BLE001
+                    cals.append(None)
+            else:
+                cals.append(None)
+
     p_cols = list(past_cov_cols or [])
     k_cols = list(known_cov_cols or [])
     has_covs = use_covariates and bool(p_cols or k_cols) and hasattr(predictor, "predict_covariates")
@@ -166,7 +191,8 @@ def _predict_fev_window(
                     af, _ = _to_float_array(frow[col], cat_map=cmap)
                     k_list.append((ap, af))
             items.append((t_list, p_list, k_list))
-        res = predictor.predict_covariates(items, horizon, seasonality)
+        cov_kw = {"calendars": cals} if cals is not None else {}
+        res = predictor.predict_covariates(items, horizon, seasonality, **cov_kw)
         med, quant = res if isinstance(res, tuple) else (res, None)  # [N, D, H], [N, D, H, 9]
         if len(target_cols) == 1:
             records: dict[str, list[Any]] = {"predictions": med[:, 0].tolist()}
@@ -184,7 +210,8 @@ def _predict_fev_window(
     if len(target_cols) == 1:
         col = target_cols[0]
         ctxs = [np.asarray(row[col], dtype=np.float32) for row in past_data]
-        res = predictor(ctxs, horizon, seasonality)
+        uni_kw = {"calendars": cals} if cals is not None else {}
+        res = predictor(ctxs, horizon, seasonality, **uni_kw)
         med, quant = res if isinstance(res, tuple) else (res, None)
         records: dict[str, list[Any]] = {"predictions": med.tolist()}
         for qi, qk in enumerate(q_keys):
@@ -194,16 +221,21 @@ def _predict_fev_window(
     # Multivariate fev task: group aligned variates per item so GroupAttention works if enabled
     ctxs: list[np.ndarray] = []
     item_ids: list[str] = []
+    mv_cals: list[np.ndarray | None] = []
     for i, row in enumerate(past_data):
         for d, col in enumerate(target_cols):
             arr = np.asarray(row[col], dtype=np.float32)
             ctxs.append(arr)
             item_ids.append(f"item{i}_dim{d}@{len(arr)}")
+            if cals is not None:
+                mv_cals.append(cals[i])
 
+    mv_kw: dict[str, Any] = {}
     if multivariate_group and getattr(predictor, "accepts_item_ids", False):
-        res = predictor(ctxs, horizon, seasonality, item_ids=item_ids)
-    else:
-        res = predictor(ctxs, horizon, seasonality)
+        mv_kw["item_ids"] = item_ids
+    if cals is not None:
+        mv_kw["calendars"] = mv_cals
+    res = predictor(ctxs, horizon, seasonality, **mv_kw)
     med, quant = res if isinstance(res, tuple) else (res, None)
 
     D = len(target_cols)

@@ -77,19 +77,98 @@ def _arrow_target_items(arr: pa.Array, preserve_multivariate: bool = False) -> l
     return [r[None, :] for r in _arrow_target_rows(arr)]
 
 
+def _is_numeric_list_type(t: pa.DataType) -> bool:
+    """True if ``t`` is a PyArrow list (or nested list) whose innermost scalar is numeric."""
+    if not (pa.types.is_list(t) or pa.types.is_large_list(t) or pa.types.is_fixed_size_list(t)):
+        return False
+    cur = t.value_type
+    while pa.types.is_list(cur) or pa.types.is_large_list(cur) or pa.types.is_fixed_size_list(cur):
+        cur = cur.value_type
+    return bool(pa.types.is_floating(cur) or pa.types.is_integer(cur))
+
+
+_NON_TARGET_COLS = frozenset({"id", "item_id", "timestamp", "timestamps", "start", "freq", "category", "domain"})
+
+
+def _parquet_target_columns(schema: pa.Schema) -> list[str]:
+    """Return target sequence column(s) for a Parquet file (supports named weather/sensor columns like ushcn_daily)."""
+    names = list(schema.names)
+    if "target" in names:
+        return ["target"]
+    cols = []
+    for f in schema:
+        if f.name.lower() in _NON_TARGET_COLS:
+            continue
+        if _is_numeric_list_type(f.type):
+            cols.append(f.name)
+    return cols
+
+
 def _read_arrow_table(path: Path) -> pa.Table:
-    """Read a HuggingFace Arrow IPC stream/file or Parquet file (target column only for Parquet)."""
+    """Read a HuggingFace Arrow IPC stream/file or Parquet file (target/numeric list cols + time metadata)."""
     if path.suffix.lower() == ".parquet":
         pf = pq.ParquetFile(str(path))
-        if "target" not in pf.schema_arrow.names:
+        cols = _parquet_target_columns(pf.schema_arrow)
+        if not cols:
             return pa.table({})
-        return pf.read(columns=["target"])
+        meta_cols = [c for c in ("start", "freq", "timestamp") if c in pf.schema_arrow.names and c not in cols]
+        return pf.read(columns=cols + meta_cols)
     with pa.memory_map(str(path), "r") as mm:
         try:
             return pa.ipc.open_stream(mm).read_all()
         except pa.ArrowInvalid:
             mm.seek(0)
             return pa.ipc.open_file(mm).read_all()
+
+
+def _to_epoch_seconds(val: Any) -> float:
+    """Convert a Python/pandas/datetime timestamp into UNIX epoch seconds (NaN on failure)."""
+    if val is None:
+        return float("nan")
+    try:
+        if isinstance(val, (int, float, np.integer, np.floating)):
+            v = float(val)
+            if abs(v) > 1e14:  # ns
+                return v / 1e9
+            if abs(v) > 1e11:  # ms
+                return v / 1e3
+            return v
+        import pandas as pd
+
+        ts = pd.Timestamp(val)
+        if ts.tzinfo is not None:
+            ts = ts.tz_convert("UTC").tz_localize(None)
+        return float(ts.value) / 1e9
+    except Exception:  # noqa: BLE001
+        return float("nan")
+
+
+def _extract_row_time_meta(table: pa.Table) -> tuple[list[float], list[float]]:
+    """Extract per-row ``(start_epoch_s, freq_seconds)`` from Arrow/Parquet table if available."""
+    from tsfm.models.calendar import approx_freq_seconds
+
+    n = table.num_rows
+    starts = [float("nan")] * n
+    dts = [float("nan")] * n
+    names = set(table.column_names)
+    if "start" in names:
+        raw_s = table.column("start").to_pylist()
+        starts = [_to_epoch_seconds(v) for v in raw_s]
+    if "freq" in names:
+        raw_f = table.column("freq").to_pylist()
+        dts = [approx_freq_seconds(str(v))[2] if v else float("nan") for v in raw_f]
+    if "timestamp" in names and (all(not np.isfinite(s) for s in starts) or all(not np.isfinite(d) for d in dts)):
+        ts_col = table.column("timestamp")
+        for i in range(n):
+            seq = ts_col[i].as_py()
+            if isinstance(seq, list) and len(seq) >= 2:
+                t0 = _to_epoch_seconds(seq[0])
+                t1 = _to_epoch_seconds(seq[1])
+                if not np.isfinite(starts[i]):
+                    starts[i] = t0
+                if not np.isfinite(dts[i]) and np.isfinite(t0) and np.isfinite(t1) and t1 > t0:
+                    dts[i] = t1 - t0
+    return starts, dts
 
 
 def pack_arrow_corpus(
@@ -127,6 +206,8 @@ def pack_arrow_corpus(
     lengths: list[int] = []
     n_channels_list: list[int] = []
     subset_ids: list[int] = []
+    start_epochs: list[float] = []
+    freq_secs: list[float] = []
     subset_names: list[str] = []
     subset_counts: dict[str, int] = {}
     n_mv_items = 0
@@ -135,19 +216,20 @@ def pack_arrow_corpus(
     bin_path = out_dir / "values.bin"
     with open(bin_path, "wb") as bin_f:
         for subset_name, files in sorted(by_subset.items()):
-            collected: list[np.ndarray] = []
+            collected: list[tuple[np.ndarray, float, float]] = []
             seen = 0
             cap_k = int(max_series_per_subset)
 
-            def _reservoir_push(item: np.ndarray) -> None:
+            def _reservoir_push(item: np.ndarray, st_ep: float, dt_s: float) -> None:
                 nonlocal seen
                 seen += 1
+                entry = (item, st_ep, dt_s)
                 if len(collected) < cap_k:
-                    collected.append(item)
+                    collected.append(entry)
                 else:
                     j = int(rng.integers(0, seen))
                     if j < cap_k:
-                        collected[j] = item
+                        collected[j] = entry
 
             for fp in files:
                 try:
@@ -155,10 +237,40 @@ def pack_arrow_corpus(
                 except Exception as exc:  # pragma: no cover
                     print(f"warning: skipping unreadable {fp}: {exc}")
                     continue
-                if "target" not in table.column_names:
+                target_cols = ["target"] if "target" in table.column_names else [
+                    f.name for f in table.schema
+                    if f.name.lower() not in _NON_TARGET_COLS and _is_numeric_list_type(f.type)
+                ]
+                if not target_cols:
                     continue
-                col = table.column("target").combine_chunks()
-                for mat in _arrow_target_items(col, preserve_multivariate=preserve_multivariate):
+                row_starts, row_dts = _extract_row_time_meta(table)
+                raw_items_meta: list[tuple[np.ndarray, float, float]] = []
+                if preserve_multivariate and len(target_cols) > 1:
+                    col_lists = [_arrow_target_rows(table.column(c).combine_chunks()) for c in target_cols]
+                    n_rows = min(len(cl) for cl in col_lists)
+                    for r_i in range(n_rows):
+                        vecs = [col_lists[c_i][r_i] for c_i in range(len(target_cols))]
+                        st_r = row_starts[r_i] if r_i < len(row_starts) else float("nan")
+                        dt_r = row_dts[r_i] if r_i < len(row_dts) else float("nan")
+                        t0 = len(vecs[0])
+                        if all(len(v) == t0 for v in vecs):
+                            raw_items_meta.append((np.stack(vecs, axis=0), st_r, dt_r))
+                        else:
+                            for v in vecs:
+                                raw_items_meta.append((v[None, :], st_r, dt_r))
+                else:
+                    for cname in target_cols:
+                        col = table.column(cname).combine_chunks()
+                        arr_items = _arrow_target_items(col, preserve_multivariate=preserve_multivariate)
+                        if len(arr_items) == len(row_starts):
+                            for r_i, mat in enumerate(arr_items):
+                                raw_items_meta.append((mat, row_starts[r_i], row_dts[r_i]))
+                        else:
+                            dt0 = row_dts[0] if row_dts else float("nan")
+                            st0 = row_starts[0] if row_starts else float("nan")
+                            for mat in arr_items:
+                                raw_items_meta.append((mat, st0, dt0))
+                for mat, st_ep, dt_s in raw_items_meta:
                     D, T = mat.shape
                     if T < min_length:
                         continue
@@ -181,12 +293,13 @@ def pack_arrow_corpus(
                         grp = np.stack(good_rows[ch_start : ch_start + cap], axis=0)  # [C, T]
                         if T > max_length_per_series:
                             n_seg = min(4, T // max_length_per_series)
-                            starts = np.linspace(0, T - max_length_per_series, n_seg, dtype=np.int64)
-                            for st in starts:
+                            starts_idx = np.linspace(0, T - max_length_per_series, n_seg, dtype=np.int64)
+                            for st in starts_idx:
                                 seg = np.ascontiguousarray(grp[:, st : st + max_length_per_series], dtype=np.float32)
-                                _reservoir_push(seg)
+                                seg_ep = (st_ep + float(st) * dt_s) if (np.isfinite(st_ep) and np.isfinite(dt_s)) else float("nan")
+                                _reservoir_push(seg, seg_ep, dt_s)
                         else:
-                            _reservoir_push(np.ascontiguousarray(grp, dtype=np.float32))
+                            _reservoir_push(np.ascontiguousarray(grp, dtype=np.float32), st_ep, dt_s)
 
             if not collected:
                 continue
@@ -194,7 +307,7 @@ def pack_arrow_corpus(
             sid = len(subset_names)
             subset_names.append(subset_name)
             subset_counts[subset_name] = len(collected)
-            for arr in collected:
+            for arr, st_ep, dt_s in collected:
                 C_i, T_i = arr.shape
                 arr = np.where(np.isfinite(arr), arr, np.nan).astype(np.float32, copy=False)
                 bin_f.write(arr.tobytes())
@@ -202,6 +315,8 @@ def pack_arrow_corpus(
                 lengths.append(T_i)
                 n_channels_list.append(C_i)
                 subset_ids.append(sid)
+                start_epochs.append(st_ep)
+                freq_secs.append(dt_s)
                 if C_i > 1:
                     n_mv_items += 1
                 cur_offset += C_i * T_i
@@ -216,6 +331,8 @@ def pack_arrow_corpus(
         n_channels=np.asarray(n_channels_list, dtype=np.int16),
         subset_ids=np.asarray(subset_ids, dtype=np.int32),
         subset_names=np.asarray(subset_names),
+        start_epoch_s=np.asarray(start_epochs, dtype=np.float64),
+        freq_seconds=np.asarray(freq_secs, dtype=np.float32),
     )
     manifest = {
         "source": str(arrow_root),
@@ -243,6 +360,7 @@ class RealPackedCorpus:
         subsample_prob: float = 0.0,
         mv_prob: float = 0.0,
         max_mv_channels: int = 8,
+        reverso_aug_prob: float = 0.0,
     ) -> None:
         self.packed_dir = Path(packed_dir)
         self.config = config
@@ -252,12 +370,16 @@ class RealPackedCorpus:
         self.subsample_prob = float(subsample_prob)
         self.mv_prob = float(mv_prob)
         self.max_mv_channels = int(max_mv_channels)
+        self.reverso_aug_prob = float(reverso_aug_prob)
+        self.emit_calendar = bool(config.get("calendar_features", False))
 
         idx = np.load(self.packed_dir / "index.npz", allow_pickle=False)
         self.offsets = idx["offsets"]
         self.lengths = idx["lengths"]
         self.n_channels = idx["n_channels"] if "n_channels" in idx else np.ones(len(self.offsets), dtype=np.int16)
         self.subset_ids = idx["subset_ids"]
+        self.start_epoch_s = idx["start_epoch_s"] if "start_epoch_s" in idx else np.full(len(self.offsets), np.nan, dtype=np.float64)
+        self.freq_seconds = idx["freq_seconds"] if "freq_seconds" in idx else np.full(len(self.offsets), np.nan, dtype=np.float32)
         raw_names = [str(s) for s in idx["subset_names"].tolist()]
         self.total_points = (
             int(self.offsets[-1] + int(self.n_channels[-1]) * int(self.lengths[-1])) if len(self.offsets) else 0
@@ -398,7 +520,9 @@ class RealPackedCorpus:
         tot = np.where(fin, blk, 0.0).sum(axis=1)
         return np.where(cnt > 0, tot / np.maximum(cnt, 1), np.nan).astype(np.float32)
 
-    def _slice_series(self, rng: np.random.Generator, si: int, L: int, H: int) -> tuple[np.ndarray, int, int] | None:
+    def _slice_series(
+        self, rng: np.random.Generator, si: int, L: int, H: int
+    ) -> tuple[np.ndarray, int, int, int, int] | None:
         T = int(self.lengths[si])
         D = int(self.n_channels[si])
         if T < 24:
@@ -420,14 +544,15 @@ class RealPackedCorpus:
                 if L < 16 or H < 6:
                     return None
             origin = int(rng.integers(L, T - H + 1))
-            seg = self._read_channel_slice(si, ch, origin - L, L + H)
+            start = origin - L
+            seg = self._read_channel_slice(si, ch, start, L + H)
         hist_fin = np.isfinite(seg[:L])
         fut_fin = np.isfinite(seg[L:])
         if int(hist_fin.sum()) < min(8, L) or not bool(fut_fin.any()):
             return None
         if float(np.std(seg[:L][hist_fin])) < 1e-8:
             return None
-        return seg, L, H
+        return seg, L, H, start, stride
 
     def _slice_mv_group(
         self, rng: np.random.Generator, si: int, L: int, H: int
@@ -562,8 +687,9 @@ class RealPackedCorpus:
             sliced = self._slice_series(rng, si, L_req, H_req)
             if sliced is None:
                 continue
-            seg, L, H = sliced
+            seg, L, H, start_idx, stride_used = sliced
             mixup_used = False
+            flipped_x = False
 
             # Optional Real-TSMixup: convex Dirichlet mixture of 2 or 3 standardized real windows
             if self.real_tsmixup_prob > 0.0 and rng.random() < self.real_tsmixup_prob:
@@ -599,6 +725,28 @@ class RealPackedCorpus:
                 if not mixup_used and float(np.nanmin(seg[:L])) < 0.0 and rng.random() < 0.3:
                     seg = np.where(fin_all, -seg, np.nan).astype(np.float32)
 
+            # Reverso Algorithm 4 augmentations (arXiv:2602.17634): flip-x, amplitude modulation, censoring
+            if self.reverso_aug_prob > 0.0:
+                if rng.random() < 0.15 * self.reverso_aug_prob:
+                    seg = seg[::-1].copy()
+                    fin_all = np.isfinite(seg)
+                    flipped_x = True
+                if rng.random() < 0.25 * self.reverso_aug_prob:
+                    T_seg = len(seg)
+                    cp = int(rng.integers(max(1, T_seg // 5), max(2, 4 * T_seg // 5)))
+                    y1, y2, y3 = np.clip(rng.normal(1.0, 0.35, 3), 0.3, 2.2)
+                    env = np.interp(np.arange(T_seg), [0, cp, T_seg - 1], [y1, y2, y3]).astype(np.float32)
+                    seg = np.where(fin_all, seg * env, np.nan).astype(np.float32)
+                if rng.random() < 0.12 * self.reverso_aug_prob:
+                    obs_vals = seg[fin_all]
+                    if obs_vals.size >= 16:
+                        if rng.random() < 0.5:
+                            thr = float(np.quantile(obs_vals, rng.uniform(0.85, 0.98)))
+                            seg = np.where(fin_all, np.minimum(seg, thr), np.nan).astype(np.float32)
+                        else:
+                            thr = float(np.quantile(obs_vals, rng.uniform(0.02, 0.15)))
+                            seg = np.where(fin_all, np.maximum(seg, thr), np.nan).astype(np.float32)
+
             observed = np.zeros((1, L + H), dtype=bool)
             observed[0, :L] = np.isfinite(seg[:L])
             # Optional light synthetic missingness on top of natural NaNs
@@ -619,6 +767,17 @@ class RealPackedCorpus:
             values[0, :L] = np.where(observed[0, :L], seg[:L], 0.0)
             values[0, L:] = np.where(loss_mask[0], seg[L:], 0.0)
 
+            cal_feats = None
+            if self.emit_calendar and not mixup_used and not flipped_x:
+                st_ep = float(self.start_epoch_s[si])
+                dt_s = float(self.freq_seconds[si])
+                if np.isfinite(st_ep) and np.isfinite(dt_s) and dt_s > 0.0:
+                    from tsfm.models.calendar import calendar_features_from_epoch_s
+
+                    eff_dt = dt_s * float(stride_used)
+                    ep_vec = st_ep + (float(start_idx) + np.arange(L + H, dtype=np.float64) * float(stride_used)) * dt_s
+                    cal_feats = calendar_features_from_epoch_s(ep_vec, eff_dt)
+
             ep = Episode(
                 values=values,
                 observed_mask=observed,
@@ -633,6 +792,7 @@ class RealPackedCorpus:
                     "real_tsmixup": mixup_used,
                     "sample_id": int(sample_id),
                 },
+                calendar_features=cal_feats,
             )
             try:
                 check_episode(ep)

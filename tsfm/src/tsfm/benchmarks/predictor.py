@@ -173,19 +173,54 @@ def _upsample_forecast_linear(
     return med_up, q_up
 
 
-def context_episode(context: np.ndarray, prediction_length: int, max_context: int) -> Episode:
-    hist = np.asarray(context, np.float32)[-max_context:]
+def _slice_calendar(cal: np.ndarray | None, L_raw: int, L: int, H: int) -> np.ndarray | None:
+    if cal is None:
+        return None
+    arr = np.asarray(cal, np.float32)
+    # cal covers [0..L_raw + H - 1]; keep last L history steps + first H future steps!
+    hist_start = max(0, L_raw - L)
+    hist_c = arr[hist_start:L_raw]
+    if len(hist_c) < L:
+        hist_c = np.vstack([np.zeros((L - len(hist_c), arr.shape[-1]), np.float32), hist_c])
+    fut_c = arr[L_raw : L_raw + H]
+    if len(fut_c) < H:
+        fut_c = np.vstack([fut_c, np.zeros((H - len(fut_c), arr.shape[-1]), np.float32)])
+    return np.vstack([hist_c, fut_c])
+
+
+def context_episode(
+    context: np.ndarray,
+    prediction_length: int,
+    max_context: int,
+    calendar: np.ndarray | None = None,
+) -> Episode:
+    raw = np.asarray(context, np.float32)
+    hist = raw[-max_context:]
     L, H = len(hist), prediction_length
     observed = np.zeros((1, L + H), bool)
     observed[0, :L] = np.isfinite(hist)
     values = np.zeros((1, L + H), np.float32)
     values[0, :L] = np.where(observed[0, :L], hist, 0.0)
-    return Episode(values=values, observed_mask=observed, loss_mask=np.zeros((1, H), bool),
-                   roles=np.array([Role.TARGET], np.int8), context_length=L, prediction_length=H, origin=L)
+    return Episode(
+        values=values,
+        observed_mask=observed,
+        loss_mask=np.zeros((1, H), bool),
+        roles=np.array([Role.TARGET], np.int8),
+        context_length=L,
+        prediction_length=H,
+        origin=L,
+        calendar_features=_slice_calendar(calendar, len(raw), L, H),
+    )
 
 
-def multivariate_episode(contexts: list[np.ndarray], prediction_length: int, max_context: int) -> Episode:
+def multivariate_episode(
+    contexts: list[np.ndarray],
+    prediction_length: int,
+    max_context: int,
+    calendar: np.ndarray | None = None,
+) -> Episode:
     """Pack ``D`` aligned variates of identical length into a single all-TARGET Episode."""
+    raw0_len = len(contexts[0])
     hists = [np.asarray(c, np.float32)[-max_context:] for c in contexts]
     D = len(hists)
     L = len(hists[0])
@@ -197,8 +232,16 @@ def multivariate_episode(contexts: list[np.ndarray], prediction_length: int, max
     observed[:, :L] = np.isfinite(hist)
     values = np.zeros((D, L + H), np.float32)
     values[:, :L] = np.where(observed[:, :L], hist, 0.0)
-    return Episode(values=values, observed_mask=observed, loss_mask=np.zeros((D, H), bool),
-                   roles=np.full(D, Role.TARGET, np.int8), context_length=L, prediction_length=H, origin=L)
+    return Episode(
+        values=values,
+        observed_mask=observed,
+        loss_mask=np.zeros((D, H), bool),
+        roles=np.full(D, Role.TARGET, np.int8),
+        context_length=L,
+        prediction_length=H,
+        origin=L,
+        calendar_features=_slice_calendar(calendar, raw0_len, L, H),
+    )
 
 
 def covariate_episode(
@@ -207,6 +250,7 @@ def covariate_episode(
     known_covs: list[tuple[np.ndarray, np.ndarray]],
     prediction_length: int,
     max_context: int,
+    calendar: np.ndarray | None = None,
 ) -> Episode:
     """Pack aligned TARGET, PAST_ONLY and KNOWN_FUTURE channels into one leak-free Episode.
 
@@ -215,6 +259,7 @@ def covariate_episode(
     - ``known_covs``: list of ``(past_arr, future_arr)`` pairs where ``future_arr`` has length H.
     """
     H = prediction_length
+    raw0_len = len(targets[0])
     t_hists = [np.asarray(c, np.float32)[-max_context:] for c in targets]
     L = len(t_hists[0])
     n_t, n_p, n_k = len(t_hists), len(past_covs), len(known_covs)
@@ -270,6 +315,7 @@ def covariate_episode(
         context_length=L,
         prediction_length=H,
         origin=L,
+        calendar_features=_slice_calendar(calendar, raw0_len, L, H),
     )
 
 
@@ -379,6 +425,7 @@ def model_predictor(model: nn.Module, device: str | torch.device = "cpu", batch_
     levels = tuple(getattr(model, "quantile_levels", ()) or ())
     gift_idx = _gift_quantile_indices(levels, symmetric)
     is_multipatch_model = bool(getattr(getattr(model, "cfg", None), "multi_patch_sizes", ()))
+    has_calendar = int(getattr(getattr(model, "cfg", None), "calendar_dim", 0)) > 0
 
     def _model_call(inputs: dict[str, torch.Tensor], horizon: int, p_override: int | None):
         if p_override is not None and is_multipatch_model:
@@ -392,6 +439,7 @@ def model_predictor(model: nn.Module, device: str | torch.device = "cpu", batch_
         max_context: int,
         item_ids: list[str] | None = None,
         p_override: int | None = None,
+        calendars: list[np.ndarray | None] | None = None,
     ):
         out = np.zeros((len(contexts), prediction_length), np.float32)
         quant = np.zeros((len(contexts), prediction_length, len(QUANTILES)), np.float32) if gift_idx is not None else None
@@ -409,12 +457,26 @@ def model_predictor(model: nn.Module, device: str | torch.device = "cpu", batch_
                     batch_groups.append(g)
                     ch_total += len(g)
                     pos += 1
-                eps = [multivariate_episode([contexts[i] for i in g], prediction_length, max_context)
-                       for g in batch_groups]
+                eps = [
+                    multivariate_episode(
+                        [contexts[i] for i in g],
+                        prediction_length,
+                        max_context,
+                        calendar=(calendars[g[0]] if calendars is not None else None),
+                    )
+                    for g in batch_groups
+                ]
                 if symmetric:
-                    eps += [multivariate_episode([-np.asarray(contexts[i], np.float32) for i in g],
-                                                 prediction_length, max_context)
-                            for g in batch_groups]
+                    # Calendar stays un-negated when negating x -> -x!
+                    eps += [
+                        multivariate_episode(
+                            [-np.asarray(contexts[i], np.float32) for i in g],
+                            prediction_length,
+                            max_context,
+                            calendar=(calendars[g[0]] if calendars is not None else None),
+                        )
+                        for g in batch_groups
+                    ]
                 inputs, _ = split_batch(to_torch(collate_episodes(eps, pad_to_multiple=pad_to_multiple), device))
                 res = _model_call(inputs, max(prediction_length, min_horizon), p_override)
                 pl = prediction_length
@@ -437,9 +499,11 @@ def model_predictor(model: nn.Module, device: str | torch.device = "cpu", batch_
         for start in range(0, len(order), batch_size):
             idx = order[start : start + batch_size]
             ctx = [contexts[i] for i in idx]
+            cals = [calendars[i] for i in idx] if calendars is not None else [None] * len(idx)
             if symmetric:
                 ctx += [-np.asarray(c, np.float32) for c in ctx]
-            eps = [context_episode(c, prediction_length, max_context) for c in ctx]
+                cals = cals + cals
+            eps = [context_episode(c, prediction_length, max_context, calendar=cf) for c, cf in zip(ctx, cals)]
             inputs, _ = split_batch(to_torch(collate_episodes(eps, pad_to_multiple=pad_to_multiple), device))
             res = _model_call(inputs, max(prediction_length, min_horizon), p_override)
             pl = prediction_length
@@ -462,6 +526,7 @@ def model_predictor(model: nn.Module, device: str | torch.device = "cpu", batch_
         prediction_length: int,
         max_context: int,
         p_override: int | None = None,
+        calendars: list[np.ndarray | None] | None = None,
     ):
         """Predict a list of ``(targets, past_covs, known_covs)`` items with identical ``n_targets`` per item."""
         n_items = len(items)
@@ -488,12 +553,26 @@ def model_predictor(model: nn.Module, device: str | torch.device = "cpu", batch_
                 b_idxs.append(i)
                 ch_tot += c_i
                 pos += 1
-            eps = [covariate_episode(*items[i], prediction_length, max_context) for i in b_idxs]
+            eps = [
+                covariate_episode(
+                    *items[i],
+                    prediction_length,
+                    max_context,
+                    calendar=(calendars[i] if calendars is not None else None),
+                )
+                for i in b_idxs
+            ]
             if symmetric:
-                # Negate TARGET channels only, keeping PAST_ONLY / KNOWN_FUTURE indicators (e.g. 0/1) intact!
+                # Negate TARGET channels only, keeping PAST_ONLY / KNOWN_FUTURE / calendar intact!
                 eps += [
-                    covariate_episode([-np.asarray(t, np.float32) for t in items[i][0]], items[i][1], items[i][2],
-                                      prediction_length, max_context)
+                    covariate_episode(
+                        [-np.asarray(t, np.float32) for t in items[i][0]],
+                        items[i][1],
+                        items[i][2],
+                        prediction_length,
+                        max_context,
+                        calendar=(calendars[i] if calendars is not None else None),
+                    )
                     for i in b_idxs
                 ]
             inputs, _ = split_batch(to_torch(collate_episodes(eps, pad_to_multiple=pad_to_multiple), device))
@@ -530,6 +609,7 @@ def model_predictor(model: nn.Module, device: str | torch.device = "cpu", batch_
         contexts: list[np.ndarray],
         prediction_length: int,
         item_ids: list[str] | None = None,
+        calendars: list[np.ndarray | None] | None = None,
     ) -> tuple[np.ndarray, np.ndarray | None, int]:
         if multi_patch:
             n_ctx = len(contexts)
@@ -543,7 +623,10 @@ def model_predictor(model: nn.Module, device: str | torch.device = "cpu", batch_
                     continue
                 sub_ctxs = [contexts[i] for i in sub_idxs]
                 sub_ids = [item_ids[i] for i in sub_idxs] if item_ids is not None else None
-                p_med, p_q = predict_once(sub_ctxs, prediction_length, ctx_p, item_ids=sub_ids, p_override=p)
+                sub_cals = [calendars[i] for i in sub_idxs] if calendars is not None else None
+                p_med, p_q = predict_once(
+                    sub_ctxs, prediction_length, ctx_p, item_ids=sub_ids, p_override=p, calendars=sub_cals
+                )
                 out[sub_idxs] += p_med
                 if q_out is not None and p_q is not None:
                     q_out[sub_idxs] += p_q
@@ -554,8 +637,10 @@ def model_predictor(model: nn.Module, device: str | torch.device = "cpu", batch_
             ctx_cap = max(ctx_p for _, ctx_p in multi_patch)
             return out, q_out, ctx_cap
 
-        runs = [predict_once(contexts, prediction_length, n, item_ids=item_ids, p_override=patch_size)
-                for n in (context_ensemble or (max_context,))]
+        runs = [
+            predict_once(contexts, prediction_length, n, item_ids=item_ids, p_override=patch_size, calendars=calendars)
+            for n in (context_ensemble or (max_context,))
+        ]
         out = np.mean([r[0] for r in runs], axis=0)
         q_out = np.mean([r[1] for r in runs], axis=0) if gift_idx is not None else None
         ctx_cap = max(context_ensemble) if context_ensemble else max_context
@@ -566,7 +651,9 @@ def model_predictor(model: nn.Module, device: str | torch.device = "cpu", batch_
         prediction_length: int,
         seasonality: int,
         item_ids: list[str] | None = None,
+        calendars: list[np.ndarray | None] | None = None,
     ):
+        use_cals = calendars if (has_calendar and calendars is not None) else None
         eff_ctx = (
             max(ctx_p for _, ctx_p in multi_patch)
             if multi_patch
@@ -589,7 +676,7 @@ def model_predictor(model: nn.Module, device: str | torch.device = "cpu", batch_
             strides = [1] * len(contexts)
 
         if not any(s > 1 for s in strides):
-            out, q_out, ctx_cap = _predict_raw(contexts, prediction_length, item_ids=item_ids)
+            out, q_out, ctx_cap = _predict_raw(contexts, prediction_length, item_ids=item_ids, calendars=use_cals)
         else:
             n_ctx = len(contexts)
             out = np.zeros((n_ctx, prediction_length), np.float32)
@@ -602,14 +689,15 @@ def model_predictor(model: nn.Module, device: str | torch.device = "cpu", batch_
                 if s == 1:
                     sub_ctxs = [contexts[i] for i in idxs]
                     sub_ids = [item_ids[i] for i in idxs] if item_ids is not None else None
-                    p_med, p_q, _ = _predict_raw(sub_ctxs, prediction_length, item_ids=sub_ids)
+                    sub_cals = [use_cals[i] for i in idxs] if use_cals is not None else None
+                    p_med, p_q, _ = _predict_raw(sub_ctxs, prediction_length, item_ids=sub_ids, calendars=sub_cals)
                     out[idxs] = p_med
                     if q_out is not None and p_q is not None:
                         q_out[idxs] = p_q
                 else:
                     h_ds = int(math.ceil(prediction_length / float(s)))
                     sub_ctxs = [_downsample_context_end_aligned(contexts[i], s) for i in idxs]
-                    p_med, p_q, _ = _predict_raw(sub_ctxs, h_ds, item_ids=None)
+                    p_med, p_q, _ = _predict_raw(sub_ctxs, h_ds, item_ids=None, calendars=None)
                     for pos_i, orig_i in enumerate(idxs):
                         imp = last_value_imputation(np.asarray(contexts[orig_i], np.float64))
                         last_val = float(imp[-1]) if imp.size > 0 else 0.0
@@ -633,7 +721,9 @@ def model_predictor(model: nn.Module, device: str | torch.device = "cpu", batch_
         items: list[tuple[list[np.ndarray], list[np.ndarray], list[tuple[np.ndarray, np.ndarray]]]],
         prediction_length: int,
         seasonality: int,
+        calendars: list[np.ndarray | None] | None = None,
     ):
+        use_cals = calendars if (has_calendar and calendars is not None) else None
         if multi_patch:
             n_it = len(items)
             n_t = len(items[0][0])
@@ -649,7 +739,10 @@ def model_predictor(model: nn.Module, device: str | torch.device = "cpu", batch_
                 if not sub_idxs:
                     continue
                 sub_items = [items[i] for i in sub_idxs]
-                p_med, p_q = predict_covariates_once(sub_items, prediction_length, ctx_p, p_override=p)
+                sub_cals = [use_cals[i] for i in sub_idxs] if use_cals is not None else None
+                p_med, p_q = predict_covariates_once(
+                    sub_items, prediction_length, ctx_p, p_override=p, calendars=sub_cals
+                )
                 out[sub_idxs] += p_med
                 if q_out is not None and p_q is not None:
                     q_out[sub_idxs] += p_q
@@ -659,7 +752,9 @@ def model_predictor(model: nn.Module, device: str | torch.device = "cpu", batch_
                 q_out /= np.maximum(counts, 1.0)[:, None, None, None]
             ctx_cap = max(ctx_p for _, ctx_p in multi_patch)
         else:
-            out, q_out = predict_covariates_once(items, prediction_length, max_context, p_override=patch_size)
+            out, q_out = predict_covariates_once(
+                items, prediction_length, max_context, p_override=patch_size, calendars=use_cals
+            )
             ctx_cap = max_context
         if safety_clamp_mult > 0.0:
             for i, (t_list, _, _) in enumerate(items):
@@ -686,5 +781,7 @@ def model_predictor(model: nn.Module, device: str | torch.device = "cpu", batch_
 
     if multivariate_group:
         predict.accepts_item_ids = True  # type: ignore[attr-defined]
+    if has_calendar:
+        predict.accepts_calendars = True  # type: ignore[attr-defined]
     predict.predict_covariates = predict_covariates  # type: ignore[attr-defined]
     return predict

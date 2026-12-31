@@ -1,6 +1,9 @@
+from .calendar import CALENDAR_DIM
+from .covariate_adapter import CovariateAdapterV8
 from .forecaster import Forecaster, ModelConfig
 from .forecaster_v5 import ForecasterV5
 from .forecaster_v6 import ForecasterV6
+from .forecaster_v8 import ForecasterV8
 from .layers import QUANTILES, QUANTILES_21, QUANTILES_41
 
 # Named architectures selectable from the training CLI (``--model``).
@@ -314,6 +317,129 @@ MODEL_PRESETS: dict[str, ModelConfig] = {
         multi_patch_sizes=(4, 8, 16),
         group_layers=(),
     ),
+    # V8-Core (~8.16M exact params): 10L x d=256 x 4H (head_dim=64, Timestral spec), SwiGLU 512,
+    # Full-Sequence Tiled DHF + Value Residual + PerDimScale + Sigmoid Attn Gating + Partial RoPE
+    # + Optional Universal Calendar/Freq (14-dim) + Multi-Patch (4, 8, 16) + 41 fine quantiles!
+    "tsfm_v8_core": ModelConfig(
+        patch_size=8,
+        d_model=256,
+        n_layers=10,
+        n_pred_layers=0,
+        n_heads=4,
+        ffn_hidden=512,
+        embed_hidden=256,
+        head_hidden=384,
+        rope_base=100_000.0,
+        quantiles=QUANTILES_41,
+        unified_asymmetric=True,
+        dual_scale=True,
+        local_window=256,
+        out_conv_kernel=5,
+        diff_channel=True,
+        group_attention=False,
+        multi_patch_sizes=(4, 8, 16),
+        group_layers=(),
+        v8_tiled_dhf=True,
+        rotary_fraction=0.5,
+        calendar_dim=CALENDAR_DIM,
+        calendar_drop_prob=0.25,
+        dhf_max_pred_tokens=256,
+        dhf_max_block_patches=32,
+        covariate_adapter=False,
+    ),
+    # V8-Pro (9.92M exact <= 10.0M total!): Frozen tsfm_v8_core (8.16M) + decoupled 1.76M
+    # CovariateAdapterV8 (Tafsut Sec. 4.2 + Timestral Sec. 3.2, 0.000% univariate drift!).
+    "tsfm_v8_pro": ModelConfig(
+        patch_size=8,
+        d_model=256,
+        n_layers=10,
+        n_pred_layers=0,
+        n_heads=4,
+        ffn_hidden=512,
+        embed_hidden=256,
+        head_hidden=384,
+        rope_base=100_000.0,
+        quantiles=QUANTILES_41,
+        unified_asymmetric=True,
+        dual_scale=True,
+        local_window=256,
+        out_conv_kernel=5,
+        diff_channel=True,
+        group_attention=False,
+        multi_patch_sizes=(4, 8, 16),
+        group_layers=(),
+        v8_tiled_dhf=True,
+        rotary_fraction=0.5,
+        calendar_dim=CALENDAR_DIM,
+        calendar_drop_prob=0.25,
+        dhf_max_pred_tokens=256,
+        dhf_max_block_patches=32,
+        covariate_adapter=True,
+        adapter_d_model=160,
+        adapter_layers=4,
+        adapter_heads=4,
+        adapter_ffn_hidden=448,
+        adapter_patch_size=8,
+    ),
+    "tiny_v8_core": ModelConfig(
+        patch_size=8,
+        d_model=128,
+        n_layers=4,
+        n_pred_layers=0,
+        n_heads=4,
+        ffn_hidden=256,
+        embed_hidden=128,
+        head_hidden=192,
+        rope_base=100_000.0,
+        quantiles=QUANTILES_41,
+        unified_asymmetric=True,
+        dual_scale=True,
+        local_window=64,
+        out_conv_kernel=5,
+        diff_channel=True,
+        group_attention=False,
+        multi_patch_sizes=(4, 8, 16),
+        group_layers=(),
+        v8_tiled_dhf=True,
+        rotary_fraction=0.5,
+        calendar_dim=CALENDAR_DIM,
+        calendar_drop_prob=0.25,
+        dhf_max_pred_tokens=64,
+        dhf_max_block_patches=16,
+        covariate_adapter=False,
+    ),
+    "tiny_v8_pro": ModelConfig(
+        patch_size=8,
+        d_model=128,
+        n_layers=4,
+        n_pred_layers=0,
+        n_heads=4,
+        ffn_hidden=256,
+        embed_hidden=128,
+        head_hidden=192,
+        rope_base=100_000.0,
+        quantiles=QUANTILES_41,
+        unified_asymmetric=True,
+        dual_scale=True,
+        local_window=64,
+        out_conv_kernel=5,
+        diff_channel=True,
+        group_attention=False,
+        multi_patch_sizes=(4, 8, 16),
+        group_layers=(),
+        v8_tiled_dhf=True,
+        rotary_fraction=0.5,
+        calendar_dim=CALENDAR_DIM,
+        calendar_drop_prob=0.25,
+        dhf_max_pred_tokens=64,
+        dhf_max_block_patches=16,
+        covariate_adapter=True,
+        adapter_d_model=64,
+        adapter_layers=2,
+        adapter_heads=4,
+        adapter_ffn_hidden=128,
+        adapter_patch_size=8,
+    ),
 }
 
 # Options of earlier research code still stored in old checkpoints, with the only value
@@ -322,7 +448,9 @@ _REMOVED = {"arch": "jepa", "use_jepa": False, "anchor_last": True, "normalizati
             "gated_attn": False, "causal_encoder": False, "dense_weight": 0.0, "anchor_mix": False}
 
 
-def build_model(cfg: ModelConfig) -> Forecaster | ForecasterV5 | ForecasterV6:
+def build_model(cfg: ModelConfig) -> Forecaster | ForecasterV5 | ForecasterV6 | ForecasterV8:
+    if cfg.v8_tiled_dhf:
+        return ForecasterV8(cfg)
     if cfg.multi_patch_sizes:
         return ForecasterV6(cfg)
     return ForecasterV5(cfg) if cfg.causal_dhf else Forecaster(cfg)
@@ -344,13 +472,16 @@ def config_from_dict(d: dict) -> ModelConfig:
 
 
 __all__ = [
+    "CALENDAR_DIM",
     "MODEL_PRESETS",
     "QUANTILES",
     "QUANTILES_21",
     "QUANTILES_41",
+    "CovariateAdapterV8",
     "Forecaster",
     "ForecasterV5",
     "ForecasterV6",
+    "ForecasterV8",
     "ModelConfig",
     "build_model",
     "config_from_dict",

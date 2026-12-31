@@ -65,6 +65,7 @@ class Episode:
     prediction_length: int
     origin: int  # index of the first future step in the source record
     meta: dict[str, Any] = field(default_factory=dict)
+    calendar_features: np.ndarray | None = None  # optional float32 [L+H, CALENDAR_DIM]
 
     @property
     def n_channels(self) -> int:

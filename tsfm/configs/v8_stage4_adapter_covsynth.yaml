@@ -1,0 +1,24 @@
+# TSFM v8-Pro Stage 4 (12.0M CovSynth episodes for frozen-core 1.6M CovariateAdapterV8):
+# - 50% Tafsut Table-5 8 Causal Covariate Families + 50% CITRAS-FM Real-Series STL CovSynth
+# - Core V8 (~8.3M) stays 100% frozen -> 0.000% univariate drift guaranteed!
+extends: v8_stage3_anneal.yaml
+overrides:
+  seed: 20280104
+  stage: v8_stage4_adapter_covsynth
+  calendar_features: false
+  curriculum:
+    milestones: null
+    total_episodes: 12000000
+  sequence:
+    min_history_observed: 16
+    context_lengths:
+      32: 0.06
+      64: 0.10
+      128: 0.14
+      256: 0.18
+      512: 0.20
+      1024: 0.18
+      2048: 0.14
+    horizons: {8: 0.10, 16: 0.12, 24: 0.16, 48: 0.18, 96: 0.16, 168: 0.14, 288: 0.14}
+    max_horizon_ratio: 0.75
+    bucket_contexts_per_batch: true

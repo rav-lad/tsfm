@@ -1,0 +1,179 @@
+"""Universal calendar, period-duration, and sampling-interval features for TSFM V8.
+
+Produces ``CALENDAR_DIM = 14`` bounded continuous features per timestep in ``[-1, 2]``:
+    0..1   sin/cos(2pi * minute / 60)
+    2..3   sin/cos(2pi * hour / 24)
+    4..5   sin/cos(2pi * day_of_week / 7)
+    6..7   sin/cos(2pi * (day_of_month - 1) / days_in_month)
+    8..9   sin/cos(2pi * day_of_year / 365.25)
+    10..11 sin/cos(2pi * (month - 1) / 12)
+    12     (days_in_period / 30.4375) - 1.0   (captures 28/29/30/31-day months!)
+    13     clip(log1p(dt_seconds) / 15.0 - 0.5, -1, 1)  (physical sampling interval)
+
+Implemented in vectorized NumPy using Howard Hinnant's exact civil-from-days calendar
+algorithm (exact Gregorian leap years, ~100x faster than pandas Timestamp loops inside
+DataLoader workers).
+"""
+
+from __future__ import annotations
+
+import math
+import re
+from typing import Any
+
+import numpy as np
+
+CALENDAR_DIM = 14
+
+_DAYS_IN_MONTH_COMMON = np.array([0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31], dtype=np.int32)
+_CUM_DAYS_COMMON = np.array([0, 0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334], dtype=np.int32)
+
+
+def _civil_from_days(z: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Exact Gregorian (year, month[1..12], day[1..31]) from days since 1970-01-01."""
+    z = z.astype(np.int64) + 719468
+    era = np.where(z >= 0, z, z - 146096) // 146097
+    doe = z - era * 146097  # [0, 146096]
+    yoe = (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365  # [0, 399]
+    y = yoe + era * 400
+    doy = doe - (365 * yoe + yoe // 4 - yoe // 100)  # [0, 365]
+    mp = (5 * doy + 2) // 153  # [0, 11]
+    d = doy - (153 * mp + 2) // 5 + 1  # [1, 31]
+    m = np.where(mp < 10, mp + 3, mp - 9)  # [1, 12]
+    y = y + (m <= 2).astype(np.int64)
+    return y, m, d
+
+
+def _is_leap(year: np.ndarray) -> np.ndarray:
+    return ((year % 4 == 0) & (year % 100 != 0)) | (year % 400 == 0)
+
+
+def calendar_features_from_epoch_s(
+    epoch_s: np.ndarray,
+    freq_seconds: float,
+    days_in_period: np.ndarray | None = None,
+) -> np.ndarray:
+    """Vectorized [T] UNIX seconds -> [T, 14] float32 calendar features."""
+    ts = np.asarray(epoch_s, dtype=np.float64)
+    T = ts.shape[0]
+    if T == 0:
+        return np.zeros((0, CALENDAR_DIM), dtype=np.float32)
+
+    days = np.floor(ts / 86400.0).astype(np.int64)
+    sec_of_day = ts - days * 86400.0
+    hour = sec_of_day / 3600.0
+    minute = (sec_of_day % 3600.0) / 60.0
+    dow = ((days + 3) % 7).astype(np.float64)  # 1970-01-01 was Thursday (3)
+
+    year, month, day = _civil_from_days(days)
+    leap = _is_leap(year)
+    dim = _DAYS_IN_MONTH_COMMON[month].astype(np.float64) + ((month == 2) & leap).astype(np.float64)
+    doy = _CUM_DAYS_COMMON[month].astype(np.float64) + (day - 1).astype(np.float64) + ((month > 2) & leap).astype(np.float64)
+
+    if days_in_period is None:
+        dt_days = max(float(freq_seconds), 1.0) / 86400.0
+        if 27.0 <= dt_days <= 32.0:
+            dip = dim
+        else:
+            dip = np.full(T, dt_days, dtype=np.float64)
+    else:
+        dip = np.asarray(days_in_period, dtype=np.float64)
+
+    two_pi = 2.0 * math.pi
+    out = np.empty((T, CALENDAR_DIM), dtype=np.float32)
+    out[:, 0] = np.sin(two_pi * minute / 60.0)
+    out[:, 1] = np.cos(two_pi * minute / 60.0)
+    out[:, 2] = np.sin(two_pi * hour / 24.0)
+    out[:, 3] = np.cos(two_pi * hour / 24.0)
+    out[:, 4] = np.sin(two_pi * dow / 7.0)
+    out[:, 5] = np.cos(two_pi * dow / 7.0)
+    out[:, 6] = np.sin(two_pi * (day - 1.0) / np.maximum(dim, 28.0))
+    out[:, 7] = np.cos(two_pi * (day - 1.0) / np.maximum(dim, 28.0))
+    out[:, 8] = np.sin(two_pi * doy / 365.25)
+    out[:, 9] = np.cos(two_pi * doy / 365.25)
+    out[:, 10] = np.sin(two_pi * (month - 1.0) / 12.0)
+    out[:, 11] = np.cos(two_pi * (month - 1.0) / 12.0)
+    out[:, 12] = np.clip(dip / 30.4375 - 1.0, -1.0, 2.0)
+    out[:, 13] = float(np.clip(math.log1p(max(float(freq_seconds), 1.0)) / 15.0 - 0.5, -1.0, 1.0))
+    return out
+
+
+_FIXED_UNIT_SECONDS = {
+    "s": 1.0,
+    "sec": 1.0,
+    "t": 60.0,
+    "min": 60.0,
+    "h": 3600.0,
+    "d": 86400.0,
+    "b": 86400.0,
+    "w": 7.0 * 86400.0,
+}
+
+
+def approx_freq_seconds(freq: str) -> tuple[int, str, float]:
+    """Parse frequency string -> (mult, canonical_base, approx_seconds)."""
+    raw = str(freq or "H").strip()
+    m = re.fullmatch(r"(\d*)([A-Za-z]+)(-.*)?", raw)
+    if m is None:
+        return 1, "H", 3600.0
+    n = int(m.group(1) or 1)
+    unit = m.group(2)
+    if unit in ("MS", "ME", "M"):
+        return n, "M", n * 30.4375 * 86400.0
+    if unit in ("QS", "QE", "Q"):
+        return n, "Q", n * 91.3125 * 86400.0
+    if unit in ("AS", "AE", "YS", "YE", "A", "Y"):
+        return n, "A", n * 365.25 * 86400.0
+    low = unit.lower()
+    if low in _FIXED_UNIT_SECONDS:
+        base = "T" if low in ("t", "min") else low[0].upper()
+        return n, base, n * _FIXED_UNIT_SECONDS[low]
+    if len(low) >= 2 and low[-1] in ("s", "e") and low[:-1] in _FIXED_UNIT_SECONDS:
+        b = low[:-1]
+        base = "T" if b in ("t", "min") else b[0].upper()
+        return n, base, n * _FIXED_UNIT_SECONDS[b]
+    return n, "H", 3600.0
+
+
+def calendar_features_from_start_freq(start: Any, freq: str, length: int) -> np.ndarray:
+    """Compute exact [length, 14] calendar features from ``(start_timestamp, freq)``."""
+    if length <= 0:
+        return np.zeros((0, CALENDAR_DIM), dtype=np.float32)
+    import pandas as pd
+
+    n, base, dt_s = approx_freq_seconds(freq)
+    t0 = pd.Timestamp(start)
+    if t0.tzinfo is not None:
+        t0 = t0.tz_convert("UTC").tz_localize(None)
+    if base in ("S", "T", "H", "D", "W"):
+        start_s = float(t0.value) / 1e9
+        epoch_s = start_s + np.arange(length, dtype=np.float64) * dt_s
+        return calendar_features_from_epoch_s(epoch_s, dt_s)
+
+    # Calendar-irregular frequencies (M, Q, A, B): use pandas date_range for exact month/quarter/year boundaries
+    pd_freq = {"M": f"{n}MS", "Q": f"{n}QS", "A": f"{n}YS", "B": f"{n}B"}.get(base, f"{n}h")
+    try:
+        idx = pd.date_range(start=t0, periods=length + 1, freq=pd_freq)
+        epoch_all = idx.asi8.astype(np.float64) / 1e9
+        epoch_s = epoch_all[:-1]
+        dip = np.maximum((epoch_all[1:] - epoch_all[:-1]) / 86400.0, 1.0)
+        return calendar_features_from_epoch_s(epoch_s, dt_s, days_in_period=dip)
+    except Exception:  # noqa: BLE001
+        start_s = float(t0.value) / 1e9
+        epoch_s = start_s + np.arange(length, dtype=np.float64) * dt_s
+        return calendar_features_from_epoch_s(epoch_s, dt_s)
+
+
+def synthetic_calendar_features(rng: np.random.Generator, length: int) -> np.ndarray:
+    """Draw a plausible random calendar grid matching sequence length (for synthetic training)."""
+    if length <= 128:
+        dt_choices = (365.25 * 86400.0, 91.3125 * 86400.0, 30.4375 * 86400.0, 7.0 * 86400.0, 86400.0)
+    elif length <= 1024:
+        dt_choices = (30.4375 * 86400.0, 7.0 * 86400.0, 86400.0, 3600.0, 900.0)
+    else:
+        dt_choices = (86400.0, 3600.0, 1800.0, 900.0, 600.0, 300.0, 60.0, 10.0)
+    dt_s = float(dt_choices[int(rng.integers(0, len(dt_choices)))])
+    # Random start between 1995-01-01 and 2024-01-01
+    start_s = float(rng.uniform(788_918_400.0, 1_704_067_200.0))
+    epoch_s = start_s + np.arange(length, dtype=np.float64) * dt_s
+    return calendar_features_from_epoch_s(epoch_s, dt_s)

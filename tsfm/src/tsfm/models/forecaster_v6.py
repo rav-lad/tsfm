@@ -29,6 +29,7 @@ from .forecaster import ASINH_CLAMP, ModelConfig, last_observed, patch_tokens, s
 from .layers import (
     FORBIDDEN_INPUTS,
     AsymmetricBlock,
+    FusedRMSNorm,
     ResidualMLP,
     check_quantiles,
     forecast_origin,
@@ -82,7 +83,8 @@ class ForecasterV6(nn.Module):
             AsymmetricBlock(cfg, use_group_attn=(i in grp_set), gate_init=0.05)
             for i in range(cfg.n_layers)
         )
-        self.pred_norm = nn.RMSNorm(cfg.d_model)
+        self.pred_norm = FusedRMSNorm(cfg.d_model)
+        self._compiled_blocks = None
         self.head_trunk = ResidualMLP(cfg.d_model, cfg.head_hidden, cfg.d_model)
         self.head_projs = nn.ModuleDict(
             {str(p): nn.Linear(cfg.d_model, p * self.n_outputs) for p in patch_sizes}
@@ -99,6 +101,24 @@ class ForecasterV6(nn.Module):
             self.out_convs = nn.ModuleDict(convs)
         else:
             self.out_convs = None
+
+    def _forward_blocks(
+        self,
+        h: Tensor,
+        z: Tensor,
+        pos_h: Tensor,
+        pos_z: Tensor,
+        ctx_mask: Tensor | None,
+        z_mask: Tensor,
+        valid_ch: Tensor | None,
+    ) -> Tensor:
+        for block in self.blocks:
+            h, z = block(h, z, pos_h, pos_z, ctx_mask, z_mask, valid_ch=valid_ch)
+        return self.pred_norm(z)
+
+    def compile_backbone(self, **compile_kwargs) -> None:
+        torch._dynamo.config.cache_size_limit = max(int(torch._dynamo.config.cache_size_limit), 32)
+        self._compiled_blocks = torch.compile(self._forward_blocks, **compile_kwargs)
 
     def num_parameters(self) -> int:
         return sum(p.numel() for p in self.parameters())
@@ -272,9 +292,8 @@ class ForecasterV6(nn.Module):
         # FlashAttention-2 bidirectional fast path when all history patches are real
         ctx_mask = None if bool(key_mask.all()) else key_mask
 
-        for block in self.blocks:
-            h, z = block(h, z, pos_h, pos_z, ctx_mask, z_mask, valid_ch=valid_ch)
-        z = self.pred_norm(z)
+        blocks_fn = self._compiled_blocks if self._compiled_blocks is not None else self._forward_blocks
+        z = blocks_fn(h, z, pos_h, pos_z, ctx_mask, z_mask, valid_ch)
 
         # Shared head trunk + patch-specific projection + boundary smoothing + anchored quantiles in fp32
         with torch.amp.autocast(device_type=dev_type, enabled=False):
@@ -303,13 +322,15 @@ class ForecasterV6(nn.Module):
         lengths: Tensor,
         horizon: int | None = None,
         patch_size: int | None = None,
+        origin: int | None = None,
         **_unused: Tensor,
     ) -> dict[str, Tensor]:
         leaked = [k for k in FORBIDDEN_INPUTS if k in _unused]
         if leaked:
             raise ValueError(f"labels passed to model.forward: {leaked} (use split_batch)")
         self._model_space = None
-        origin = forecast_origin(padding_mask, lengths)
+        if origin is None:
+            origin = forecast_origin(padding_mask, lengths)
         if horizon is None:
             horizon = input_values.shape[-1] - origin
 

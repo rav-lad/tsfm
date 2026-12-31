@@ -151,6 +151,7 @@ class GiftTask:
     contexts: list[np.ndarray]
     labels: np.ndarray  # [n, pl]
     item_ids: list[str]
+    starts: list | None = None
 
 
 DEV_MAX_WINDOW, DEV_MIN_CONTEXT = 5, 32
@@ -289,24 +290,24 @@ def load_task(root: str | Path, cfg: GiftConfig, split: str = "test") -> GiftTas
     min_len = min(t.shape[-1] for t in targets)  # first variate == all variates
     windows = 1 if "m4" in cfg.name else min(max(1, math.ceil(TEST_SPLIT * min_len / pl)), MAX_WINDOW)
 
-    series, series_ids = [], []
-    for item, t in zip(ids, targets):
+    series, series_ids, series_starts = [], [], []
+    raw_starts = table.column("start").to_pylist() if "start" in table.column_names else [None] * len(targets)
+    for item, st, t in zip(ids, raw_starts, targets):
         if t.ndim == 1:
             series.append(t)
             series_ids.append(item)
+            series_starts.append(st)
         else:  # MultivariateToUnivariate
             for d, row in enumerate(t):
                 series.append(row)
                 series_ids.append(f"{item}_dim{d}")
+                series_starts.append(st)
 
     if split == "dev_clean":
         test_cut = [len(y) - pl * windows for y in series]
         limits = clean_limits(root, config_family(cfg))
-        starts = []
-        for st, t in zip(table.column("start").to_pylist(), targets):
-            starts += [st] * (1 if t.ndim == 1 else len(t))
         series = [y[: clean_cut(limits[sid], cfg.name, st, freq, len(y))]
-                  for y, sid, st in zip(series, series_ids, starts)]
+                  for y, sid, st in zip(series, series_ids, series_starts)]
         if any(len(y) > n_test for y, n_test in zip(series, test_cut)):
             raise AssertionError(f"{cfg.config_name}: clean cut past the own test region")
     if split in ("dev", "dev_clean"):
@@ -315,18 +316,22 @@ def load_task(root: str | Path, cfg: GiftConfig, split: str = "test") -> GiftTas
         dev_min = min(len(y) for y in series)
         windows = 1 if "m4" in cfg.name else min(max(1, math.ceil(TEST_SPLIT * dev_min / pl)), DEV_MAX_WINDOW)
         keep = [i for i, y in enumerate(series) if len(y) - pl * windows >= DEV_MIN_CONTEXT]
-        series, series_ids = [series[i] for i in keep], [series_ids[i] for i in keep]
+        series = [series[i] for i in keep]
+        series_ids = [series_ids[i] for i in keep]
+        series_starts = [series_starts[i] for i in keep]
 
-    contexts, labels, inst_ids = [], [], []
-    for item, y in zip(series_ids, series):
+    contexts, labels, inst_ids, inst_starts = [], [], [], []
+    for item, st, y in zip(series_ids, series_starts, series):
         T = len(y)
         for w in range(windows):
             cut = T - pl * (windows - w)
             contexts.append(y[:cut])
             labels.append(y[cut : cut + pl])
             inst_ids.append(f"{item}@{cut}")
+            inst_starts.append(st)
     labels_arr = np.stack(labels) if labels else np.zeros((0, pl))
-    return GiftTask(cfg, freq, pl, get_seasonality(freq), windows, contexts, labels_arr, inst_ids)
+    starts_out = inst_starts if any(s is not None for s in inst_starts) else None
+    return GiftTask(cfg, freq, pl, get_seasonality(freq), windows, contexts, labels_arr, inst_ids, starts_out)
 
 
 # ---------------------------------------------------------------------- metrics
@@ -446,10 +451,19 @@ def run(root: str | Path, predictor: Predictor, configs: list[GiftConfig] | None
             log(f"{cfg.config_name:<40} skipped: no {split} window")
             continue
         t0 = time.perf_counter()
+        kw: dict = {}
         if getattr(predictor, "accepts_item_ids", False):
-            fc = predictor(task.contexts, task.prediction_length, task.seasonality, item_ids=task.item_ids)
-        else:
-            fc = predictor(task.contexts, task.prediction_length, task.seasonality)
+            kw["item_ids"] = task.item_ids
+        if getattr(predictor, "accepts_calendars", False) and task.starts is not None:
+            from tsfm.models.calendar import calendar_features_from_start_freq
+
+            kw["calendars"] = [
+                calendar_features_from_start_freq(st, task.freq, len(ctx) + task.prediction_length)
+                if st is not None
+                else None
+                for st, ctx in zip(task.starts, task.contexts)
+            ]
+        fc = predictor(task.contexts, task.prediction_length, task.seasonality, **kw)
         infer_s = time.perf_counter() - t0
         fc, fq = fc if isinstance(fc, tuple) else (fc, None)
         if save_dir is not None:

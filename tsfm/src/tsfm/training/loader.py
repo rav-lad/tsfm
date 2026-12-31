@@ -24,6 +24,7 @@ import torch
 from torch.utils.data import DataLoader, Dataset, IterableDataset, get_worker_info
 
 from tsfm.data import SyntheticEpisodeSource, collate_episodes, load_config
+from tsfm.data.covsynth import generate_tafsut_cov_episode, synthesize_covsynth_from_real
 from tsfm.data.dataset import batch_context_bucket
 from tsfm.data.frozen import FrozenEpisodeSet
 from tsfm.data.real_corpus import REAL_MIX_STREAM, RealPackedCorpus
@@ -56,6 +57,8 @@ class SyntheticBatchDataset(IterableDataset):
         real_mix_prob: float = 0.0,
         real_subsample_prob: float = 0.0,
         real_mv_prob: float = 0.0,
+        reverso_aug_prob: float = 0.0,
+        covsynth_prob: float = 0.0,
     ) -> None:
         self.config = _as_config(config)
         self.split = split
@@ -68,6 +71,8 @@ class SyntheticBatchDataset(IterableDataset):
         self.real_mix_prob = float(real_mix_prob)
         self.real_subsample_prob = float(real_subsample_prob)
         self.real_mv_prob = float(real_mv_prob)
+        self.reverso_aug_prob = float(reverso_aug_prob)
+        self.covsynth_prob = float(covsynth_prob)
         self._source: SyntheticEpisodeSource | None = None
         self._real: RealPackedCorpus | None = None
 
@@ -83,22 +88,55 @@ class SyntheticBatchDataset(IterableDataset):
 
     @property
     def real(self) -> RealPackedCorpus | None:
-        if self._real is None and self.real_corpus_dir and self.real_mix_prob > 0.0:
+        if self._real is None and self.real_corpus_dir and (self.real_mix_prob > 0.0 or self.covsynth_prob > 0.0):
             self._real = RealPackedCorpus(
                 self.real_corpus_dir,
                 self.config,
                 seed=self.seed,
                 subsample_prob=self.real_subsample_prob,
                 mv_prob=self.real_mv_prob,
+                reverso_aug_prob=self.reverso_aug_prob,
             )
         return self._real
 
     def sample_ids(self, k: int) -> range:
         return range(k * self.batch_size, (k + 1) * self.batch_size)
 
+    def _covsynth_episode(self, sample_id: int, bucket: int | None):
+        rng = sample_rng(self.source.seed, self.split, sample_id, REAL_MIX_STREAM + 99)
+        real_corpus = self.real
+        # 50% CITRAS-FM real-series STL CovSynth when real corpus is provided, 50% Tafsut 8 causal families
+        if real_corpus is not None and rng.random() < 0.50:
+            try:
+                base_ep = real_corpus.episode(sample_id, context_bucket=bucket)
+                return synthesize_covsynth_from_real(
+                    rng, base_ep.values[0], base_ep.context_length, base_ep.prediction_length
+                )
+            except Exception:  # noqa: BLE001
+                pass
+        from tsfm.data.dataset import _capped, _draw
+
+        L = _draw(rng, self.source._L[bucket : bucket + 1], np.ones(1)) if bucket is not None else _draw(
+            rng, self.source._L, self.source._pL
+        )
+        cap = int(self.source.max_horizon_ratio * L) if self.source.max_horizon_ratio else 1024
+        H = _draw(rng, *_capped(self.source._H, self.source._pH, cap))
+        return generate_tafsut_cov_episode(rng, L, H)
+
     def batch(self, k: int) -> NumpyBatch:
         bucket = batch_context_bucket(self.source, k)
         real_corpus = self.real
+        if self.covsynth_prob > 0.0:
+            episodes = []
+            for i in self.sample_ids(k):
+                u_cov = sample_rng(self.source.seed, self.split, i, REAL_MIX_STREAM + 77).random()
+                if u_cov < self.covsynth_prob:
+                    episodes.append(self._covsynth_episode(i, bucket))
+                elif real_corpus is not None and sample_rng(self.source.seed, self.split, i, REAL_MIX_STREAM).random() < self.real_mix_prob:
+                    episodes.append(real_corpus.episode(i, context_bucket=bucket))
+                else:
+                    episodes.append(self.source.episode(i, context_bucket=bucket))
+            return collate_episodes(episodes, pad_to_multiple=self.pad_to_multiple)
         if real_corpus is None:
             episodes = [self.source.episode(i, context_bucket=bucket) for i in self.sample_ids(k)]
         else:
@@ -196,6 +234,8 @@ def make_train_loader(
     real_mix_prob: float = 0.0,
     real_subsample_prob: float = 0.0,
     real_mv_prob: float = 0.0,
+    reverso_aug_prob: float = 0.0,
+    covsynth_prob: float = 0.0,
 ) -> DataLoader:
     ds = SyntheticBatchDataset(
         config,
@@ -208,6 +248,8 @@ def make_train_loader(
         real_mix_prob=real_mix_prob,
         real_subsample_prob=real_subsample_prob,
         real_mv_prob=real_mv_prob,
+        reverso_aug_prob=reverso_aug_prob,
+        covsynth_prob=covsynth_prob,
     )
     return _loader(ds, num_workers, pin_memory, prefetch_factor)
 

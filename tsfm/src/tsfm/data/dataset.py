@@ -157,6 +157,7 @@ class SyntheticEpisodeSource:
         self.aug_probability = float(aug.get("probability_any", 0.0))
         self.aug_max_ops = int(aug.get("max_ops", 3))
         self.aug_ops = tuple(aug["ops"]) if aug.get("ops") is not None else None
+        self.emit_calendar = bool(config.get("calendar_features", False))
 
     # ------------------------------------------------------------------ curriculum
     def multivariate_probability(self, sample_id: int, progress: float | None = None) -> float:

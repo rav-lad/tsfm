@@ -34,6 +34,7 @@ from tsfm.models import MODEL_PRESETS, ModelConfig, build_model, config_from_dic
 from .evaluate import evaluate_suite
 from .loader import make_train_loader, split_batch, to_torch
 from .losses import masked_pinball
+from .optim import make_normuon_optimizer
 
 MAX_CONSECUTIVE_SKIPS = 20  # non-finite steps in a row before giving up
 
@@ -77,6 +78,16 @@ class TrainConfig:
     dhf_loss_weight: float = 0.50  # weight of interior sampled DHF query origins (ForecasterV5)
     dhf_aux_weight: float = 0.25  # weight of dense per-patch auxiliary short-horizon head (ForecasterV5)
     short_horizon_weight: float = 0.0  # extra weight on near-horizon steps [:48] and [:16] of every long batch
+    optimizer: str = "adamw"  # adamw | normuon (Toto 2.0 hybrid NorMuon + AdamW)
+    muon_lr_mult: float = 1.5  # LR multiplier for NorMuon 2D matrix params relative to AdamW lr
+    muon_momentum: float = 0.95  # Nesterov momentum for NorMuon
+    muon_beta2: float = 0.999  # Per-neuron row-wise EMA beta2 for NorMuon
+    lr_schedule: str = "cosine"  # cosine | wsd (Warmup-Stable-Decay)
+    wsd_decay_frac: float = 0.10  # Fraction of total steps for WSD linear decay tail (0.0 = flat plateau)
+    tiled_dhf_weight: float = 0.50  # Weight of Timestral Tiled DHF interior forecast blocks (ForecasterV8)
+    reverso_aug_prob: float = 0.0  # Reverso Alg. 4 real-corpus augmentations (flip-x, amp-mod, censor)
+    freeze_backbone_for_adapter: bool = False  # Freeze V8 core weights and train ONLY CovariateAdapterV8
+    covsynth_prob: float = 0.0  # Probability of drawing CovSynth causal/STL covariate episodes (adapter stage)
 
 
 def resolve_device(device: str) -> torch.device:
@@ -93,9 +104,25 @@ def load_model(checkpoint: str | Path, device: str | torch.device = "cpu") -> to
     return model.eval()
 
 
-def lr_factor(step: int, warmup: int, total: int, min_ratio: float) -> float:
-    if step < warmup:
+def lr_factor(
+    step: int,
+    warmup: int,
+    total: int,
+    min_ratio: float,
+    schedule: str = "cosine",
+    wsd_decay_frac: float = 0.10,
+) -> float:
+    if warmup > 0 and step < warmup:
         return (step + 1) / warmup
+    if schedule == "wsd":
+        decay_steps = int(round(total * max(0.0, float(wsd_decay_frac))))
+        if decay_steps <= 0:
+            return 1.0
+        decay_start = max(warmup, total - decay_steps)
+        if step < decay_start:
+            return 1.0
+        prog = min(1.0, (step - decay_start) / max(1, total - decay_start))
+        return 1.0 - (1.0 - min_ratio) * prog
     progress = min(1.0, (step - warmup) / max(1, total - warmup))
     return min_ratio + (1 - min_ratio) * 0.5 * (1 + math.cos(math.pi * progress))
 
@@ -143,9 +170,33 @@ class Trainer:
         if cfg.loss_reduction not in ("position", "series"):
             raise ValueError(f"unknown loss_reduction {cfg.loss_reduction!r}: position | series")
         self.model = build_model(self.model_cfg).to(self.device)
-        self.opt = make_optimizer(self.model, cfg.lr, cfg.weight_decay, cfg.new_param_lr_mult)
+        if cfg.freeze_backbone_for_adapter:
+            for name, p in self.model.named_parameters():
+                p.requires_grad = name.startswith("adapter.")
+        if cfg.optimizer == "normuon":
+            self.opt = make_normuon_optimizer(
+                self.model,
+                lr=cfg.lr,
+                weight_decay=cfg.weight_decay,
+                muon_lr_mult=cfg.muon_lr_mult,
+                muon_momentum=cfg.muon_momentum,
+                muon_beta2=cfg.muon_beta2,
+                new_param_lr_mult=cfg.new_param_lr_mult,
+            )
+        elif cfg.optimizer == "adamw":
+            self.opt = make_optimizer(self.model, cfg.lr, cfg.weight_decay, cfg.new_param_lr_mult)
+        else:
+            raise ValueError(f"unknown optimizer {cfg.optimizer!r}: adamw | normuon")
         self.sched = torch.optim.lr_scheduler.LambdaLR(
-            self.opt, lambda s: lr_factor(s, cfg.warmup_steps, self.total_steps, cfg.min_lr_ratio)
+            self.opt,
+            lambda s: lr_factor(
+                s,
+                cfg.warmup_steps,
+                self.total_steps,
+                cfg.min_lr_ratio,
+                schedule=cfg.lr_schedule,
+                wsd_decay_frac=cfg.wsd_decay_frac,
+            ),
         )
         self.step = 0
         self.skipped_steps = 0
@@ -167,28 +218,42 @@ class Trainer:
                     res = self.model.load_state_dict(ckpt["model"], strict=False)
                     if res.unexpected_keys:
                         raise ValueError(f"{cfg.init_from}: unexpected keys on partial init: {res.unexpected_keys}")
-                    bad_missing = [k for k in res.missing_keys if ".group_attn." not in k]
+                    bad_missing = [k for k in res.missing_keys if ".group_attn." not in k and not k.startswith("adapter.")]
                     if bad_missing:
-                        raise ValueError(f"{cfg.init_from}: non-group_attn missing keys: {bad_missing}")
+                        raise ValueError(f"{cfg.init_from}: non-extension missing keys: {bad_missing}")
                     print(
                         f"partially initialized from {cfg.init_from} (step {ckpt.get('step')}): "
-                        f"{len(ckpt['model'])} loaded, {len(res.missing_keys)} new group_attn params zero-gated"
+                        f"{len(ckpt['model'])} loaded, {len(res.missing_keys)} new params initialized"
                     )
                 else:
                     raise ValueError(f"{cfg.init_from}: model config differs from preset {cfg.model!r}")
         if cfg.ema_decay > 0.0 and self.ema_state is None:
             self.ema_state = {k: v.detach().float().clone() for k, v in self.model.state_dict().items()}
-        self._compiled_model = (
-            torch.compile(self.model, dynamic=True) if cfg.compile_model and self.device.type == "cuda" else self.model
-        )
+        if cfg.compile_model and self.device.type == "cuda":
+            torch._dynamo.config.cache_size_limit = max(int(torch._dynamo.config.cache_size_limit), 32)
+            if hasattr(self.model, "compile_backbone"):
+                self.model.compile_backbone(dynamic=True)
+                self._compiled_model = self.model
+            else:
+                self._compiled_model = torch.compile(self.model, dynamic=True)
+        else:
+            self._compiled_model = self.model
         self._write_run_info()
 
     @staticmethod
     def _compatible_group_upgrade(src: ModelConfig, dst: ModelConfig) -> bool:
-        """True iff ``dst`` is ``src`` with ``group_attention=True`` added."""
+        """True iff ``dst`` is ``src`` with ``group_attention=True`` or ``covariate_adapter=True`` added."""
+        s, d = asdict(src), asdict(dst)
+        if dst.covariate_adapter and not src.covariate_adapter:
+            for k in (
+                "covariate_adapter", "adapter_d_model", "adapter_layers",
+                "adapter_heads", "adapter_ffn_hidden", "adapter_patch_size",
+            ):
+                s.pop(k, None)
+                d.pop(k, None)
+            return s == d
         if not dst.group_attention or src.group_attention:
             return False
-        s, d = asdict(src), asdict(dst)
         for k in ("group_attention", "group_every"):
             s.pop(k, None)
             d.pop(k, None)
@@ -389,6 +454,24 @@ class Trainer:
 
         return total_extra
 
+    def _tiled_dhf_loss(self, pack: dict[str, torch.Tensor]) -> torch.Tensor:
+        """Timestral Full-Sequence Tiled DHF loss on interior history forecast blocks (ForecasterV8)."""
+        q_m = pack["q_m"].float()  # [N, Q_d, p, Q]
+        y_raw = pack["y_raw"].float()  # [N, Q_d, p]
+        mask = pack["mask"]  # [N, Q_d, p] bool
+        loc = pack["loc"].float()  # [N, Q_d]
+        scale = pack["scale"].float()  # [N, Q_d]
+        if not bool(mask.any()):
+            return q_m.new_zeros(())
+        N, Q_d, p, Q = q_m.shape
+        return self._hybrid_pinball(
+            q_m.reshape(N * Q_d, p, Q),
+            y_raw.reshape(N * Q_d, p),
+            mask.reshape(N * Q_d, p),
+            loc.reshape(N * Q_d),
+            scale.reshape(N * Q_d),
+        )
+
     def loss(
         self,
         out: dict[str, torch.Tensor],
@@ -466,6 +549,8 @@ class Trainer:
             real_mix_prob=cfg.real_mix_prob,
             real_subsample_prob=cfg.real_subsample_prob,
             real_mv_prob=cfg.real_mv_prob,
+            reverso_aug_prob=cfg.reverso_aug_prob,
+            covsynth_prob=cfg.covsynth_prob,
         )
         stop_at = self.total_steps
         if cfg.stop_after_steps is not None:
@@ -485,14 +570,27 @@ class Trainer:
             batch = next(it)
             win_wait += time.perf_counter() - t_wait
 
+            # Pre-compute static Python origin & patch_size on host before compiled forward
+            # so torch.compile(dynamic=True) never hits graph breaks or 1024-vs-8 specializations!
+            pm0 = batch["padding_mask"][0, 0]
+            first_real = int(pm0.to(torch.int8).argmax().item()) if isinstance(pm0, torch.Tensor) else int(pm0.argmax())
+            len0 = batch["lengths"][0, 0]
+            origin_int = first_real + (int(len0.item()) if isinstance(len0, torch.Tensor) else int(len0))
+            extra_kw: dict[str, Any] = {}
+            if hasattr(self.model, "_choose_train_patch_size"):
+                extra_kw["patch_size"] = self.model._choose_train_patch_size(origin_int, self.device)
+                extra_kw["origin"] = origin_int
+
             inputs, labels = split_batch(to_torch(batch, self.device))
             use_bf16 = cfg.amp_bf16 and self.device.type == "cuda"
             with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
-                out = self._compiled_model(**inputs)
+                out = self._compiled_model(**inputs, **extra_kw)
             with torch.amp.autocast(device_type=self.device.type, enabled=False):
                 loss = self.loss(out, labels)
                 if "dhf_pack" in out:
                     loss = loss + self._dhf_losses(out["dhf_pack"], labels, inputs)
+                if "tiled_dhf_pack" in out and float(cfg.tiled_dhf_weight) > 0.0:
+                    loss = loss + float(cfg.tiled_dhf_weight) * self._tiled_dhf_loss(out["tiled_dhf_pack"])
             self.opt.zero_grad(set_to_none=True)
             loss.backward()
             grad_norm = torch.nn.utils.clip_grad_norm_(self.model.parameters(), cfg.grad_clip)

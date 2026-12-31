@@ -40,7 +40,7 @@ DEFAULT_PRETRAIN_FAMILIES = frozenset({
     "cdc_fluview", "china_air", "cif_2016", "cmip6", "cockatoo", "covid19_energy",
     "covid_mobility", "elecdemand", "elf", "era5", "extended_web_traffic", "favorita",
     "fred_md", "gfc12", "gfc14", "gfc17", "hog", "hzmetro", "ideal", "kaggle_web_traffic",
-    "kdd2022", "largest", "lcl", "london_smart_meters", "los_loop", "m1_", "m3_", "m5",
+    "kdd2022", "kdd_cup_2022", "largest", "lcl", "london_smart_meters", "los_loop", "m1_", "m3_", "m5",
     "monash_m3", "nn5", "oikolab", "pdb", "pedestrian_counts", "pems", "project_tycho",
     "q_traffic", "q-traffic", "residential_load", "residential_pv", "rideshare", "sceaux",
     "shmetro", "smart", "solar_power", "spain", "subseasonal", "sunspot", "taxi_30min",
@@ -67,14 +67,29 @@ def load_pretrain_tokens(manifest_path: str | None) -> set[str]:
             tokens.add(nk)
             if nk.startswith("chronos_"):
                 tokens.add(nk[len("chronos_"):])
+            if nk == "kdd2022":
+                tokens.add("kdd_cup_2022")
     return tokens
 
 
+def _token_matches(tok: str, hay: str) -> bool:
+    nt = _norm(tok)
+    if not nt:
+        return False
+    if len(nt) >= 3:
+        return nt in hay
+    if len(nt) == 2:
+        # Word/underscore boundary match so short family names like "m5" match "m5_1d"
+        # without false positives on substrings like "m50" or "pm5".
+        return re.search(rf"(?:^|_){re.escape(nt)}(?:_|$)", hay) is not None
+    return False
+
+
 def classify_overlap(task_name: str, dataset_config: str, pretrain_tokens: set[str]) -> tuple[bool, bool]:
-    """Return (overlaps_pretrain, overlaps_gifteval) using conservative substring matching."""
+    """Return (overlaps_pretrain, overlaps_gifteval) using conservative boundary-aware matching."""
     hay = f"{_norm(task_name)}__{_norm(dataset_config)}"
-    ov_pre = any(len(tok) >= 3 and _norm(tok) in hay for tok in pretrain_tokens)
-    ov_ge = any(len(tok) >= 3 and _norm(tok) in hay for tok in DEFAULT_GIFTEVAL_FAMILIES)
+    ov_pre = any(_token_matches(tok, hay) for tok in pretrain_tokens)
+    ov_ge = any(_token_matches(tok, hay) for tok in DEFAULT_GIFTEVAL_FAMILIES)
     return ov_pre, ov_ge
 
 
@@ -271,6 +286,10 @@ def main() -> None:
     ap.add_argument("--max-context", type=int, default=8192)
     ap.add_argument("--symmetric", action=argparse.BooleanOptionalAction, default=True)
     ap.add_argument("--clip-nonnegative", action=argparse.BooleanOptionalAction, default=True)
+    ap.add_argument("--safety-clamp-mult", type=float, default=0.0,
+                    help="Toto 2.0 decode safety clamp multiplier (e.g. 10000 -> [min-1e4*s, max+1e4*s]; 0=off)")
+    ap.add_argument("--fft-downsample", action=argparse.BooleanOptionalAction, default=False,
+                    help="Reverso Alg. 5 FFT auto-downsampling when dominant period exceeds effective context")
     ap.add_argument("--multivariate-group", action=argparse.BooleanOptionalAction, default=False)
     ap.add_argument("--patch-size", type=int, default=None, help="explicit patch size override for ForecasterV6")
     ap.add_argument("--multi-patch", nargs="*", default=None,
@@ -312,6 +331,8 @@ def main() -> None:
         patch_size=args.patch_size,
         multi_patch=mp_specs,
         smart_multi_patch=args.smart_multi_patch,
+        safety_clamp_mult=args.safety_clamp_mult,
+        fft_downsample=args.fft_downsample,
     )
     if args.ratein:
         from tsfm.benchmarks.ratein import ratein_predictor

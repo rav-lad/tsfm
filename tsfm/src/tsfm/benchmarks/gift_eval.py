@@ -363,11 +363,38 @@ def score(task: GiftTask, forecasts: np.ndarray, quantiles: np.ndarray | None = 
             raise ValueError(f"{task.config.config_name}: bad quantile forecast {q.shape}")
     diff = np.where(valid[..., None], y[..., None] - q, 0.0)
     pinball = np.maximum(QUANTILES * diff, (QUANTILES - 1) * diff).sum(axis=(0, 1))
+    # Commercial calibration metrics: empirical PI80 ([q0.1, q0.9]), PI60 ([q0.2, q0.8]),
+    # and non-negativity violation rate on series whose visible context is non-negative.
+    valid_cnt = float(valid.sum())
+    if quantiles is not None and valid_cnt > 0:
+        in_pi80 = valid & (y >= q[..., 0]) & (y <= q[..., -1])
+        in_pi60 = valid & (y >= q[..., 1]) & (y <= q[..., -2])
+        pi80_cov = float(in_pi80.sum() / valid_cnt)
+        pi60_cov = float(in_pi60.sum() / valid_cnt)
+    else:
+        pi80_cov = math.nan
+        pi60_cov = math.nan
+    nonneg_series = np.array(
+        [
+            bool((obs := c[np.isfinite(c)]).size > 0 and float(obs.min()) >= 0.0)
+            for c in task.contexts
+        ],
+        dtype=bool,
+    )
+    if nonneg_series.any():
+        nn_mask = valid & nonneg_series[:, None]
+        nn_tot = float(nn_mask.sum())
+        nonneg_viol = float(((f < -1e-6) & nn_mask).sum() / nn_tot) if nn_tot > 0 else 0.0
+    else:
+        nonneg_viol = 0.0
     return {
         "MASE": float(ase[ase_valid].mean()),
         "MAE": float(e.sum() / valid.sum()),
         "ND": float(e.sum() / abs_y),
         "WQL": float(np.mean(2 * pinball / abs_y)),
+        "PI80_cov": pi80_cov,
+        "PI60_cov": pi60_cov,
+        "nonneg_viol": nonneg_viol,
     }
 
 

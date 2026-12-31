@@ -27,7 +27,8 @@ from pathlib import Path
 from tsfm.benchmarks.gift_eval import BASELINES, all_configs, load_reference, relative_gmean, run
 
 REFERENCES = ("Seasonal_Naive", "Naive", "chronos_bolt_small", "Timestral-5M", "Timestral-28M")
-FIELDS = ("dataset", "MASE", "ND", "WQL", "MAE", "n_instances", "prediction_length", "domain", "num_variates",
+FIELDS = ("dataset", "MASE", "ND", "WQL", "MAE", "PI80_cov", "PI60_cov", "nonneg_viol",
+          "n_instances", "prediction_length", "domain", "num_variates",
           "snaive_MASE", "snaive_WQL", "infer_s")
 
 
@@ -46,11 +47,14 @@ def _predictor(args):
                          + (f"_p{args.patch_size}" if args.patch_size else "")
                          + ("_fh" if args.full_horizon else "")
                          + ("_clip0" if args.clip_nonnegative else "")
-                         + ("_mv" if args.multivariate_group else ""))
+                         + ("_mv" if args.multivariate_group else "")
+                         + (f"_clamp{int(args.safety_clamp_mult)}" if args.safety_clamp_mult > 0 else "")
+                         + ("_fftds" if args.fft_downsample else ""))
     print(f"{args.model}: {model.num_parameters():,} params on {device} | symmetric averaging {args.symmetric}"
           f" | context ensemble {args.context_ensemble or '-'} | multi-patch {mp_specs or '-'}"
           f" | patch override {args.patch_size or '-'} | full horizon {args.full_horizon}"
           f" | clip nonnegative {args.clip_nonnegative} | multivariate group {args.multivariate_group}"
+          f" | safety_clamp {args.safety_clamp_mult:g} | fft_downsample {args.fft_downsample}"
           f" | ratein {args.ratein}")
     pred = model_predictor(model, device, args.batch_size, args.max_context, symmetric=args.symmetric,
                            context_ensemble=tuple(args.context_ensemble or ()), full_horizon=args.full_horizon,
@@ -59,7 +63,9 @@ def _predictor(args):
                            max_group_size=args.max_group_size,
                            patch_size=args.patch_size,
                            multi_patch=mp_specs,
-                           smart_multi_patch=args.smart_multi_patch)
+                           smart_multi_patch=args.smart_multi_patch,
+                           safety_clamp_mult=args.safety_clamp_mult,
+                           fft_downsample=args.fft_downsample)
     if args.ratein:
         from tsfm.benchmarks.ratein import ratein_predictor
         pred = ratein_predictor(
@@ -92,6 +98,22 @@ def _report(name: str, rows: list[dict], partial: bool) -> str:
     lines.append(f"| **{name}** | " + " | ".join(agg(ours)) + " |")
     for m, ref in refs.items():
         lines.append(f"| {m} (official) | " + " | ".join(agg({k: v['MASE'] for k, v in ref.items()})) + " |")
+    # Also summarize rel. WQL (CRPS) & commercial calibration metrics
+    import math
+    snaive_wql = {k: v["WQL"] for k, v in refs["Seasonal_Naive"].items()}
+    ours_wql = {r["dataset"]: r["WQL"] for r in rows}
+    pi80 = [r["PI80_cov"] for r in rows if "PI80_cov" in r and math.isfinite(r["PI80_cov"])]
+    pi60 = [r["PI60_cov"] for r in rows if "PI60_cov" in r and math.isfinite(r["PI60_cov"])]
+    nnv = [r["nonneg_viol"] for r in rows if "nonneg_viol" in r and math.isfinite(r["nonneg_viol"])]
+    lines += ["", "## Summary & Commercial Calibration", ""]
+    lines.append(f"- **rel. MASE (all {len(rows)} configs):** `{relative_gmean(ours, snaive):.5f}`")
+    lines.append(f"- **rel. WQL / CRPS (all {len(rows)} configs):** `{relative_gmean(ours_wql, snaive_wql):.5f}`")
+    if pi80:
+        lines.append(f"- **Mean empirical PI80 coverage (`[q0.1, q0.9]`, ideal 80.0%):** `{sum(pi80)/len(pi80):.1%}`")
+    if pi60:
+        lines.append(f"- **Mean empirical PI60 coverage (`[q0.2, q0.8]`, ideal 60.0%):** `{sum(pi60)/len(pi60):.1%}`")
+    if nnv:
+        lines.append(f"- **Mean non-negativity violation rate (non-negative series):** `{sum(nnv)/len(nnv):.3%}`")
     lines += ["", "| config | pl | MASE ours | Seasonal Naive | Timestral-5M | chronos_bolt_small |", "|---|---:|---:|---:|---:|---:|"]
     for r in rows:
         k = r["dataset"]
@@ -117,6 +139,16 @@ def _dev_report(name: str, rows: list[dict]) -> str:
              "| metric | all | short | medium | long |", "|---|---:|---:|---:|---:|"]
     for metric in ("MASE", "WQL"):
         lines.append(f"| rel. {metric} | " + " | ".join(agg(metric, t) for t in (None, "short", "medium", "long")) + " |")
+    pi80 = [r["PI80_cov"] for r in rows if "PI80_cov" in r and math.isfinite(r["PI80_cov"])]
+    pi60 = [r["PI60_cov"] for r in rows if "PI60_cov" in r and math.isfinite(r["PI60_cov"])]
+    nnv = [r["nonneg_viol"] for r in rows if "nonneg_viol" in r and math.isfinite(r["nonneg_viol"])]
+    if pi80:
+        lines += [
+            "",
+            f"- **Commercial calibration:** mean PI80 coverage = `{sum(pi80)/len(pi80):.1%}` (ideal `80.0%`), "
+            f"mean PI60 coverage = `{sum(pi60)/len(pi60):.1%}` (ideal `60.0%`), "
+            f"mean non-negativity violation = `{sum(nnv)/len(nnv):.3%}`.",
+        ]
     lines += ["", "| config | pl | n | MASE | snaive MASE | WQL | snaive WQL |", "|---|---:|---:|---:|---:|---:|---:|"]
     lines += [f"| {r['dataset']} | {r['prediction_length']} | {r['n_instances']} | {r['MASE']:.3f} | {r['snaive_MASE']:.3f} "
               f"| {r['WQL']:.3f} | {r['snaive_WQL']:.3f} |" for r in rows]
@@ -154,6 +186,10 @@ def main() -> None:
                          "(the number of future queries seen in training; report suffixed _fh)")
     ap.add_argument("--clip-nonnegative", action=argparse.BooleanOptionalAction, default=False,
                     help="clip forecasts to >= 0 for series whose visible history is entirely non-negative")
+    ap.add_argument("--safety-clamp-mult", type=float, default=0.0,
+                    help="Toto 2.0 decode safety clamp multiplier (e.g. 10000 -> [min-1e4*s, max+1e4*s]; 0=off)")
+    ap.add_argument("--fft-downsample", action=argparse.BooleanOptionalAction, default=False,
+                    help="Reverso Alg. 5 FFT auto-downsampling when dominant period exceeds effective context")
     ap.add_argument("--multivariate-group", action=argparse.BooleanOptionalAction, default=False,
                     help="group aligned variates of multivariate GIFT-Eval items for cross-channel inference")
     ap.add_argument("--max-group-size", type=int, default=32,

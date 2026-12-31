@@ -26,6 +26,7 @@ steps puts the model off its training regime (``scripts/probe_horizon.py``).
 
 from __future__ import annotations
 
+import math
 import re
 
 import numpy as np
@@ -36,9 +37,140 @@ from tsfm.data import Episode, Role, collate_episodes
 from tsfm.training import split_batch, to_torch
 from tsfm.training.losses import denormalize
 
-from .gift_eval import QUANTILES, Predictor
+from .gift_eval import QUANTILES, Predictor, last_value_imputation
 
 _MV_ID_RE = re.compile(r"^(.+)_dim(\d+)@(\d+)$")
+
+
+def _anchor_scale(obs: np.ndarray) -> float:
+    """Robust scale of finite context observations matching Toto 2.0 decode-clamp anchoring."""
+    if obs.size == 0:
+        return 1.0
+    med = float(np.median(obs))
+    mad = float(np.median(np.abs(obs - med))) * 1.4826
+    std = float(np.std(obs))
+    scale = max(mad, std)
+    if scale > 1e-6:
+        return scale
+    return max(abs(med), 1.0)
+
+
+def apply_decode_safety_clamp(
+    contexts: list[np.ndarray],
+    out: np.ndarray,
+    q_out: np.ndarray | None,
+    ctx_cap: int,
+    mult: float,
+) -> None:
+    """Toto 2.0 decode safety clamp: bound real-space forecasts to [min_ctx - mult*s, max_ctx + mult*s].
+
+    No-op on normal forecasts when ``mult=1e4``, while strictly preventing numerical explosions on
+    near-constant or extreme heavy-tailed telemetry series. Preserves quantile monotonicity.
+    """
+    if mult <= 0.0:
+        return
+    for i, c in enumerate(contexts):
+        h = np.asarray(c, np.float32)[-ctx_cap:]
+        obs = h[np.isfinite(h)]
+        if obs.size == 0:
+            continue
+        scale = _anchor_scale(obs)
+        margin = float(mult) * scale
+        lo = float(obs.min()) - margin
+        hi = float(obs.max()) + margin
+        np.clip(out[i], lo, hi, out=out[i])
+        if q_out is not None:
+            np.clip(q_out[i], lo, hi, out=q_out[i])
+
+
+def detect_fft_downsample_stride(
+    context: np.ndarray,
+    effective_context: int,
+    prediction_length: int,
+    *,
+    alpha: float = 2.0,
+    beta: float = 4.0,
+    min_periods: int = 8,
+    max_stride: int = 16,
+) -> int:
+    """Reverso Algorithm 5 (arXiv:2602.17634) FFT auto-downsampling stride detection.
+
+    Returns an integer stride ``k >= 1`` (``1`` means keep native resolution).
+    Only triggers when:
+    - raw history exceeds ``effective_context`` (so native context truncates history),
+    - a single dominant periodic peak beats the 2nd peak by ``alpha``, beats DC on the
+      median-centered series, and exceeds ``mean + beta * std`` of the amplitude spectrum,
+    - the horizon is not tiny relative to the detected period (preserving short-horizon resolution).
+    """
+    arr = np.asarray(context, np.float64)
+    T = len(arr)
+    if T <= effective_context or T < 64 or prediction_length < 4:
+        return 1
+    imp = last_value_imputation(arr)
+    centered = imp - float(np.median(imp))
+    amp = np.abs(np.fft.rfft(centered))
+    if amp.size < 4:
+        return 1
+    p_dc = float(amp[0])
+    mu_a = float(amp.mean())
+    sigma_a = float(amp.std())
+    pos = amp[1:]
+    if pos.size < 2:
+        return 1
+    best_rel = int(np.argmax(pos))
+    i1 = best_rel + 1
+    if i1 < 2:
+        return 1
+    p1 = float(pos[best_rel])
+    if p1 <= 0.0:
+        return 1
+    if pos.size == 1:
+        p2 = 0.0
+    else:
+        p2 = float(max(pos[:best_rel].max(initial=0.0), pos[best_rel + 1 :].max(initial=0.0)))
+    if not (p1 >= alpha * p2 and p1 >= p_dc and p1 >= mu_a + beta * sigma_a):
+        return 1
+    period = T / float(i1)
+    if prediction_length < max(4.0, 0.15 * period):
+        return 1
+    k = int(math.floor(min_periods * period / float(effective_context)))
+    k_cap = min(max_stride, max(1, T // 32), max(1, prediction_length // 2))
+    k = min(k, k_cap)
+    return k if k > 1 else 1
+
+
+def _downsample_context_end_aligned(context: np.ndarray, stride: int) -> np.ndarray:
+    """Take every ``stride``-th point aligned to the end so ``context[-1]`` stays the forecast origin."""
+    arr = np.asarray(context, np.float32)
+    start = (len(arr) - 1) % stride
+    return arr[start::stride]
+
+
+def _upsample_forecast_linear(
+    last_obs: float,
+    med_ds: np.ndarray,
+    q_ds: np.ndarray | None,
+    stride: int,
+    prediction_length: int,
+) -> tuple[np.ndarray, np.ndarray | None]:
+    """Linearly interpolate a stride-``k`` forecast back to ``prediction_length`` native steps.
+
+    Anchors ``t = 0`` at ``last_obs`` so step ``1..k-1`` connects smoothly from the forecast origin
+    and preserves quantile non-crossing by non-negative convex interpolation weights.
+    """
+    h_ds = len(med_ds)
+    x_knots = np.arange(0, h_ds + 1, dtype=np.float64) * float(stride)
+    x_out = np.arange(1, prediction_length + 1, dtype=np.float64)
+    y_med = np.r_[last_obs, med_ds.astype(np.float64)]
+    med_up = np.interp(x_out, x_knots, y_med).astype(np.float32)
+    if q_ds is None:
+        return med_up, None
+    n_q = q_ds.shape[-1]
+    q_up = np.empty((prediction_length, n_q), dtype=np.float32)
+    for qi in range(n_q):
+        y_q = np.r_[last_obs, q_ds[:, qi].astype(np.float64)]
+        q_up[:, qi] = np.interp(x_out, x_knots, y_q).astype(np.float32)
+    return med_up, q_up
 
 
 def context_episode(context: np.ndarray, prediction_length: int, max_context: int) -> Episode:
@@ -235,7 +367,13 @@ def model_predictor(model: nn.Module, device: str | torch.device = "cpu", batch_
                     clip_nonnegative: bool = False, multivariate_group: bool = False,
                     max_group_size: int = 32, patch_size: int | None = None,
                     multi_patch: tuple[tuple[int, int], ...] = (),
-                    smart_multi_patch: bool = True) -> Predictor:
+                    smart_multi_patch: bool = True,
+                    safety_clamp_mult: float = 0.0,
+                    fft_downsample: bool = False,
+                    fft_alpha: float = 2.0,
+                    fft_beta: float = 4.0,
+                    fft_min_periods: int = 8,
+                    fft_max_stride: int = 16) -> Predictor:
     model = model.to(device).eval()
     min_horizon = getattr(getattr(model, "cfg", None), "max_horizon", 0) if full_horizon else 0
     levels = tuple(getattr(model, "quantile_levels", ()) or ())
@@ -388,12 +526,11 @@ def model_predictor(model: nn.Module, device: str | torch.device = "cpu", batch_
                 if q_out is not None:
                     np.maximum(q_out[i], 0.0, out=q_out[i])
 
-    def predict(
+    def _predict_raw(
         contexts: list[np.ndarray],
         prediction_length: int,
-        seasonality: int,
         item_ids: list[str] | None = None,
-    ):
+    ) -> tuple[np.ndarray, np.ndarray | None, int]:
         if multi_patch:
             n_ctx = len(contexts)
             elig_lists = [_eligible_multi_patch_indices(len(c), multi_patch, smart_multi_patch) for c in contexts]
@@ -415,15 +552,81 @@ def model_predictor(model: nn.Module, device: str | torch.device = "cpu", batch_
             if q_out is not None:
                 q_out /= np.maximum(counts, 1.0)[:, None, None]
             ctx_cap = max(ctx_p for _, ctx_p in multi_patch)
-            _apply_clip_1d(contexts, out, q_out, ctx_cap)
-            return out if q_out is None else (out, q_out)
+            return out, q_out, ctx_cap
 
         runs = [predict_once(contexts, prediction_length, n, item_ids=item_ids, p_override=patch_size)
                 for n in (context_ensemble or (max_context,))]
         out = np.mean([r[0] for r in runs], axis=0)
         q_out = np.mean([r[1] for r in runs], axis=0) if gift_idx is not None else None
         ctx_cap = max(context_ensemble) if context_ensemble else max_context
-        _apply_clip_1d(contexts, out, q_out, ctx_cap)
+        return out, q_out, ctx_cap
+
+    def predict(
+        contexts: list[np.ndarray],
+        prediction_length: int,
+        seasonality: int,
+        item_ids: list[str] | None = None,
+    ):
+        eff_ctx = (
+            max(ctx_p for _, ctx_p in multi_patch)
+            if multi_patch
+            else (max(context_ensemble) if context_ensemble else max_context)
+        )
+        if fft_downsample:
+            strides = [
+                detect_fft_downsample_stride(
+                    c,
+                    eff_ctx,
+                    prediction_length,
+                    alpha=fft_alpha,
+                    beta=fft_beta,
+                    min_periods=fft_min_periods,
+                    max_stride=fft_max_stride,
+                )
+                for c in contexts
+            ]
+        else:
+            strides = [1] * len(contexts)
+
+        if not any(s > 1 for s in strides):
+            out, q_out, ctx_cap = _predict_raw(contexts, prediction_length, item_ids=item_ids)
+        else:
+            n_ctx = len(contexts)
+            out = np.zeros((n_ctx, prediction_length), np.float32)
+            q_out = np.zeros((n_ctx, prediction_length, len(QUANTILES)), np.float32) if gift_idx is not None else None
+            ctx_cap = eff_ctx
+            by_stride: dict[int, list[int]] = {}
+            for i, s in enumerate(strides):
+                by_stride.setdefault(s, []).append(i)
+            for s, idxs in by_stride.items():
+                if s == 1:
+                    sub_ctxs = [contexts[i] for i in idxs]
+                    sub_ids = [item_ids[i] for i in idxs] if item_ids is not None else None
+                    p_med, p_q, _ = _predict_raw(sub_ctxs, prediction_length, item_ids=sub_ids)
+                    out[idxs] = p_med
+                    if q_out is not None and p_q is not None:
+                        q_out[idxs] = p_q
+                else:
+                    h_ds = int(math.ceil(prediction_length / float(s)))
+                    sub_ctxs = [_downsample_context_end_aligned(contexts[i], s) for i in idxs]
+                    p_med, p_q, _ = _predict_raw(sub_ctxs, h_ds, item_ids=None)
+                    for pos_i, orig_i in enumerate(idxs):
+                        imp = last_value_imputation(np.asarray(contexts[orig_i], np.float64))
+                        last_val = float(imp[-1]) if imp.size > 0 else 0.0
+                        m_up, q_up = _upsample_forecast_linear(
+                            last_val,
+                            p_med[pos_i],
+                            p_q[pos_i] if p_q is not None else None,
+                            s,
+                            prediction_length,
+                        )
+                        out[orig_i] = m_up
+                        if q_out is not None and q_up is not None:
+                            q_out[orig_i] = q_up
+
+        clamp_cap = ctx_cap * max(strides, default=1)
+        apply_decode_safety_clamp(contexts, out, q_out, clamp_cap, safety_clamp_mult)
+        _apply_clip_1d(contexts, out, q_out, clamp_cap)
         return out if q_out is None else (out, q_out)
 
     def predict_covariates(
@@ -458,6 +661,18 @@ def model_predictor(model: nn.Module, device: str | torch.device = "cpu", batch_
         else:
             out, q_out = predict_covariates_once(items, prediction_length, max_context, p_override=patch_size)
             ctx_cap = max_context
+        if safety_clamp_mult > 0.0:
+            for i, (t_list, _, _) in enumerate(items):
+                for d, c in enumerate(t_list):
+                    h = np.asarray(c, np.float32)[-ctx_cap:]
+                    obs = h[np.isfinite(h)]
+                    if obs.size == 0:
+                        continue
+                    margin = float(safety_clamp_mult) * _anchor_scale(obs)
+                    lo, hi = float(obs.min()) - margin, float(obs.max()) + margin
+                    np.clip(out[i, d], lo, hi, out=out[i, d])
+                    if q_out is not None:
+                        np.clip(q_out[i, d], lo, hi, out=q_out[i, d])
         if clip_nonnegative:
             for i, (t_list, _, _) in enumerate(items):
                 for d, c in enumerate(t_list):

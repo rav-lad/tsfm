@@ -28,14 +28,9 @@ fi
 
 echo "=== OFFICIAL GIFT-EVAL PR RUN | MODEL=${MODEL_NAME} | CKPT=${CKPT_PATH} | CAL_MIN_DT=${CAL_MIN_DT}s ==="
 
-# 0) Sanity tests + RW probe
-$PY -m pytest -q tests/models/test_v8_architecture.py tests/benchmarks/test_p0_eval_tools.py tests/benchmarks/test_official_gift_pr.py
-$PY -u scripts/probe_rw.py --model "$CKPT_PATH" --device cuda --no-full-horizon
-
-# 1) Ensure official Salesforce/GiftEval dataset is downloaded
+# 0) Ensure official Salesforce/GiftEval dataset is downloaded & pre-flight Stage B FIRST (~25s!)
 [ -d data/gift_eval ] || $PY scripts/eval_gift.py --download
 
-# 2) Pre-flight Stage B venv & official GluonTS harness BEFORE GPU inference (fails in ~20s if anything is wrong!)
 OFFICIAL_REPO="/tmp/gift-eval-official"
 OFFICIAL_VENV="/tmp/gift-eval-venv"
 if [ ! -d "$OFFICIAL_REPO/.git" ]; then
@@ -66,6 +61,10 @@ GIFT_EVAL="$(pwd)/data/gift_eval" "$OFFICIAL_VENV/bin/python" -u scripts/score_g
     --check-only \
     --gift-eval-dir data/gift_eval \
     --snaive-csv "$SNAIVE_CSV"
+
+# 1) Sanity tests + RW probe
+$PY -m pytest -q tests/models/test_v8_architecture.py tests/benchmarks/test_p0_eval_tools.py tests/benchmarks/test_official_gift_pr.py
+$PY -u scripts/probe_rw.py --model "$CKPT_PATH" --device cuda --no-full-horizon
 
 # 3) Stage A (GPU): Run full 97-config official test split & save exact .npz quantile forecasts
 PREDS_DIR="reports/gift_eval_pr/${MODEL_NAME}_preds"

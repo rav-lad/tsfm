@@ -311,16 +311,60 @@ def verify_seasonal_naive_protocol(snaive_ref: dict[str, dict[str, float]]) -> l
     return checks
 
 
+def verify_quantile_forecast_metrics_smoke() -> None:
+    """Smoke-test all 11 official GluonTS metrics with QuantileForecast(["mean", 0.1..0.9]) on ett1/H/short."""
+    from gift_eval.data import Dataset
+    from gluonts.dataset.util import forecast_start
+    from gluonts.model import evaluate_model
+    from gluonts.model.forecast import QuantileForecast
+    from gluonts.time_feature import get_seasonality
+
+    probe = Dataset(name="ett1/H", term="short", to_univariate=False)
+    ds = Dataset(name="ett1/H", term="short", to_univariate=(probe.target_dim != 1))
+    seas = get_seasonality(ds.freq)
+    pl = ds.prediction_length
+
+    class _SmokePredictor:
+        def predict(self, dataset: Iterable[dict[str, Any]], **kwargs: Any) -> Iterator[Any]:
+            for entry in dataset:
+                last_v = float(np.nan_to_num(entry["target"][-1], nan=1.0))
+                levels = np.linspace(last_v - 1.0, last_v + 1.0, len(QUANTILE_KEYS), dtype=np.float32)
+                arr = np.vstack([np.full((1, pl), last_v, dtype=np.float32), np.repeat(levels[:, None], pl, axis=1)])
+                yield QuantileForecast(
+                    forecast_arrays=arr,
+                    forecast_keys=["mean"] + QUANTILE_KEYS,
+                    start_date=forecast_start(entry),
+                    item_id=str(entry["item_id"]),
+                )
+
+    res = evaluate_model(
+        _SmokePredictor(),
+        test_data=ds.test_data,
+        metrics=_make_official_metrics(),
+        batch_size=512,
+        axis=None,
+        mask_invalid_label=True,
+        allow_nan_forecast=False,
+        seasonality=seas,
+    )
+    for candidates in [
+        ("MSE[mean]",), ("MSE[0.5]",), ("MAE[0.5]",), ("MASE[0.5]",), ("MAPE[0.5]",),
+        ("sMAPE[0.5]", "SMAPE[0.5]"), ("MSIS",), ("RMSE[mean]",), ("NRMSE[mean]",),
+        ("ND[0.5]",), ("mean_weighted_sum_quantile_loss",),
+    ]:
+        _extract_metric(res, *candidates)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="Score saved .npz forecasts with the official Salesforce GIFT-Eval harness.")
-    ap.add_argument("--preds-dir", required=True, help="Directory with 97 .npz files from eval_gift.py --save-preds")
+    ap.add_argument("--preds-dir", default=None, help="Directory with 97 .npz files from eval_gift.py --save-preds")
     ap.add_argument("--gift-eval-dir", default="data/gift_eval", help="Downloaded Salesforce/GiftEval directory")
     ap.add_argument("--props-json", default="benchmarks/gift_eval/reference/dataset_properties.json")
     ap.add_argument("--snaive-csv", default="benchmarks/gift_eval/reference/Seasonal_Naive.csv")
     ap.add_argument("--ref-dir", default="benchmarks/gift_eval/reference")
     ap.add_argument("--ours-csv", default=None, help="Optional eval_gift.py CSV for 97-config cross-audit")
-    ap.add_argument("--out-dir", required=True, help="Output folder for all_results.csv + config.json + report")
-    ap.add_argument("--model-name", required=True, help="Model name in all_results.csv and config.json")
+    ap.add_argument("--out-dir", default=None, help="Output folder for all_results.csv + config.json + report")
+    ap.add_argument("--model-name", default=None, help="Model name in all_results.csv and config.json")
     ap.add_argument("--model-type", default="zero-shot")
     ap.add_argument("--model-dtype", default="float32")
     ap.add_argument("--model-link", default="https://huggingface.co/TBD/TBD")
@@ -329,6 +373,7 @@ def main() -> None:
     ap.add_argument("--testdata-leakage", default="No")
     ap.add_argument("--replication-code-available", default="Yes")
     ap.add_argument("--verify-snaive", action=argparse.BooleanOptionalAction, default=True)
+    ap.add_argument("--check-only", action="store_true", help="Pre-flight Stage B env + Seasonal_Naive + 11-metric smoke check and exit")
     args = ap.parse_args()
 
     os.environ["GIFT_EVAL"] = str(Path(args.gift_eval_dir).resolve())
@@ -337,14 +382,23 @@ def main() -> None:
     from gluonts.model import evaluate_model
     from gluonts.time_feature import get_seasonality
 
-    props = json.loads(Path(args.props_json).read_text(encoding="utf-8"))
     snaive_ref = load_reference_csv(Path(args.snaive_csv))
 
     snaive_checks: list[tuple[str, float, float, float]] = []
-    if args.verify_snaive:
+    if args.verify_snaive or args.check_only:
         snaive_checks = verify_seasonal_naive_protocol(snaive_ref)
         for cfg_name, got, ref, diff in snaive_checks:
             print(f"[PROTOCOL SELF-CHECK OK] Seasonal_Naive {cfg_name}: got={got:.8f} ref={ref:.8f} diff={diff:.2e}")
+
+    if args.check_only:
+        verify_quantile_forecast_metrics_smoke()
+        print("[PRE-FLIGHT OFFICIAL STAGE B OK] All 11 GluonTS metrics + QuantileForecast + Seasonal_Naive verified!")
+        return
+
+    if not args.preds_dir or not args.out_dir or not args.model_name:
+        ap.error("--preds-dir, --out-dir, and --model-name are required unless --check-only is set")
+
+    props = json.loads(Path(args.props_json).read_text(encoding="utf-8"))
 
     metrics = _make_official_metrics()
     preds_dir = Path(args.preds_dir)

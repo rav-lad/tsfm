@@ -35,19 +35,7 @@ $PY -u scripts/probe_rw.py --model "$CKPT_PATH" --device cuda --no-full-horizon
 # 1) Ensure official Salesforce/GiftEval dataset is downloaded
 [ -d data/gift_eval ] || $PY scripts/eval_gift.py --download
 
-# 2) Stage A (GPU): Run full 97-config official test split & save exact .npz quantile forecasts
-PREDS_DIR="reports/gift_eval_pr/${MODEL_NAME}_preds"
-OURS_NAME="${MODEL_NAME}_official_internal"
-if [ ! -f "reports/gift_eval/${OURS_NAME}.csv" ]; then
-    $PY -u scripts/eval_gift.py \
-        --model "$CKPT_PATH" --split test --name "$OURS_NAME" \
-        --multi-patch 4:4096 8:16384 16:32768 --smart-multi-patch \
-        --symmetric --clip-nonnegative --safety-clamp-mult 10000 \
-        --calendar --calendar-min-dt-seconds "$CAL_MIN_DT" \
-        --batch-size "$BS_EVAL" --save-preds "$PREDS_DIR"
-fi
-
-# 3) Stage B (Official SalesforceAIResearch/gift-eval + GluonTS 0.15 harness in isolated Python 3.11 venv!)
+# 2) Pre-flight Stage B venv & official GluonTS harness BEFORE GPU inference (fails in ~20s if anything is wrong!)
 OFFICIAL_REPO="/tmp/gift-eval-official"
 OFFICIAL_VENV="/tmp/gift-eval-venv"
 if [ ! -d "$OFFICIAL_REPO/.git" ]; then
@@ -59,7 +47,8 @@ if [ ! -x "$OFFICIAL_VENV/bin/python" ]; then
     uv venv --python 3.11 "$OFFICIAL_VENV"
     uv pip install --python "$OFFICIAL_VENV/bin/python" \
         "numpy~=1.26.4" "pandas>=2.0.0,<2.3" "scipy~=1.11.4" \
-        "gluonts~=0.15.1" "datasets>=2.17.1,<3.0" "pyarrow>=14.0" \
+        "pyarrow>=14.0,<20.0" "pydantic>=1.10,<2.12" "huggingface-hub>=0.24,<1.0" \
+        "gluonts~=0.15.1" "datasets>=2.17.1,<3.0" \
         "python-dotenv>=1.0" "orjson" "toolz"
     uv pip install --python "$OFFICIAL_VENV/bin/python" --no-deps "$OFFICIAL_REPO"
 fi
@@ -73,6 +62,24 @@ for cand in "$OFFICIAL_REPO/results/Seasonal_Naive/all_results.csv" "$OFFICIAL_R
 done
 echo "Official Seasonal_Naive reference: $SNAIVE_CSV"
 
+GIFT_EVAL="$(pwd)/data/gift_eval" "$OFFICIAL_VENV/bin/python" -u scripts/score_gift_official_pr.py \
+    --check-only \
+    --gift-eval-dir data/gift_eval \
+    --snaive-csv "$SNAIVE_CSV"
+
+# 3) Stage A (GPU): Run full 97-config official test split & save exact .npz quantile forecasts
+PREDS_DIR="reports/gift_eval_pr/${MODEL_NAME}_preds"
+OURS_NAME="${MODEL_NAME}_official_internal"
+if [ ! -f "reports/gift_eval/${OURS_NAME}.csv" ]; then
+    $PY -u scripts/eval_gift.py \
+        --model "$CKPT_PATH" --split test --name "$OURS_NAME" \
+        --multi-patch 4:4096 8:16384 16:32768 --smart-multi-patch \
+        --symmetric --clip-nonnegative --safety-clamp-mult 10000 \
+        --calendar --calendar-min-dt-seconds "$CAL_MIN_DT" \
+        --batch-size "$BS_EVAL" --save-preds "$PREDS_DIR"
+fi
+
+# 4) Stage B (Full 97-config official SalesforceAIResearch/gift-eval + GluonTS scoring & cross-audit!)
 OUT_PR_DIR="reports/gift_eval_pr/${MODEL_NAME}"
 GIFT_EVAL="$(pwd)/data/gift_eval" "$OFFICIAL_VENV/bin/python" -u scripts/score_gift_official_pr.py \
     --preds-dir "$PREDS_DIR" \

@@ -302,10 +302,13 @@ class CovariateAdapterV8(nn.Module):
             fut_x = self.out_norm(x[:, :, P_h:, :]).float()  # [B, C, P_f, D]
             deltas = self.out_head(fut_x).view(B, C, P_f * p, 3)[:, :, :H, :]  # [B, C, H, 3]
             # Strictly apply residual updates ONLY on TARGET channels!
+            # Smooth tanh bound on d_med (1.6 in asinh space) prevents exponential sinh blowups
+            # on OOD non-stationary covariate jumps (e.g. rollout counters) while preserving
+            # exact step-0 identity (tanh(0) == 0) and full accuracy on normal covariate effects.
             t_mask = is_target[:, :, None].float()
-            d_med = deltas[..., 0] * t_mask
-            d_lo = (deltas[..., 1] * t_mask).clamp(-2.0, 2.0)
-            d_hi = (deltas[..., 2] * t_mask).clamp(-2.0, 2.0)
+            d_med = 1.6 * torch.tanh(deltas[..., 0] / 1.6) * t_mask
+            d_lo = 0.85 * torch.tanh(deltas[..., 1] / 0.85) * t_mask
+            d_hi = 0.85 * torch.tanh(deltas[..., 2] / 0.85) * t_mask
 
             m = self.median_index
             med_base = q_base_m[..., m]

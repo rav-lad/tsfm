@@ -31,6 +31,7 @@ import numpy as np
 CALENDAR_DIM = 14
 MIN_REAL_YEAR = 1800
 MIN_REAL_EPOCH_S = -5_364_662_400.0  # 1800-01-01T00:00:00Z
+MIN_CALENDAR_DT_S = 60.0  # Skip calendar injection on sub-minute telemetry (e.g. 10S bizitobs/BOOM)
 
 _DAYS_IN_MONTH_COMMON = np.array([0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31], dtype=np.int32)
 _CUM_DAYS_COMMON = np.array([0, 0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334], dtype=np.int32)
@@ -67,6 +68,8 @@ def calendar_features_from_epoch_s(
         return np.zeros((0, CALENDAR_DIM), dtype=np.float32)
 
     dt_s = max(float(freq_seconds), 1.0)
+    if dt_s < MIN_CALENDAR_DT_S or dt_s >= 360.0 * 86400.0:
+        return np.zeros((T, CALENDAR_DIM), dtype=np.float32)
     dt_days = dt_s / 86400.0
     is_monthly = 27.0 <= dt_days <= 32.0
 
@@ -173,18 +176,23 @@ def approx_freq_seconds(freq: str) -> tuple[int, str, float]:
     return n, "H", 3600.0
 
 
-def calendar_features_from_start_freq(start: Any, freq: str, length: int) -> np.ndarray | None:
+def calendar_features_from_start_freq(
+    start: Any,
+    freq: str,
+    length: int,
+    min_dt_seconds: float = MIN_CALENDAR_DT_S,
+) -> np.ndarray | None:
     """Compute exact [length, 14] calendar features from ``(start_timestamp, freq)``.
 
-    Returns ``None`` for anonymized placeholder timestamps (``year < 1800``, e.g. M4 ``1750-01-01``)
-    or annual frequencies where all cyclic sub-year calendar channels are zero.
+    Returns ``None`` for anonymized placeholder timestamps (``year < 1800``, e.g. M4 ``1750-01-01``),
+    sub-minute telemetry (``dt < min_dt_seconds``), or annual frequencies.
     """
     if length <= 0:
         return np.zeros((0, CALENDAR_DIM), dtype=np.float32)
     import pandas as pd
 
     n, base, dt_s = approx_freq_seconds(freq)
-    if dt_s >= 360.0 * 86400.0:
+    if dt_s < float(min_dt_seconds) or dt_s >= 360.0 * 86400.0:
         return None
     t0 = pd.Timestamp(start)
     if t0.tzinfo is not None:

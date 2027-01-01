@@ -191,7 +191,7 @@ class HybridNorMuonAdamW(torch.optim.Optimizer):
 
 
 _MUON_INTERNAL_PREFIXES = ("blocks.", "layers.", "encoder.blocks.", "predictor.", "adapter.blocks.")
-_NO_DECAY_SUBSTRINGS = ("embed", "head", "norm", "bias", "query", "role_embed", "scale_embed", "cal_proj", "per_dim_scale", "v_res")
+_NO_DECAY_SUBSTRINGS = ("embed", "head", "norm", "bias", "query", "role_embed", "scale_embed", "per_dim_scale", "v_res")
 
 
 def make_normuon_optimizer(

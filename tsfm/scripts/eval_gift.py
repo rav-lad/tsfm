@@ -55,6 +55,7 @@ def _predictor(args):
           f" | patch override {args.patch_size or '-'} | full horizon {args.full_horizon}"
           f" | clip nonnegative {args.clip_nonnegative} | multivariate group {args.multivariate_group}"
           f" | safety_clamp {args.safety_clamp_mult:g} | fft_downsample {args.fft_downsample}"
+          f" | calendar {args.calendar} (min_dt={args.calendar_min_dt_seconds:g}s)"
           f" | ratein {args.ratein}")
     pred = model_predictor(model, device, args.batch_size, args.max_context, symmetric=args.symmetric,
                            context_ensemble=tuple(args.context_ensemble or ()), full_horizon=args.full_horizon,
@@ -65,7 +66,9 @@ def _predictor(args):
                            multi_patch=mp_specs,
                            smart_multi_patch=args.smart_multi_patch,
                            safety_clamp_mult=args.safety_clamp_mult,
-                           fft_downsample=args.fft_downsample)
+                           fft_downsample=args.fft_downsample,
+                           use_calendar=args.calendar,
+                           calendar_min_dt_s=args.calendar_min_dt_seconds)
     if args.ratein:
         from tsfm.benchmarks.ratein import ratein_predictor
         pred = ratein_predictor(
@@ -190,6 +193,10 @@ def main() -> None:
                     help="Toto 2.0 decode safety clamp multiplier (e.g. 10000 -> [min-1e4*s, max+1e4*s]; 0=off)")
     ap.add_argument("--fft-downsample", action=argparse.BooleanOptionalAction, default=False,
                     help="Reverso Alg. 5 FFT auto-downsampling when dominant period exceeds effective context")
+    ap.add_argument("--calendar", action=argparse.BooleanOptionalAction, default=True,
+                    help="enable universal calendar features on V8+ models (default True)")
+    ap.add_argument("--calendar-min-dt-seconds", type=float, default=60.0,
+                    help="minimum sampling interval (seconds) for calendar features (default 60s skips 10S telemetry)")
     ap.add_argument("--multivariate-group", action=argparse.BooleanOptionalAction, default=False,
                     help="group aligned variates of multivariate GIFT-Eval items for cross-channel inference")
     ap.add_argument("--max-group-size", type=int, default=32,

@@ -178,20 +178,42 @@ def _redundant_calendar_distractor(rng: np.random.Generator, T: int) -> np.ndarr
     return (t >= per - max(1, per // 4)).astype(np.float64)
 
 
+def _nonstationary_shift_distractor(rng: np.random.Generator, T: int) -> np.ndarray:
+    """Non-stationary rollout/level-shift/ramp distractor (e.g. Favorita onpromotion rollout:
+    0 for early history then stepping/ramping sharply into the future without driving target!)."""
+    out = np.zeros(T, dtype=np.float64)
+    mode = int(rng.integers(0, 3))
+    cp = int(rng.integers(max(1, int(0.30 * T)), max(2, int(0.88 * T))))
+    scale = float(np.exp(rng.uniform(0.0, 5.0)))
+    if mode == 0:  # zero then noisy rising ramp into the future
+        n_tail = T - cp
+        ramp = np.linspace(0.2, 1.0, n_tail) * (1.0 + rng.normal(0.0, 0.25, n_tail))
+        out[cp:] = np.maximum(ramp, 0.0) * scale
+    elif mode == 1:  # sudden permanent level jump near end of history or start of future
+        out[:cp] = rng.normal(0.0, 0.1, cp) * scale
+        out[cp:] = (float(rng.uniform(1.5, 5.0)) + rng.normal(0.0, 0.3, T - cp)) * scale
+    else:  # non-stationary random walk with strong drift
+        drift = float(rng.choice([-1.0, 1.0])) * float(rng.uniform(0.05, 0.25))
+        out = np.cumsum(drift + rng.normal(0.0, 0.3, T)) * scale
+    return out
+
+
 def _append_distractors(rng: np.random.Generator, covs: list[np.ndarray], T: int, max_total: int = 8) -> list[np.ndarray]:
-    """Mix 1..4 pure-noise / redundant-calendar distractors alongside true drivers (channel selection)."""
+    """Mix 1..4 pure-noise / redundant-calendar / non-stationary shift distractors alongside true drivers."""
     if len(covs) >= max_total or rng.random() >= 0.45:
         return covs
     n_extra = int(rng.integers(1, min(4, max_total - len(covs)) + 1))
     out = list(covs)
     for _ in range(n_extra):
         u = float(rng.random())
-        if u < 0.40:
+        if u < 0.30:
             out.append(_base_driver(rng, T))
-        elif u < 0.70:
+        elif u < 0.55:
             out.append(_binary_event_driver(rng, T))
-        else:
+        elif u < 0.78:
             out.append(_redundant_calendar_distractor(rng, T))
+        else:
+            out.append(_nonstationary_shift_distractor(rng, T))
     rng.shuffle(out)
     return out
 
@@ -209,18 +231,20 @@ def generate_tafsut_cov_episode(rng: np.random.Generator, L: int, H: int) -> Epi
     covs: list[np.ndarray] = []
 
     if fam == "control":
-        # Pure-noise / binary / redundant-calendar distractors -> adapter MUST emit delta ~= 0!
+        # Pure-noise / binary / redundant-calendar / non-stationary shift distractors -> delta ~= 0!
         y = base_y + rng.normal(0.0, 0.2, T)
         if rng.random() < 0.35:
             y = np.maximum(3.0 + y, 0.1)
         for _ in range(n_cov):
             u = float(rng.random())
-            if u < 0.45:
+            if u < 0.30:
                 covs.append(_base_driver(rng, T))
-            elif u < 0.75:
+            elif u < 0.55:
                 covs.append(_binary_event_driver(rng, T))
-            else:
+            elif u < 0.75:
                 covs.append(_redundant_calendar_distractor(rng, T))
+            else:
+                covs.append(_nonstationary_shift_distractor(rng, T))
     elif fam == "latent_linear":
         covs = [_base_driver(rng, T) for _ in range(n_cov)]
         weights = rng.normal(0.0, 1.0, n_cov)
@@ -334,18 +358,20 @@ def synthesize_covsynth_from_real(
     else:
         y_clean = y
 
-    # 25% pure-control on real target windows: pure noise / unrelated binary / redundant calendar
-    if rng.random() < 0.25:
+    # 28% pure-control on real target windows: noise / binary / redundant calendar / non-stationary shift
+    if rng.random() < 0.28:
         n_d = int(rng.integers(1, 7))
         covs_ctrl: list[np.ndarray] = []
         for _ in range(n_d):
             u = float(rng.random())
-            if u < 0.45:
+            if u < 0.30:
                 covs_ctrl.append(_base_driver(rng, T))
-            elif u < 0.75:
+            elif u < 0.55:
                 covs_ctrl.append(_binary_event_driver(rng, T))
-            else:
+            elif u < 0.75:
                 covs_ctrl.append(_redundant_calendar_distractor(rng, T))
+            else:
+                covs_ctrl.append(_nonstationary_shift_distractor(rng, T))
         return _assign_roles_and_masks(rng, y, covs_ctrl, L, H, "real_control")
 
     # Fast vectorized STL-like decomposition: long moving-avg trend + periodic residual

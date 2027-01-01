@@ -457,8 +457,11 @@ def run(root: str | Path, predictor: Predictor, configs: list[GiftConfig] | None
         if getattr(predictor, "accepts_calendars", False) and task.starts is not None:
             from tsfm.models.calendar import calendar_features_from_start_freq
 
+            min_dt_s = float(getattr(predictor, "calendar_min_dt_s", 60.0))
             kw["calendars"] = [
-                calendar_features_from_start_freq(st, task.freq, len(ctx) + task.prediction_length)
+                calendar_features_from_start_freq(
+                    st, task.freq, len(ctx) + task.prediction_length, min_dt_seconds=min_dt_s
+                )
                 if st is not None
                 else None
                 for st, ctx in zip(task.starts, task.contexts)

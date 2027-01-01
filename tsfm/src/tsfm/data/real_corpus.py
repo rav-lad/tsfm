@@ -773,13 +773,14 @@ class RealPackedCorpus:
                 dt_s = float(self.freq_seconds[si])
                 if np.isfinite(st_ep) and np.isfinite(dt_s) and dt_s > 0.0:
                     from tsfm.models.calendar import (
+                        MIN_CALENDAR_DT_S,
                         MIN_REAL_EPOCH_S,
                         calendar_features_from_epoch_s,
                         calendar_features_monthly_steps,
                     )
 
                     eff_dt = dt_s * float(stride_used)
-                    if st_ep >= MIN_REAL_EPOCH_S and eff_dt < 360.0 * 86400.0:
+                    if st_ep >= MIN_REAL_EPOCH_S and MIN_CALENDAR_DT_S <= eff_dt < 360.0 * 86400.0:
                         if 27.0 * 86400.0 <= dt_s <= 32.0 * 86400.0:
                             cal_feats = calendar_features_monthly_steps(st_ep, start_idx, L + H, stride=stride_used)
                         else:

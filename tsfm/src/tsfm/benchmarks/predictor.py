@@ -419,13 +419,15 @@ def model_predictor(model: nn.Module, device: str | torch.device = "cpu", batch_
                     fft_alpha: float = 2.0,
                     fft_beta: float = 4.0,
                     fft_min_periods: int = 8,
-                    fft_max_stride: int = 16) -> Predictor:
+                    fft_max_stride: int = 16,
+                    use_calendar: bool = True,
+                    calendar_min_dt_s: float = 60.0) -> Predictor:
     model = model.to(device).eval()
     min_horizon = getattr(getattr(model, "cfg", None), "max_horizon", 0) if full_horizon else 0
     levels = tuple(getattr(model, "quantile_levels", ()) or ())
     gift_idx = _gift_quantile_indices(levels, symmetric)
     is_multipatch_model = bool(getattr(getattr(model, "cfg", None), "multi_patch_sizes", ()))
-    has_calendar = int(getattr(getattr(model, "cfg", None), "calendar_dim", 0)) > 0
+    has_calendar = bool(use_calendar) and int(getattr(getattr(model, "cfg", None), "calendar_dim", 0)) > 0
 
     def _model_call(inputs: dict[str, torch.Tensor], horizon: int, p_override: int | None):
         if p_override is not None and is_multipatch_model:
@@ -885,5 +887,6 @@ def model_predictor(model: nn.Module, device: str | torch.device = "cpu", batch_
         predict.accepts_item_ids = True  # type: ignore[attr-defined]
     if has_calendar:
         predict.accepts_calendars = True  # type: ignore[attr-defined]
+        predict.calendar_min_dt_s = float(calendar_min_dt_s)  # type: ignore[attr-defined]
     predict.predict_covariates = predict_covariates  # type: ignore[attr-defined]
     return predict

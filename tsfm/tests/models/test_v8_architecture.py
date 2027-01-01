@@ -455,3 +455,38 @@ def test_v8_1_bug_regression_guards():
 
     ev_arr, _ = _to_float_array(["0", "a", "b", "c", None, "", "None", "Christmas"])
     np.testing.assert_array_equal(ev_arr, np.array([0.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0], dtype=np.float32))
+
+    # 6) V8.2 guards: sub-minute telemetry (10S) skips calendar, cal_proj gets weight decay,
+    #    bounded d_med prevents exponential sinh blowups, and v8_2 balanced config validates!
+    assert calendar_features_from_start_freq("2022-01-01", "10S", 120) is None
+    assert calendar_features_from_start_freq("2022-01-01", "H", 48, min_dt_seconds=86400.0) is None
+    assert calendar_features_from_start_freq("2022-01-01", "D", 48, min_dt_seconds=86400.0) is not None
+
+    pred_nocal = model_predictor(pro, "cpu", batch_size=4, use_calendar=False)
+    assert getattr(pred_nocal, "accepts_calendars", False) is False
+
+    # Extreme out_head bias (+50 -> raw delta +50) MUST stay smoothly bounded (no NaN / sinh overflow!)
+    with torch.no_grad():
+        pro.adapter.out_head.weight.zero_()
+        pro.adapter.out_head.bias.zero_()
+    batch_ext = _make_cov_batch(L=64, H=16, seed=101, with_cal=False)
+    inp_ext, _ = split_batch(batch_ext)
+    with torch.no_grad():
+        out_id = pro(**inp_ext, horizon=16, patch_size=8)
+        pro.adapter.out_head.bias.fill_(50.0)
+        out_ext = pro(**inp_ext, horizon=16, patch_size=8)
+    assert torch.isfinite(out_ext["quantiles"]).all()
+    assert out_ext["prediction"].abs().max().item() < 1e3
+    m_idx = pro.median_index
+    d_med_eff = (out_ext["quantiles_model"][0, 0, :, m_idx] - out_id["quantiles_model"][0, 0, :, m_idx]).abs().max().item()
+    assert d_med_eff <= 1.601, f"Expected smooth tanh bound <= 1.6 on d_med, got {d_med_eff}"
+
+    # Verify cal_proj is placed in weight-decay group by make_normuon_optimizer
+    core_wd = build_model(MODEL_PRESETS["tiny_v8_core"])
+    opt_wd = make_normuon_optimizer(core_wd, lr=1e-3, weight_decay=0.02)
+    cal_p = core_wd.cal_proj.weight
+    cal_wd = next(g["weight_decay"] for g in opt_wd.param_groups if any(p is cal_p for p in g["params"]))
+    assert cal_wd == 0.02, f"Expected cal_proj weight_decay=0.02, got {cal_wd}"
+
+    c82 = load_config(CONFIG_DIR / "v8_2_stage4_balanced_anneal.yaml")
+    check_episode(SyntheticEpisodeSource(c82, split="debug", seed=12).episode(0, context_bucket=2))

@@ -155,6 +155,7 @@ def _predict_fev_window(
     known_cov_cols: list[str] | None = None,
     use_covariates: bool = False,
     max_covariates: int = 16,
+    require_known_future: bool = True,
 ) -> Any:
     """Run our TSFM predictor on one fev EvaluationWindow and return a fev-compatible Dataset/DatasetDict."""
     import datasets
@@ -168,6 +169,7 @@ def _predict_fev_window(
     if getattr(predictor, "accepts_calendars", False):
         from tsfm.models.calendar import MIN_REAL_EPOCH_S, calendar_features_from_epoch_s
 
+        min_dt_s = float(getattr(predictor, "calendar_min_dt_s", 60.0))
         cals = []
         has_ts = "timestamp" in past_data.column_names
         has_fts = future_data is not None and "timestamp" in future_data.column_names
@@ -190,7 +192,7 @@ def _predict_fev_window(
                     all_ts = np.concatenate([pts, fts])
                 else:
                     all_ts = np.concatenate([pts, pts[-1] + np.arange(1, horizon + 1, dtype=np.float64) * dt_est])
-                if dt_est >= 360.0 * 86400.0:
+                if dt_est < min_dt_s or dt_est >= 360.0 * 86400.0:
                     cals.append(None)
                 else:
                     cals.append(calendar_features_from_epoch_s(all_ts, max(dt_est, 1.0)))
@@ -199,7 +201,11 @@ def _predict_fev_window(
 
     p_cols = list(past_cov_cols or [])
     k_cols = list(known_cov_cols or [])
-    has_covs = use_covariates and bool(p_cols or k_cols) and hasattr(predictor, "predict_covariates")
+    has_covs = (
+        use_covariates
+        and (bool(k_cols) if require_known_future else bool(p_cols or k_cols))
+        and hasattr(predictor, "predict_covariates")
+    )
 
     if has_covs:
         # Prioritize known-future covariates first, then past-only, capped cleanly at max_covariates
@@ -360,8 +366,14 @@ def main() -> None:
     ap.add_argument("--smart-multi-patch", action=argparse.BooleanOptionalAction, default=True,
                     help="filter multi-patch scales to >=4 patches and <=4x context ratio (default True)")
     ap.add_argument("--use-covariates", action=argparse.BooleanOptionalAction, default=False,
-                    help="pass past_dynamic (PAST_ONLY) and known_dynamic (KNOWN_FUTURE) covariates to V6")
+                    help="pass past_dynamic (PAST_ONLY) and known_dynamic (KNOWN_FUTURE) covariates to V6/V8")
+    ap.add_argument("--covariate-require-known-future", action=argparse.BooleanOptionalAction, default=True,
+                    help="only invoke covariate adapter when >=1 known_dynamic covariate exists (default True)")
     ap.add_argument("--max-covariates", type=int, default=16)
+    ap.add_argument("--calendar", action=argparse.BooleanOptionalAction, default=True,
+                    help="enable universal calendar features on V8+ models (default True)")
+    ap.add_argument("--calendar-min-dt-seconds", type=float, default=60.0,
+                    help="minimum sampling interval (seconds) for calendar features (default 60s)")
     ap.add_argument("--ratein", action=argparse.BooleanOptionalAction, default=False,
                     help="enable parameter-free per-series multi-rate + multi-context causal backtest blending")
     ap.add_argument("--ratein-tau", type=float, default=0.08)
@@ -396,6 +408,8 @@ def main() -> None:
         smart_multi_patch=args.smart_multi_patch,
         safety_clamp_mult=args.safety_clamp_mult,
         fft_downsample=args.fft_downsample,
+        use_calendar=args.calendar,
+        calendar_min_dt_s=args.calendar_min_dt_seconds,
     )
     if args.ratein:
         from tsfm.benchmarks.ratein import ratein_predictor
@@ -441,6 +455,7 @@ def main() -> None:
                         predictor, window, target_cols, int(task.horizon), seas, args.multivariate_group,
                         past_cov_cols=past_cov_cols, known_cov_cols=known_cov_cols,
                         use_covariates=args.use_covariates, max_covariates=args.max_covariates,
+                        require_known_future=args.covariate_require_known_future,
                     )
                 )
                 if args.score_snaive:

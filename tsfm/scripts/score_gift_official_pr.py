@@ -252,9 +252,10 @@ class NPZGluonTSPredictor:
                 raise ValueError(
                     f"{self.npz_path.name}: forecast horizon {q_arr.shape[0]} != expected {self.prediction_length}"
                 )
+            arr = np.vstack([self.point[idx][None, :], q_arr.T]).astype(np.float32, copy=False)  # [10, pl]
             yield QuantileForecast(
-                forecast_arrays=q_arr.T.astype(np.float32, copy=False),  # [9, pl]
-                forecast_keys=QUANTILE_KEYS,
+                forecast_arrays=arr,
+                forecast_keys=["mean"] + QUANTILE_KEYS,
                 start_date=forecast_start(entry),
                 item_id=iid,
             )
@@ -267,13 +268,14 @@ class NPZGluonTSPredictor:
 
 
 def verify_seasonal_naive_protocol(snaive_ref: dict[str, dict[str, float]]) -> list[tuple[str, float, float, float]]:
-    """Verify official gift_eval + gluonts harness reproduces Seasonal_Naive.csv to <1e-5."""
+    """Verify official gift_eval + gluonts harness reproduces Seasonal_Naive.csv (MASE & WQL) to <1e-4."""
     from gift_eval.data import Dataset
+    from gluonts.ev.metrics import MASE, MeanWeightedSumQuantileLoss
     from gluonts.model import evaluate_model
     from gluonts.model.seasonal_naive import SeasonalNaivePredictor
     from gluonts.time_feature import get_seasonality
 
-    metrics = _make_official_metrics()
+    metrics = [MASE(forecast_type=0.5), MeanWeightedSumQuantileLoss(quantile_levels=QUANTILE_LEVELS)]
     checks = []
     for ds_name, term, cfg_name in [
         ("m4_yearly", "short", "m4_yearly/A/short"),
@@ -293,14 +295,19 @@ def verify_seasonal_naive_protocol(snaive_ref: dict[str, dict[str, float]]) -> l
             allow_nan_forecast=False,
             seasonality=seas,
         )
-        got_mase = _extract_metric(res, "MASE[0.5]")
-        ref_mase = snaive_ref[cfg_name]["MASE"]
-        diff = abs(got_mase - ref_mase)
-        checks.append((cfg_name, got_mase, ref_mase, diff))
-        if diff > 1e-4:
-            raise AssertionError(
-                f"Official Seasonal_Naive self-check failed on {cfg_name}: got={got_mase}, ref={ref_mase}, diff={diff}"
-            )
+        for metric_lbl, col, ref_key in [
+            ("MASE", "MASE[0.5]", "MASE"),
+            ("WQL", "mean_weighted_sum_quantile_loss", "WQL"),
+        ]:
+            got = _extract_metric(res, col)
+            ref = snaive_ref[cfg_name][ref_key]
+            diff = abs(got - ref)
+            checks.append((f"{cfg_name} [{metric_lbl}]", got, ref, diff))
+            if diff > 1e-4:
+                raise AssertionError(
+                    f"Official Seasonal_Naive self-check failed on {cfg_name} {metric_lbl}: "
+                    f"got={got}, ref={ref}, diff={diff}"
+                )
     return checks
 
 

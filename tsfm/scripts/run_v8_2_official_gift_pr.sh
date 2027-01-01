@@ -29,7 +29,7 @@ fi
 echo "=== OFFICIAL GIFT-EVAL PR RUN | MODEL=${MODEL_NAME} | CKPT=${CKPT_PATH} | CAL_MIN_DT=${CAL_MIN_DT}s ==="
 
 # 0) Sanity tests + RW probe
-$PY -m pytest -q tests/models/test_v8_architecture.py tests/benchmarks/test_p0_eval_tools.py
+$PY -m pytest -q tests/models/test_v8_architecture.py tests/benchmarks/test_p0_eval_tools.py tests/benchmarks/test_official_gift_pr.py
 $PY -u scripts/probe_rw.py --model "$CKPT_PATH" --device cuda --no-full-horizon
 
 # 1) Ensure official Salesforce/GiftEval dataset is downloaded
@@ -64,12 +64,21 @@ if [ ! -x "$OFFICIAL_VENV/bin/python" ]; then
     uv pip install --python "$OFFICIAL_VENV/bin/python" --no-deps "$OFFICIAL_REPO"
 fi
 
+SNAIVE_CSV="benchmarks/gift_eval/reference/Seasonal_Naive.csv"
+for cand in "$OFFICIAL_REPO/results/Seasonal_Naive/all_results.csv" "$OFFICIAL_REPO/results/seasonal_naive/all_results.csv"; do
+    if [ -f "$cand" ]; then
+        SNAIVE_CSV="$cand"
+        break
+    fi
+done
+echo "Official Seasonal_Naive reference: $SNAIVE_CSV"
+
 OUT_PR_DIR="reports/gift_eval_pr/${MODEL_NAME}"
-"$OFFICIAL_VENV/bin/python" -u scripts/score_gift_official_pr.py \
+GIFT_EVAL="$(pwd)/data/gift_eval" "$OFFICIAL_VENV/bin/python" -u scripts/score_gift_official_pr.py \
     --preds-dir "$PREDS_DIR" \
     --gift-eval-dir data/gift_eval \
     --props-json benchmarks/gift_eval/reference/dataset_properties.json \
-    --snaive-csv "$OFFICIAL_REPO/results/Seasonal_Naive/all_results.csv" \
+    --snaive-csv "$SNAIVE_CSV" \
     --ref-dir benchmarks/gift_eval/reference \
     --ours-csv "reports/gift_eval/${OURS_NAME}.csv" \
     --out-dir "$OUT_PR_DIR" \
